@@ -338,6 +338,11 @@ const privateTerms = computed<PrivateTerm[]>(() => {
           <span>~</span>
           <input v-model.number="sheet.speedMax" type="number" min="1" />
         </div>
+        <!-- RHD 专属：法术抗性（与体力/混乱抗性同面板；缺省 = 未填写） -->
+        <template v-if="system.id === 'rhd'">
+          <label>法术抗性</label>
+          <input v-model.number="sheet.systemData!.magicResist" type="number" min="0" placeholder="未填写" />
+        </template>
       </div>
     </section>
 
@@ -636,7 +641,7 @@ const privateTerms = computed<PrivateTerm[]>(() => {
               </select>
             </div>
             <p class="hint">元素损伤条归零后触发元素爆发；我方默认 100 点（敌方默认 200 点）。每场战斗必须带 1 名信标，其余单位职业各不相同。</p>
-            <div v-if="professionLine" class="rhd-class-preview">{{ professionLine }}</div>
+            <div v-if="professionLine" class="rhd-class-preview"><RenderedText :text="professionLine" :private-terms="privateTerms" /></div>
           </div>
         </div>
 

@@ -19,10 +19,37 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T
 }
 
+export interface TermHistoryChange {
+  field: string
+  label: string
+  from: string
+  to: string
+}
+
+export interface TermHistoryItem {
+  id: number
+  at: string
+  action: 'create' | 'update' | 'delete'
+  target: 'term_entry' | 'term_section'
+  targetId: number | null
+  targetName: string
+  sectionTitle: string
+  changes: TermHistoryChange[]
+}
+
 export const api = {
   health: () => request<{ ok: boolean }>('/health'),
   overview: () => request<import('@rtl/shared').OverviewStats>('/overview'),
   backupStatus: () => request<{ lastBackupAt: string | null; version: number; dirty: boolean }>('/backup/status'),
+  // 手动快照同步（词典页管理员面板）：SQLite → db-snapshot.json，即时生效。
+  syncSnapshot: () =>
+    request<{ generatedAt: string; version: number; tables: number; rows: number; syncedAt: string }>(
+      '/backup/sync',
+      { method: 'POST' },
+    ),
+  // 术语字典修改历史（默认近 48 小时）。
+  termHistory: (hours = 48) =>
+    request<{ windowHours: number; items: TermHistoryItem[] }>(`/term-history?hours=${hours}`),
   list: <T>(resource: string) => request<T[]>(`/${resource}`),
   get: <T>(resource: string, id: number | string) => request<T>(`/${resource}/${id}`),
   // 藏书阁总览页轻量计数（pvz_plants 条目数等派生统计，避免整表拉取）

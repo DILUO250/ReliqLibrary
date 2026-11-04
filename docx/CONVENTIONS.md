@@ -210,6 +210,12 @@ DELETE 钩子会在删父行前 `UPDATE <子表> SET <fk> = NULL WHERE <fk> = ?`
 
 **禁止**把 `renderTermText` 当同步函数用且不做就绪判断——索引未加载时全部词条会落 `unknown`。**禁止**把 `renderTermText` 当同步函数用且不做就绪判断。
 
+**引号方向不敏感**：`renderTermText` 的切分器接受 `“词条”` 与 `”词条“`（Word 转档、输入法把闭合键按在前面都会产出反向引号），也接受半角 `"词条"`。修改切分逻辑时**必须**保持三件事：①反向写法仍能识别；②嵌套写法（`“共用消耗“血宴”总数”`）仍命中内层；③孤立/未闭合引号退化为普通文本，绝不吞掉后面正常的引号对。回归方法：把全库 `librarians`/`anomaly_entities`/`floors`/`anomalies` 的解析后文本过一遍旧/新切分，要求「旧能命中而新不命中」为 0。
+
+**格式样式容错**：`terms/format.ts` 的 `formatToCss` / `readableColor` 遇到缺失或非法 `color` 必须降级（不写 `color`、交给 `.rt-term` 的 `var(--c-ink)`），**禁止**抛错——一次抛错会让整张卡面/整段被动渲染失败，表象就是"渲染器不生效"。
+
+**合成词（渲染拼接）**：未收录的引号词会尝试拆成「词缀 + 词根」，格式一律取**词根**（`基础状态` 分区）的 format。词缀有三个来源：`机制类状态`、`基础骰子`（这两类受 `terms/compound.ts` 的 `MECH_AXES`/`DICE_AXES` 轴清单约束，供插入面板「专项状态」弹窗使用），以及 **`基础数值` 隐藏区（`term_sections.id = 12`，`visible = 0`）**——隐藏区词缀**不受轴清单限制**，凡 `基础状态` 里的词根都能拼（例：“火元素伤害易损” = 受到的火元素伤害+X*10%）。隐藏区词条本身仍是显式词条（“火元素伤害”照常命中自己的 format = 属性色），组合解析只在显式查表落空时兜底。新增/改名分区时**必须**同步 `renderer.ts` 的 `HIDDEN_AFFIX_SECTION` 常量。
+
 ### 4.4 展示层常量 vs 领域数据（应当区分）
 
 - 配色/布局等纯展示层常量（如 `features/turris/terms/tagStyles.ts` 的 `TAG_STYLES` 状态标签→颜色映射、`styles/tokens.css` 的全局设计 token）可保留为前端静态文件。

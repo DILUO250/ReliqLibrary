@@ -1,8 +1,12 @@
 import type { FastifyInstance, FastifyReply } from 'fastify'
+import { ANOMALY_HOST_ID } from '@rtl/shared'
 import { getDb } from '../db/index.js'
 import { TABLES, type TableName } from '../db/schema.js'
 import { RTL_TOKEN } from '../config/index.js'
-import { scheduleBackup, backupStatus } from '../db/backupScheduler.js'
+import { scheduleBackup, backupStatus, cancelScheduledBackup, markBackedUp } from '../db/backupScheduler.js'
+import { exportSnapshot } from '../db/seedExport.js'
+import { listTermHistory, recordTermWrite } from '../db/termHistory.js'
+import type { HistoryTarget } from '../db/termHistory.js'
 import { trashArt } from './artTrash.js'
 import { registerPvzArtRoutes } from '../features/armarium/artRoutes.js'
 import { registerAnomalyArtRoutes } from '../features/armarium/anomalyArtRoutes.js'
@@ -204,6 +208,22 @@ function rowImageUrls(table: string, id: number | string): string[] {
   return cols.map((c) => row[c]).filter((v): v is string => typeof v === 'string' && v !== '')
 }
 
+// 术语字典「修改历史」埋点表（48h 窗口，见 db/termHistory.ts）。
+// 只有这两张表的写入会被记录；其余表不进审计日志，避免无意义噪声。
+const TRACKED_TERM_TABLES: Readonly<Record<string, HistoryTarget>> = {
+  term_entries: 'term_entry',
+  term_sections: 'term_section',
+}
+
+/** 修改/删除前取整行（历史需要旧值；未登记表返回 null）。 */
+function termRowBefore(table: string, id: number | string): Record<string, unknown> | null {
+  if (!TRACKED_TERM_TABLES[table]) return null
+  const row = getDb().prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id) as
+    | Record<string, unknown>
+    | undefined
+  return row ?? null
+}
+
 // SQLite 错误 → 人话：约束冲突（NOT NULL/UNIQUE/CHECK）是调用方的问题，返回 400；
 // 其余按 500 泛化，不把内部错误细节原样泄漏给局域网客户端。
 function sqliteErrorReply(e: unknown, reply: FastifyReply): unknown {
@@ -234,6 +254,9 @@ function validateLibrarianHost(
   if (!('hostLibrarianId' in body) || body.hostLibrarianId == null) return null
   const hostId = body.hostLibrarianId
   if (typeof hostId !== 'number' || !Number.isInteger(hostId)) return '宿主核心编号无效'
+  // 哨兵值：宿主为笼统的「异常实体」（情感书页/EGO 卡变出来的单位），
+  // 不指向具体司书，直接放行，跳过下方的存在性/楼层/正式单位校验。
+  if (hostId === ANOMALY_HOST_ID) return null
   if (id != null && Number(id) === hostId) return '附加单位不能将自己设为宿主'
   const host = db.prepare('SELECT floorId, rarity FROM librarians WHERE id = ?').get(hostId) as
     | { floorId: number | null; rarity: string }
@@ -264,8 +287,35 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   // 成功响应后调度一次防抖后台快照——单一钩子覆盖全部写路径，响应已发出，零延迟影响。
   app.addHook('onResponse', async (req) => {
     if ((req.method === 'POST' || req.method === 'PUT' || req.method === 'DELETE' || req.method === 'PATCH') && req.url.startsWith('/api/')) {
+      // 手动快照同步自己就是一次导出，无需再排一次防抖备份（否则 2s 后白跑一遍）。
+      if (req.url.startsWith('/api/backup/sync')) return
       scheduleBackup()
     }
+  })
+
+  // 手动快照同步（词典页「管理员面板 → 快照同步」）：
+  // 现有触发只有"启动时一次"与"写后防抖"，都是被动的；这里给出可点的即时同步入口。
+  // 方向固定为 SQLite → db-snapshot.json（+ 重生成 termSeed.generated.ts），
+  // 复用 exportSnapshot 同一实现，不会长出第二套同步逻辑。
+  // 注册位置在鉴权钩子之后：POST 必须过 x-rtl-key 门（与其他写路由一致）。
+  app.post('/api/backup/sync', async (_req, reply) => {
+    try {
+      cancelScheduledBackup()
+      const result = exportSnapshot()
+      markBackedUp(result)
+      return { ...result, syncedAt: result.generatedAt }
+    } catch (e) {
+      return reply.code(500).send({
+        error: `快照同步失败：${e instanceof Error ? e.message : String(e)}`,
+      })
+    }
+  })
+
+  // 术语字典修改历史（默认 48 小时窗口）：词典页「修改历史」窗口的数据源。
+  app.get('/api/term-history', async (req) => {
+    const raw = (req.query as { hours?: string } | undefined)?.hours
+    const hours = raw == null ? undefined : Number(raw)
+    return listTermHistory(hours)
   })
 
   await registerTurrisArtRoutes(app)
@@ -313,6 +363,11 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
           .run(...pick.map((c) => body[c]))
         // 子数据新增 = 所属楼层被编辑（父楼层同样计入主页"最近编辑"）。
         if (fk) touchFloorsForChild(table, body[fk])
+        const trackTarget = TRACKED_TERM_TABLES[table]
+        // lastInsertRowid 在 better-sqlite3 的类型里是 number | bigint，转成 number 再入库。
+        if (trackTarget) {
+          recordTermWrite(trackTarget, 'create', Number(info.lastInsertRowid), null, body)
+        }
         return reply.code(201).send({ id: info.lastInsertRowid })
       } catch (e) {
         return sqliteErrorReply(e, reply)
@@ -332,6 +387,9 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       const fk = FLOOR_CHILD_TABLES[table]
       // 移动归属时旧楼层也要刷新：先记住更新前的父楼层。
       const oldFloorId = fk ? childFloorId(table, id) : null
+      // 历史埋点：必须在 UPDATE 之前取旧行，否则旧值已被覆盖。
+      const trackTarget = TRACKED_TERM_TABLES[table]
+      const beforeRow = trackTarget ? termRowBefore(table, id) : null
       stampUpdatedAt(table, body, pick)
       const set = pick.map((c) => `${c} = ?`).join(', ')
       try {
@@ -341,6 +399,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         if (info.changes === 0) return reply.code(404).send({ error: 'not found' })
         trashReplacedImages(table, id, body)
         if (fk) touchFloorsForChild(table, oldFloorId, fk in body ? body[fk] : oldFloorId)
+        if (trackTarget) recordTermWrite(trackTarget, 'update', id, beforeRow, body)
         return { updated: info.changes }
       } catch (e) {
         return sqliteErrorReply(e, reply)
@@ -355,6 +414,9 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       if (!exists) return reply.code(404).send({ error: 'not found' })
       // 删除子数据也是编辑楼层：先记住归属，删除成功后刷新父楼层。
       const oldFloorId = childFloorId(table, id)
+      // 历史埋点：删除后整行即消失，旧值只能在这里抢救。
+      const trackTarget = TRACKED_TERM_TABLES[table]
+      const beforeRow = trackTarget ? termRowBefore(table, id) : null
       const reportArt =
         table === 'anomalies' || table === 'supernatural_spaces' ? collectReportJsonArt(table, id) : []
       const cascadeArt: string[] = []
@@ -398,6 +460,7 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       for (const url of reportArt) trashArt(url)
       trashRowImages(table, id)
       touchFloorsForChild(table, oldFloorId)
+      if (trackTarget) recordTermWrite(trackTarget, 'delete', id, beforeRow, null)
       return { deleted: 1 }
     })
   }

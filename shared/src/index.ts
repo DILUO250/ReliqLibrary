@@ -290,6 +290,8 @@ export interface LibrarianSystemData {
   profession?: string
   /** RHD 元素损伤上限（默认 100）。 */
   elementDamage?: number
+  /** RHD 法术抗性（缺省 = 未填写）。展示位置与体力/混乱抗性同属「核心书页·基础数值」面板。 */
+  magicResist?: number
   /** PKM 奇迹能量种类（预留）。 */
   energyTypes?: string[]
   /** PKM 每名训练师可召唤的宝可梦数量（预留）。 */
@@ -638,6 +640,9 @@ export type LibrarianRarity = '' | 'N' | 'R' | 'SR' | 'SSR' | 'RR' | 'UR'
 
 export const RARITIES: ReadonlyArray<Exclude<LibrarianRarity, ''>> = ['N', 'R', 'SR', 'SSR', 'RR', 'UR']
 
+/** 星级上限：与 frontend/public/art/turris/stars/star{1..6}.png 的贴图一一对应。 */
+export const LIBRARIAN_STAR_MAX = 6
+
 export interface Floor {
   id: number
   name: string
@@ -675,7 +680,9 @@ export interface Librarian {
   floorId: number | null
   /** 附加单位稀有度前缀（'' = 常规司书）。 */
   rarity: string
-  /** 附加单位所属的正式司书 ID；null/缺省 = 尚未绑定宿主。 */
+  /** 星级（0/缺省 = 未评级；1~LIBRARIAN_STAR_MAX = 星数）。 */
+  stars?: number
+  /** 附加单位所属的正式司书 ID；null/缺省 = 尚未绑定宿主；ANOMALY_HOST_ID = 异常实体宿主。 */
   hostLibrarianId?: number | null
   coreColor: CorePageColor
   affiliation: string
@@ -698,6 +705,13 @@ export interface CorePage {
   mechanics: string
   color: CorePageColor
 }
+
+/**
+ * 附加单位「宿主 = 异常实体」的哨兵值。hostLibrarianId 为 null = 未绑定、
+ * 正整数 = 具体司书宿主、本常量 = 笼统的「异常实体」宿主（情感书页/EGO 卡变出来的单位，
+ * 不指向某个具体异常实体）。真实 librarian 主键恒为正整数，永不冲突。
+ */
+export const ANOMALY_HOST_ID = -1
 
 export interface CombatPage {
   id: number
@@ -1619,9 +1633,9 @@ export const BATTLE_SYSTEMS: Record<BattleSystemId, BattleSystemInfo> = {
     pros: '队伍分工明确，攻守兼备，抗压能力强，能够适应多种场合。',
     cons: '灌伤爆发能力弱，难以短时间内造成大量伤害，且操作依赖运营，上手门槛高。',
     speedPassives: [
-      { name: '速战速决RHD', effect: '占用1点部署点数' },
-      { name: '速战速决RHD2', effect: '占用2点部署点数' },
-      { name: '速战速决RHD3', effect: '占用3点部署点数' },
+      { name: '速战速决RHD', effect: '占用1点“部署点数”' },
+      { name: '速战速决RHD2', effect: '占用2点“部署点数”' },
+      { name: '速战速决RHD3', effect: '占用3点“部署点数”' },
     ],
   },
 } as const
@@ -1634,10 +1648,15 @@ export function speedPassiveTemplates(sys: BattleSystemId): Passive[] {
   return [{ name: `速战速决${code}`, effect: '速度骰子+1' }]
 }
 
-/** 系统固定被动「速战速决」的默认变体（模板第一条）。 */
+/** 系统固定被动「速战速决」的默认变体（模板第一条）。必须返回拷贝：
+ *  调用方（emptySheet / 恢复默认按钮）会把它直接放进 sheet.passives[0]，
+ *  编辑器切换变体时原地改写该对象；若返回模板本体引用，会把 BATTLE_SYSTEMS
+ *  常量表里的「速1」条目改写成所选变体，导致全站下拉永久丢失速1（实测复现过）。 */
 export function defaultSpeedPassive(sys: BattleSystemId): Passive {
   const first = speedPassiveTemplates(sys)[0]
-  return first ?? { name: `速战速决${BATTLE_SYSTEMS[sys]?.code ?? sys.toUpperCase()}`, effect: '速度骰子+1' }
+  return first
+    ? { ...first }
+    : { name: `速战速决${BATTLE_SYSTEMS[sys]?.code ?? sys.toUpperCase()}`, effect: '速度骰子+1' }
 }
 
 // 术语数据（含曾经的 LABELS 部门名映射，2026-09 判死退役）不再以任何形式存放于

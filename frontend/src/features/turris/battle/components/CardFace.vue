@@ -2,10 +2,10 @@
 import { computed } from 'vue'
 import type { SimCard } from '@rtl/shared'
 import CardIcon from '@/features/turris/card/CardIcon.vue'
-import { cardVisualClass, dieIcon, presentEffect, typeIcon } from '@/features/turris/card/cardPresentation'
+import { dieIcon, presentEffect, resolveCardVisual, typeIcon } from '@/features/turris/card/cardPresentation'
 
 const props = defineProps<{ card: SimCard }>()
-const visual = computed(() => cardVisualClass(props.card.display.prefix, props.card.type))
+const visual = computed(() => resolveCardVisual(props.card.display))
 const summary = computed(() => {
   const effect = props.card.display.effects?.find((text) => text.trim())
   return effect ? presentEffect(effect).content : ''
@@ -79,4 +79,6 @@ const summary = computed(() => {
 .dst { --frame:#f08078;--body:#a91828;--ink:#fff1e7;--muted:#f0c1bc;--accent:#ffd0a4;--accent2:#ffc2a8;--panel:rgba(42,5,14,.34);--line:rgba(255,198,177,.38);--range:#ffe0ad;background:linear-gradient(145deg,#bd2633,#7f111f);border-radius:5px; }
 .shm { --frame:#7d5510;--body:#e3aa11;--ink:#362105;--muted:#68430a;--accent:#6f3e08;--accent2:#fff0a0;--panel:rgba(255,229,127,.3);--line:rgba(104,61,3,.4);--range:#6e2d08;background:linear-gradient(145deg,#f3bd22,#bd7900); }
 .def { --frame:#8eb4c7;--body:#245d85;--ink:#eff8f5;--muted:#bdd5df;--accent:#c4e2ea;--accent2:#7fb0c4;--panel:rgba(10,43,66,.36);--line:rgba(183,216,229,.38);--range:#d6f0ef;background:linear-gradient(145deg,#2e739c,#164362); }
+.gx { --frame:#8fa6bb;--body:#26374a;--ink:#f1eee4;--muted:#b9c5ce;--accent:#a9c7df;--accent2:#e28a6f;--panel:rgba(8,20,34,.38);--line:rgba(183,207,225,.36);--range:#ffd0ae;background:linear-gradient(145deg,#344c66,#1a293a);border-radius:10px 4px 10px 10px; }
+.ex { --frame:#52737a;--body:#eee9dc;--ink:#283638;--muted:#657475;--accent:#376a72;--accent2:#c77350;--panel:rgba(255,255,250,.62);--line:rgba(55,93,99,.3);--range:#9b4f38;background:linear-gradient(145deg,#f8f4e9,#e5e2d5);border-radius:5px 10px 5px 5px; }
 </style>

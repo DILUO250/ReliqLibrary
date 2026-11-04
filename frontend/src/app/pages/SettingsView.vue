@@ -148,7 +148,7 @@ function pickUiVersion(id: UiVersionId): void {
           :class="{ 'is-active': uiVersion === 'modern' }"
           @click="pickUiVersion('modern')"
         >
-          <span class="theme-card__name">新版</span>
+          <span class="theme-card__name">大肥鱼的忏悔</span>
           <span class="theme-card__meta">VisualCard 卡牌 · 馆树实况仪表盘 · 全屏司书预览 · 词条带小点</span>
         </button>
         <button
@@ -157,7 +157,7 @@ function pickUiVersion(id: UiVersionId): void {
           :class="{ 'is-active': uiVersion === 'legacy' }"
           @click="pickUiVersion('legacy')"
         >
-          <span class="theme-card__name">旧版</span>
+          <span class="theme-card__name">原初</span>
           <span class="theme-card__meta">StsCard 卡牌 · 馆树剪影仪表盘 · 双栏司书预览 · 词条无小点</span>
         </button>
       </div>

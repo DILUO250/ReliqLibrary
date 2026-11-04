@@ -13,6 +13,7 @@ import { TAG_STYLES } from '@/features/turris/terms/tagStyles'
 import type { TermFormat } from '@rtl/shared'
 import { formatToCss } from '@/features/turris/terms/format'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
+import LibrarianStars from '@/features/turris/components/LibrarianStars.vue'
 
 function tagStyle(type: string): Record<string, string> {
   const f: TermFormat =
@@ -116,6 +117,12 @@ const rhdProfession = computed(() => {
   const name = sd.value?.profession ?? ''
   return name && system.value?.id === 'rhd' ? professionLabel(name) : ''
 })
+/** RHD 法术抗性：与体力/混乱抗性同一面板；未填写显示「—」。 */
+const rhdMagicResist = computed(() => {
+  if (system.value?.id !== 'rhd') return null
+  const v = sd.value?.magicResist
+  return typeof v === 'number' && Number.isFinite(v) ? String(v) : '—'
+})
 
 const pkmRealAttrs = computed(() => (system.value?.id === 'pkm' ? pkmAttributeDisplay(sd.value?.attributes) : []))
 
@@ -208,6 +215,7 @@ onBeforeUnmount(() => {
                 <div class="eyebrow">ACTIVE CURATOR / {{ roman || '——' }}</div>
                 <h1 class="name">{{ sheet.name }}</h1>
                 <div class="title">{{ librarian.title }}</div>
+                <LibrarianStars :stars="librarian.stars" size="preview" />
                 <div class="identity-chips">
                   <span class="chip chip--red">迎书楼</span>
                   <span class="chip">{{ system?.zh ?? '—' }}</span>
@@ -219,6 +227,8 @@ onBeforeUnmount(() => {
                 <div class="stat"><small>体力 / HP</small><b>{{ sheet.hp }}</b></div>
                 <div class="stat"><small>混乱抗性</small><b>{{ sheet.stagger }}</b></div>
                 <div class="stat"><small>速度区间</small><b>{{ sheet.speedMin }}–{{ sheet.speedMax }}</b></div>
+                <!-- RHD 专属：法术抗性（位置预留在基础数值面板；样式待设计） -->
+                <div v-if="rhdMagicResist != null" class="stat"><small>法术抗性</small><b>{{ rhdMagicResist }}</b></div>
               </div>
 
               <div v-if="resist" class="resists" aria-label="伤害抗性">
@@ -272,7 +282,7 @@ onBeforeUnmount(() => {
               <section v-if="system?.id === 'rhd' && sd && (rhdElement != null || rhdProfession)" class="sysblock">
                 <div class="sysblock-head">系统机制 · 部署点数</div>
                 <div v-if="rhdElement != null" class="systext"><b>元素损伤上限</b>：{{ rhdElement }} 点</div>
-                <div v-if="rhdProfession" class="systext"><b>职业</b>：{{ rhdProfession }}</div>
+                <div v-if="rhdProfession" class="systext"><b>职业</b>：<RenderedText :text="rhdProfession" :private-terms="privateTerms" /></div>
               </section>
 
               <!-- PKM 系统机制 -->
@@ -307,7 +317,7 @@ onBeforeUnmount(() => {
                   @click="openPassive(p)"
                 >
                   <b>{{ String(p.num).padStart(2, '0') }}　{{ p.name }}</b>
-                  <span><RenderedText :text="p.effect" :private-terms="privateTerms" term-marker /></span>
+                  <span class="ability-body"><RenderedText :text="p.effect" :private-terms="privateTerms" term-marker /></span>
                 </button>
                 <template v-if="sheet.mechanisms.length">
                   <h3 class="group-label">▲ 特殊机制 / MECHANISMS</h3>
@@ -318,8 +328,8 @@ onBeforeUnmount(() => {
                     class="ability-row ability-row--mech"
                     @click="openMech(m, i)"
                   >
-                    <b :style="mechNameStyle(m)">{{ m.name }}<template v-if="m.stack">　{{ m.stack }}层</template><template v-if="m.type">　/ <span :style="tagStyle(m.type)">{{ m.type }}</span></template></b>
-                    <span v-if="m.desc"><RenderedText :text="m.desc" :private-terms="privateTerms" term-marker /></span>
+                    <b><span :style="mechNameStyle(m)">{{ m.name }}<template v-if="m.stack">　{{ m.stack }}层</template></span><template v-if="m.type">　/ <span :style="tagStyle(m.type)">{{ m.type }}</span></template></b>
+                    <span v-if="m.desc" class="ability-body"><RenderedText :text="m.desc" :private-terms="privateTerms" term-marker /></span>
                   </button>
                 </template>
               </div>
@@ -851,11 +861,12 @@ onBeforeUnmount(() => {
   display: block;
   font-size: 12px;
   color: var(--pv-cream);
+  white-space: nowrap;
 }
 .ability-row--mech b {
   color: var(--color-ink);
 }
-.ability-row span {
+.ability-body {
   display: block;
   margin-top: 3px;
   font-size: 11px;

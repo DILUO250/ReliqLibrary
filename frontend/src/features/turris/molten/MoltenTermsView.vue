@@ -5,6 +5,7 @@ import { TAG_STYLES } from '@/features/turris/terms/tagStyles'
 import { readableColor, formatToCss, mergedFormat } from '@/features/turris/terms/format'
 import { ensureTermIndex } from '@/features/turris/terms/renderer'
 import TermEditModal from '@/features/turris/terms/TermEditModal.vue'
+import TermAdminPanel from '@/features/turris/terms/TermAdminPanel.vue'
 import RenderedText from '@/features/turris/terms/RenderedText.vue'
 
 interface GroupView { section: DictSection; group: DictGroup; entries: DictEntry[]; id: string; sectionNumber: number; groupNumber: number }
@@ -119,7 +120,8 @@ onBeforeUnmount(() => { observer?.disconnect(); themeObserver?.disconnect() })
     <div v-if="termsStore.error" class="molten-error">{{ termsStore.error }}</div>
     <div v-else-if="!indexReady" class="dictionary-loading">正在建立术语渲染索引…</div>
     <div v-else class="dictionary-layout">
-      <aside class="dictionary-sections" aria-label="术语编目分区">
+      <div class="dictionary-side">
+        <aside class="dictionary-sections" aria-label="术语编目分区">
         <div class="dictionary-index__head"><span>编目分区</span><b>{{ termsStore.visibleSections.length }} / {{ totalCount }}</b></div>
         <nav>
           <button type="button" :class="{ 'is-active': sectionFilter === 'all' }" @click="selectSection('all')"><span>全部分区</span><b>{{ totalCount }}</b></button>
@@ -128,7 +130,10 @@ onBeforeUnmount(() => { observer?.disconnect(); themeObserver?.disconnect() })
           </button>
         </nav>
         <footer><span>DATABASE INDEX</span><b>{{ sectionCount }} / {{ termsStore.visibleSections.length }}</b></footer>
-      </aside>
+        </aside>
+        <!-- 管理员面板：与「编目分区」是两个独立面板，靠容器 gap 分隔，不共用边框。 -->
+        <TermAdminPanel />
+      </div>
       <main class="dictionary-stream" aria-live="polite">
         <template v-for="(view, index) in groupViews" :key="view.id">
           <h2 v-if="index === 0 || view.section.id !== groupViews[index - 1]?.section.id" class="section-title"><span>{{ String(view.sectionNumber).padStart(2, '0') }}</span>{{ view.section.title }}<small>SECTION</small></h2>
@@ -183,7 +188,9 @@ onBeforeUnmount(() => { observer?.disconnect(); themeObserver?.disconnect() })
 .index-toggle { display: none; }
 .dictionary-loading, .dictionary-empty { padding: 4rem 1rem; color: var(--color-ink-faint); text-align: center; }
 .dictionary-layout { display: grid; grid-template-columns: minmax(8.5rem, 11rem) minmax(0, 1fr) minmax(9rem, 11.5rem); gap: 1rem; align-items: start; }
-.dictionary-sections, .dictionary-index { position: sticky; top: calc(var(--header-h) + 1rem); max-height: calc(100vh - var(--header-h) - 2rem); display: flex; flex-direction: column; border: 1px solid var(--molten-line); background: var(--color-surface); }
+.dictionary-side { position: sticky; top: calc(var(--header-h) + 1rem); max-height: calc(100vh - var(--header-h) - 2rem); display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+.dictionary-sections { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--molten-line); background: var(--color-surface); }
+.dictionary-index { position: sticky; top: calc(var(--header-h) + 1rem); max-height: calc(100vh - var(--header-h) - 2rem); display: flex; flex-direction: column; border: 1px solid var(--molten-line); background: var(--color-surface); }
 .dictionary-sections nav { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--molten-red) transparent; }
 .dictionary-sections nav button { display: flex; justify-content: space-between; align-items: center; gap: .35rem; width: 100%; padding: .62rem .7rem; border: 0; border-bottom: 1px solid var(--color-line); color: var(--color-ink-dim); background: transparent; text-align: left; cursor: pointer; }
 .dictionary-sections nav button span { font-size: .66rem; }
@@ -229,6 +236,14 @@ onBeforeUnmount(() => { observer?.disconnect(); themeObserver?.disconnect() })
 .dictionary-index nav button.is-active { box-shadow: inset .14rem 0 var(--molten-red); }
 .dictionary-index footer { display: flex; justify-content: space-between; gap: .4rem; padding: .65rem; border-top: 1px solid var(--molten-line); color: var(--color-ink-faint); font: .45rem var(--font-display); }
 @media (max-width: 68rem) { .dictionary-layout { grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr) minmax(7.5rem, 9rem); gap: .6rem; } .term-row { grid-template-columns: 2.2rem minmax(5rem, 8rem) minmax(0, 1fr) 2rem; } .term-row__tags { grid-column: 2; } .term-row__desc { grid-column: 3; grid-row: 1 / 3; } .term-row__edit { grid-column: 4; grid-row: 1 / 3; } }
-@media (max-width: 52rem) { .dictionary-tools { grid-template-columns: 1fr auto; } .index-toggle { display: inline-flex; } .dictionary-layout { grid-template-columns: 1fr; } .dictionary-sections { position: static; max-height: 15rem; } .dictionary-sections nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .dictionary-sections nav button { border-right: 1px solid var(--color-line); } .dictionary-index { position: fixed; z-index: 40; inset: var(--header-h) 0 0 auto; display: none; width: min(85vw, 20rem); max-height: none; box-shadow: -1rem 0 3rem rgba(0,0,0,.35); } .dictionary-index.is-open { display: flex; } }
+@media (max-width: 52rem) { .dictionary-tools { grid-template-columns: 1fr auto; } .index-toggle { display: inline-flex; } .dictionary-layout { grid-template-columns: 1fr; } .dictionary-side { position: static; max-height: none; } .dictionary-sections { max-height: 15rem; } .dictionary-sections nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .dictionary-sections nav button { border-right: 1px solid var(--color-line); } .dictionary-index { position: fixed; z-index: 40; inset: var(--header-h) 0 0 auto; display: none; width: min(85vw, 20rem); max-height: none; box-shadow: -1rem 0 3rem rgba(0,0,0,.35); } .dictionary-index.is-open { display: flex; } }
 @media (max-width: 40rem) { .dictionary-tools { grid-template-columns: 1fr auto; } .dictionary-search { grid-column: 1 / -1; } .dictionary-status p { display: none; } .term-row { grid-template-columns: 2rem minmax(0, 1fr) 2rem; gap: .45rem .65rem; } .term-row__name { grid-column: 2; } .term-row__tags { grid-column: 2; grid-row: 2; } .term-row__desc { grid-column: 2 / 4; grid-row: 3; } .term-row__edit { grid-column: 3; grid-row: 1; } .term-group__header { grid-template-columns: 2.5rem auto 1fr; } .term-group__header p { display: none; } .term-group__header b { text-align: right; } }
+
+/* 左栏：上面「编目分区」框、下面「管理员面板」框，兄弟节点，由 gap(14px) 分隔。 */
+.dictionary-layout > .dictionary-side { height: calc(100vh - var(--header-h) - 2rem); }
+.dictionary-side > .dictionary-sections { flex: 1 1 auto; min-height: 0; }
+.dictionary-sections > nav { flex: 1 1 auto; }
+@media (max-width: 52rem) {
+  .dictionary-layout > .dictionary-side { height: auto; max-height: none; }
+}
 </style>

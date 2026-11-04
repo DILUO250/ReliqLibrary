@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS librarians (
   floorId INTEGER DEFAULT NULL,
   rarity TEXT DEFAULT '',
   hostLibrarianId INTEGER DEFAULT NULL,
+  stars INTEGER DEFAULT 0,
   coreColor TEXT DEFAULT 'neutral',
   affiliation TEXT DEFAULT '',
   status TEXT DEFAULT '在任',
@@ -250,6 +251,20 @@ CREATE TABLE IF NOT EXISTS term_entries (
   sortOrder INTEGER DEFAULT 0
 );
 
+-- 术语字典修改历史（48 小时滚动窗口）：词典页「管理员面板 → 修改历史」的数据源。
+-- 刻意不进 TABLES —— 它是运行时审计日志，不参与 db-snapshot.json 全表快照，
+-- 也没有通用 CRUD 路由；过期由 db/termHistory.ts 的 pruneTermHistory() 清理。
+CREATE TABLE IF NOT EXISTS term_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT NOT NULL,
+  targetId INTEGER DEFAULT NULL,
+  targetName TEXT DEFAULT '',
+  sectionTitle TEXT DEFAULT '',
+  changes TEXT DEFAULT '[]'
+);
+
 CREATE TABLE IF NOT EXISTS pvz_plants (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   codename TEXT UNIQUE NOT NULL,
@@ -316,6 +331,7 @@ CREATE INDEX IF NOT EXISTS idx_guests_book ON guests(bookId);
 CREATE INDEX IF NOT EXISTS idx_cards_pack ON cards(packId);
 CREATE INDEX IF NOT EXISTS idx_repositories_parent ON repositories(parentId);
 CREATE INDEX IF NOT EXISTS idx_term_entries_section ON term_entries(sectionId);
+CREATE INDEX IF NOT EXISTS idx_term_history_at ON term_history(at);
 `
 
 function ensureColumn(
@@ -351,6 +367,8 @@ export function migrate(db: Database.Database): void {
   ensureColumn(db, 'librarians', 'rarity', "TEXT DEFAULT ''")
   // 附加单位的正式宿主；NULL = 尚未绑定，由运营手动指定。
   ensureColumn(db, 'librarians', 'hostLibrarianId', 'INTEGER DEFAULT NULL')
+  // 星级（0 = 未评级）；贴图 art/turris/stars/star{n}.png，展示形态待定。
+  ensureColumn(db, 'librarians', 'stars', 'INTEGER DEFAULT 0')
   db.exec('CREATE INDEX IF NOT EXISTS idx_librarians_host ON librarians(hostLibrarianId)')
   ensureColumn(db, 'term_entries', 'hasParam', 'INTEGER DEFAULT 0')
   ensureColumn(db, 'anomalies', 'report', "TEXT DEFAULT ''")

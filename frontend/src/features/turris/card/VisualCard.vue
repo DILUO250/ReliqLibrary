@@ -7,7 +7,7 @@ import { readableColor } from '@/features/turris/terms/format'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
 import CardArtwork from './CardArtwork.vue'
 import CardIcon from './CardIcon.vue'
-import { cardVisualClass, dieIcon, presentEffect, typeIcon } from './cardPresentation'
+import { dieIcon, presentEffect, resolveCardVisual } from './cardPresentation'
 
 const props = withDefaults(defineProps<{
   card: BattleCard
@@ -18,7 +18,7 @@ const props = withDefaults(defineProps<{
   privateTerms?: PrivateTerm[]
 }>(), { costLabel: '费用', width: 300, minHeight: 510, renderTerms: false })
 
-const visual = computed(() => cardVisualClass(props.card.prefix, props.card.type))
+const visual = computed(() => resolveCardVisual(props.card))
 // 卡面整体自适应：根元素宽度 = 传入的 width；内部字号用 1em = width/300*12px 作为基准，
 // 所有内边距、字号、图标、插图高度都改用 em 单位随卡宽等比缩放，不再用 zoom 写死 300px。
 const rootStyle = computed(() => ({
@@ -53,10 +53,10 @@ const attrColor = computed(() => {
     <div class="vc-meta">
       <span class="vc-type">{{ card.type || '未分类' }}</span>
       <span v-if="card.attr" class="vc-tag" :class="{ 'vc-tag--attr': attrColor }" :style="attrColor ? { color: attrColor, borderColor: attrColor } : {}">{{ card.attr }}</span>
-      <span v-for="tag in card.tags" :key="tag" class="vc-tag">{{ tag }}</span>
+      <span v-for="(tag, index) in card.tags" :key="`${index}-${tag}`" class="vc-tag" :class="`vc-tag--${visual.tagKinds[index]}`">{{ tag }}</span>
     </div>
 
-    <div class="vc-art"><CardArtwork :special="visual.special" :type-class="typeIcon(card.type)" /></div>
+    <div class="vc-art"><CardArtwork :artwork="visual.artwork" :buffs="visual.buffs" /></div>
 
     <template v-if="hasEffects">
       <div class="vc-label">卡牌效果</div>
@@ -128,6 +128,10 @@ const attrColor = computed(() => {
 .vc-type { margin-right:auto; font-weight:600; letter-spacing:1px; }
 .vc-tag { padding:.17em .5em; border:1px solid var(--line); border-radius:.25em; color:var(--muted); background:rgba(255,255,255,.12); }
 .vc-tag--attr { font-weight:700; }
+.vc-tag--override { color:var(--accent); border-color:var(--accent); }
+.vc-tag--override::before { content:"◆"; margin-right:.33em; font-size:.64em; }
+.vc-tag--buff { color:var(--muted); border-style:dashed; }
+.vc-tag--buff::before { content:"●"; margin-right:.33em; font-size:.55em; }
 .vc-art { position:relative; height:12.5em; flex:none; margin:0 .08em .83em; border:1px solid var(--line); border-radius:.67em; overflow:hidden; background:var(--art-bg); }
 .vc-art::after { content:""; position:absolute; inset:0; box-shadow:inset 0 0 1.8em rgba(38,35,32,.13); pointer-events:none; }
 .vc-label { display:flex; align-items:center; gap:.58em; margin:.58em .25em .5em; font-size:.83em; font-weight:600; letter-spacing:2px; color:var(--muted); }
@@ -173,8 +177,8 @@ const attrColor = computed(() => {
 .status { --frame:#6d6961;--accent:#756f62;--accent2:#aaa28e;--range:#655f55;--art-bg:#dfddd6; }
 .curse { --frame:#4d3c53;--body:#242129;--ink:#e6dee8;--muted:#b3a7b7;--accent:#9a6aa4;--accent2:#66466f;--panel:rgba(242,226,246,.06);--line:rgba(181,139,190,.3);--range:#d39bdc;--art-bg:#2d2633;background:linear-gradient(145deg,#312737,#1b1b22); }
 
-.relic,.ego,.dst,.shm,.def { min-height:48em; }
-.relic::after,.ego::after,.dst::after,.shm::after,.def::after { display:none; }
+.relic,.ego,.dst,.shm,.def,.gx,.ex { min-height:48em; }
+.relic::after,.ego::after,.dst::after,.shm::after,.def::after,.gx::after,.ex::after { display:none; }
 .relic { --frame:#c8a2df;--body:#64358a;--ink:#fff4df;--muted:#dfcde8;--accent:#e7bdf2;--accent2:#f0bf73;--panel:rgba(30,12,43,.38);--line:rgba(238,211,248,.38);--range:#ffd18a;background:linear-gradient(145deg,#7b3fa0,#5c2b7b 62%,#471e61);border-color:#a77ac0;border-radius:1.67em; }
 .relic .vc-art { height:15.3em;border-radius:6.67em 6.67em .83em .83em;border-color:#a3844f; }
 .ego { --frame:#a8d5b7;--body:#0d6a5c;--ink:#f0f1dc;--muted:#b8d8c9;--accent:#e2c977;--accent2:#a4dbc1;--panel:rgba(4,38,34,.36);--line:rgba(194,222,174,.4);--range:#ffe08a;background:linear-gradient(145deg,#16806d,#0c5c53 58%,#08453f);border-color:#83bda4;border-radius:1.67em; }
@@ -208,6 +212,14 @@ const attrColor = computed(() => {
 .def .vc-prefix { background:#123c58;color:#eff8f5;border-color:#b7d9e6; }
 .def .vc-art { height:15.3em;border-radius:.5em .5em 2.92em 2.92em; }
 .def .vc-die { border-radius:.42em .42em 1.17em 1.17em;border-bottom:3px solid var(--accent); }
+.gx { --frame:#8fa6bb;--body:#26374a;--ink:#f1eee4;--muted:#b9c5ce;--accent:#a9c7df;--accent2:#e28a6f;--panel:rgba(8,20,34,.38);--line:rgba(183,207,225,.36);--range:#ffd0ae;--art-bg:#172433;background:linear-gradient(145deg,#344c66,#26374a 58%,#1a293a);border-color:#7f99b2;border-radius:1.33em .42em 1.33em 1.33em;box-shadow:0 1.08em 2.33em rgba(19,34,50,.28),inset 0 0 0 .25em rgba(211,229,239,.06); }
+.gx .vc-art { height:15.3em;border-radius:5.83em .42em 1em 1em;border-color:#839eb4; }
+.gx .vc-prefix { background:#172b3d;color:#f4eee2;border-color:#e28a6f; }
+.gx .vc-cost { border-radius:1em 50% 50% 50%;background:linear-gradient(145deg,#829eb5,#3b566e);box-shadow:0 .25em 0 #172433; }
+.ex { --frame:#52737a;--body:#eee9dc;--ink:#283638;--muted:#657475;--accent:#376a72;--accent2:#c77350;--panel:rgba(255,255,250,.62);--line:rgba(55,93,99,.3);--range:#9b4f38;--art-bg:#d9e2dc;background:linear-gradient(145deg,#f8f4e9,#e5e2d5);border-color:#52737a;border-radius:.5em 1.5em .5em .5em;box-shadow:.42em .42em 0 rgba(55,106,114,.13),0 1em 2em rgba(43,51,46,.13); }
+.ex .vc-art { height:14.5em;margin-top:.42em;border-radius:.33em 2em .33em .33em;border-color:#6e8e91; }
+.ex .vc-prefix { background:#294f56;color:#f7f0dc;border-color:#c77350; }
+.ex .vc-cost { border-radius:50% 50% 1em 50%;background:linear-gradient(145deg,#7e9b98,#376a72);box-shadow:0 .25em 0 #294f56; }
 
 @media (max-width:420px) {
   .visual-card { padding:.83em; }

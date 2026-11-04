@@ -43,6 +43,10 @@ const TRIGGER_WORDS = new Set([
   '多重攻击1',
   '多重攻击2',
   '多重攻击3',
+  '蓄力',
+  '蓄力2',
+  '蓄力3',
+  '单方面攻击时',
 ])
 
 /** 只拆分展示，不回写文本，也不参与战斗语义。 */
@@ -71,6 +75,90 @@ const SPECIAL_PREFIXES: Record<string, string> = {
   'DST.': 'dst',
   'SHM.': 'shm',
   'DEF.': 'def',
+  'GX.': 'gx',
+  'EX.': 'ex',
+}
+
+export const MAX_CARD_BUFFS = 3
+
+export type CardBuff = 'exhaust' | 'ghost' | 'discard' | 'disabled' | 'innate' | 'capacity'
+export type CardTagKind = 'override' | 'buff' | 'normal'
+
+const OVERRIDE_ARTWORK: Record<string, string> = {
+  交锋: 'clash',
+  清算: 'settle',
+  蓄力: 'charge',
+  连携: 'link',
+  马戏杂耍: 'circus',
+  粉色回忆: 'pink',
+  刻咒: 'talisman',
+}
+
+const BUFF_ARTWORK: Record<string, CardBuff> = {
+  消耗: 'exhaust',
+  虚无: 'ghost',
+  丢弃: 'discard',
+  禁用: 'disabled',
+  固有: 'innate',
+  攻击容量: 'capacity',
+}
+
+/** 仅识别已登记的基础标签名；参数和分支后缀仍由原标签文本完整展示。 */
+function taggedAs(tag: string, base: string): boolean {
+  const source = tag.trim()
+  return source === base || [':', '：', '-'].some((separator) => source.startsWith(base + separator))
+}
+
+export function cardTagKind(tag: string): CardTagKind {
+  if (Object.keys(OVERRIDE_ARTWORK).some((base) => taggedAs(tag, base))) return 'override'
+  if (Object.keys(BUFF_ARTWORK).some((base) => taggedAs(tag, base))) return 'buff'
+  return 'normal'
+}
+
+export interface CardVisualInput {
+  prefix?: string
+  type: string
+  tags?: readonly string[]
+}
+
+export interface CardVisualPresentation {
+  special: string
+  typeClass: string
+  artwork: string
+  override: string
+  buffs: CardBuff[]
+  tagKinds: CardTagKind[]
+  light: boolean
+}
+
+/** 卡面的唯一决策入口：前缀 > 最右侧覆盖型 > 类型；buff 独立有序叠加。 */
+export function resolveCardVisual(card: CardVisualInput): CardVisualPresentation {
+  const tags = card.tags ?? []
+  const special = SPECIAL_PREFIXES[card.prefix?.trim() ?? ''] ?? ''
+  const typeClass = TYPE_CLASSES[card.type] ?? 'melee'
+  let override = ''
+  if (!special) {
+    for (let index = tags.length - 1; index >= 0; index -= 1) {
+      const match = Object.entries(OVERRIDE_ARTWORK).find(([base]) => taggedAs(tags[index] ?? '', base))
+      if (match) {
+        override = match[1]
+        break
+      }
+    }
+  }
+  const buffs = tags
+    .map((tag) => Object.entries(BUFF_ARTWORK).find(([base]) => taggedAs(tag, base))?.[1])
+    .filter((buff): buff is CardBuff => Boolean(buff))
+    .slice(0, MAX_CARD_BUFFS)
+  return {
+    special,
+    typeClass,
+    artwork: special || override || typeClass,
+    override,
+    buffs,
+    tagKinds: tags.map(cardTagKind),
+    light: special === 'shm' || special === 'ex' || (!special && typeClass !== 'curse'),
+  }
 }
 
 const TYPE_CLASSES: Record<string, string> = {
@@ -87,10 +175,8 @@ const TYPE_CLASSES: Record<string, string> = {
   诅咒: 'curse',
 }
 
-export function cardVisualClass(prefix: string | undefined, type: string): { special: string; typeClass: string; light: boolean } {
-  const special = SPECIAL_PREFIXES[prefix?.trim() ?? ''] ?? ''
-  const typeClass = TYPE_CLASSES[type] ?? 'melee'
-  return { special, typeClass, light: special === 'shm' || (!special && typeClass !== 'curse') }
+export function cardVisualClass(prefix: string | undefined, type: string, tags: readonly string[] = []): CardVisualPresentation {
+  return resolveCardVisual({ prefix, type, tags })
 }
 
 export function typeIcon(type: string): string {

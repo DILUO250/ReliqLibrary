@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import type { Librarian } from '@rtl/shared'
 import { BATTLE_SYSTEMS, parseSheet } from '@rtl/shared'
+import LibrarianStars from '@/features/turris/components/LibrarianStars.vue'
 
 withDefaults(defineProps<{
   librarians: Librarian[]
@@ -57,6 +58,7 @@ function systemCode(row: Librarian): string {
           <span class="librarian-system">{{ systemCode(lib) || 'CORE PAGE' }} · 卡组 {{ deckCount(lib) }}</span>
           <h3>{{ lib.name }}</h3>
           <p>{{ lib.title || '核心书页未填写' }}</p>
+          <LibrarianStars :stars="lib.stars" />
         </div>
         <div class="librarian-actions">
           <button type="button" @click="emit('preview', lib)">卡组 <span>↗</span></button>

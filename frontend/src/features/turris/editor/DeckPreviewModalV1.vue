@@ -171,7 +171,7 @@ onBeforeUnmount(() => {
               <b>元素损伤上限</b>：{{ rhdElement }} 点
             </div>
             <div v-if="rhdProfession" class="lobtext">
-              <b>职业</b>：{{ rhdProfession }}
+              <b>职业</b>：<RenderedTextV1 :text="rhdProfession" :private-terms="privateTerms" />
             </div>
           </section>
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Librarian } from '@rtl/shared'
+import { ANOMALY_HOST_ID } from '@rtl/shared'
 
 const props = defineProps<{
   regular: Librarian[]
@@ -16,24 +17,29 @@ const emit = defineEmits<{
   hostChange: [librarian: Librarian, hostId: number | null]
 }>()
 
-interface HostGroup { key: string; host: Librarian | null; units: Librarian[] }
+interface HostGroup { key: string; host: Librarian | null; units: Librarian[]; isAnomaly?: boolean }
 const groups = computed<HostGroup[]>(() => {
   const result: HostGroup[] = []
   const unassigned: Librarian[] = []
+  const anomalyHosted: Librarian[] = []
   for (const host of props.regular) {
     const units = props.extras.filter((unit) => unit.hostLibrarianId === host.id)
     if (units.length) result.push({ key: `host-${host.id}`, host, units })
   }
   for (const unit of props.extras) {
-    if (!props.regular.some((host) => host.id === unit.hostLibrarianId)) unassigned.push(unit)
+    if (unit.hostLibrarianId === ANOMALY_HOST_ID) anomalyHosted.push(unit)
+    else if (!props.regular.some((host) => host.id === unit.hostLibrarianId)) unassigned.push(unit)
   }
+  // 「异常实体」宿主：情感书页/EGO 卡变出来的单位，笼统归类、不指向具体实体。
+  if (anomalyHosted.length) result.push({ key: 'host-anomaly', host: null, units: anomalyHosted, isAnomaly: true })
   if (unassigned.length) result.push({ key: 'host-unassigned', host: null, units: unassigned })
   return result
 })
 
 function changeHost(unit: Librarian, event: Event): void {
   const raw = (event.target as HTMLSelectElement).value
-  emit('hostChange', unit, raw ? Number(raw) : null)
+  if (raw === '') emit('hostChange', unit, null)
+  else emit('hostChange', unit, Number(raw))
 }
 </script>
 
@@ -50,6 +56,13 @@ function changeHost(unit: Librarian, event: Event): void {
         <article v-if="group.host" class="host-core">
           <div class="host-portrait"><img v-if="group.host.portraitPreview || group.host.portrait" :src="group.host.portraitPreview || group.host.portrait" :alt="group.host.name" /><span v-else>{{ group.host.name.slice(0, 1) }}</span></div>
           <div><small>正式单位 / {{ romanMap.get(group.host.id) || '—' }}</small><h4>{{ group.host.name }}</h4><p>{{ group.host.title || '核心书页未填写' }}</p></div>
+          <b>宿主核心</b>
+        </article>
+        <article v-else-if="group.isAnomaly" class="host-core host-core--anomaly">
+          <div class="host-portrait host-portrait--anomaly">
+            <svg viewBox="0 0 120 120" aria-hidden="true"><path class="glyph-frame" d="M60 4 113 96 7 96Z" /><path class="glyph-line" d="M60 19v79M24 88h72M38 66l22-28 22 28M45 82l15-18 15 18" /><circle class="glyph-eye" cx="60" cy="66" r="16" /><circle class="glyph-core" cx="60" cy="66" r="3" /><path class="glyph-tear" d="M13 102h30m34 0h30M60 4v13" /></svg>
+          </div>
+          <div><small>ANOMALY / 异常实体</small><h4>异常实体</h4><p>情感书页与 EGO 卡牌衍生的宿主</p></div>
           <b>宿主核心</b>
         </article>
         <article v-else class="host-core host-core--empty">
@@ -70,6 +83,7 @@ function changeHost(unit: Librarian, event: Event): void {
                 <select :value="unit.hostLibrarianId ?? ''" :disabled="savingHostId === unit.id" @change="changeHost(unit, $event)">
                   <option value="">未指定宿主</option>
                   <option v-for="host in regular" :key="host.id" :value="host.id">{{ host.name }} · {{ host.title || '核心书页未填写' }}</option>
+                  <option :value="ANOMALY_HOST_ID">异常实体</option>
                 </select>
               </label>
               <small v-if="savingHostId === unit.id">正在保存宿主关系…</small>
@@ -89,6 +103,7 @@ function changeHost(unit: Librarian, event: Event): void {
 .host-groups { display: flex; flex-direction: column; gap: .75rem; padding: 0 1.2rem 1.2rem; }.host-group { display: grid; grid-template-columns: minmax(9rem, 11rem) minmax(0, 1fr); position: relative; border-top: 1px solid var(--molten-line); background: linear-gradient(90deg, color-mix(in srgb, var(--molten-red) 5%, transparent), transparent 45%); }.host-group.is-unassigned { border-top-style: dashed; }
 .host-core { position: relative; min-width: 0; display: flex; flex-direction: column; padding: .7rem .8rem; border-right: 1px solid var(--molten-line); background: var(--color-surface-2); }.host-core::after { content: ''; position: absolute; right: -.3rem; top: 50%; width: .55rem; height: .55rem; background: var(--molten-red); transform: translateY(-50%) rotate(45deg); z-index: 2; }.host-core--empty { border: 1px dashed var(--molten-line); background: transparent; }.host-core--empty::after { background: var(--color-ink-faint); }
 .host-portrait { height: 5rem; margin-bottom: .5rem; overflow: hidden; background: var(--color-bg); }.host-portrait img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }.host-portrait > span { display: grid; place-items: center; height: 100%; color: var(--color-ink-faint); font: 1.5rem var(--font-serif); }.host-core small { color: var(--molten-red-bright); font: .48rem var(--font-display); letter-spacing: .06em; }.host-core h4 { margin: .15rem 0; font: 600 .82rem var(--font-serif); overflow-wrap: anywhere; }.host-core p { margin: 0; color: var(--color-ink-faint); font-size: .52rem; line-height: 1.5; }.host-core > b { margin-top: auto; padding-top: .45rem; color: var(--color-ink-dim); font-size: .5rem; font-weight: 500; }
+.host-core--anomaly { background: color-mix(in srgb, var(--molten-red) 7%, var(--color-surface-2)); }.host-portrait--anomaly { display: grid; place-items: center; background: var(--molten-dark); }.host-portrait--anomaly svg { width: min(4.2rem, 80%); height: auto; color: var(--molten-red-bright); }.host-portrait--anomaly .glyph-frame, .host-portrait--anomaly .glyph-line, .host-portrait--anomaly .glyph-tear { fill: none; stroke: currentColor; stroke-width: 1.2; }.host-portrait--anomaly .glyph-line { opacity: .4; }.host-portrait--anomaly .glyph-eye { fill: none; stroke: currentColor; stroke-width: 1.6; }.host-portrait--anomaly .glyph-core { fill: currentColor; }.host-portrait--anomaly .glyph-tear { opacity: .6; }
 .host-branches { min-width: 0; }.attachment-card { display: grid; grid-template-columns: 1.8rem 5rem minmax(0, 1fr) auto; align-items: stretch; min-height: 7rem; border-bottom: 1px solid var(--molten-line); }.attachment-card:last-child { border-bottom: 0; }.branch-joint { position: relative; display: flex; align-items: center; justify-content: center; color: var(--color-ink-faint); font: .45rem var(--font-display); }.branch-joint::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--molten-line); }.branch-joint i { position: absolute; left: 50%; top: 0; bottom: 50%; width: 1px; background: var(--molten-line); }.branch-joint span { position: relative; padding: .15rem; background: var(--color-surface); }
 .attachment-portrait { position: relative; margin: .65rem 0; background: var(--color-bg); overflow: hidden; }.attachment-portrait img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }.attachment-portrait > span { display: grid; place-items: center; height: 100%; color: var(--color-ink-faint); font: 1.4rem var(--font-serif); }.attachment-portrait > b { position: absolute; right: .25rem; bottom: .25rem; padding: .1rem .25rem; color: var(--molten-light); background: var(--molten-red); font: .45rem var(--font-display); }
 .attachment-copy { min-width: 0; padding: .65rem .8rem; }.attachment-copy > span { color: var(--molten-red-bright); font-size: .48rem; }.attachment-copy h4 { margin: .15rem 0; font: 600 .85rem var(--font-serif); }.attachment-copy > p { margin: 0 0 .45rem; color: var(--color-ink-faint); font-size: .55rem; overflow-wrap: anywhere; }.attachment-copy label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .45rem; color: var(--color-ink-dim); font-size: .52rem; }.attachment-copy select { min-width: 0; width: 100%; padding: .3rem .4rem; border: 1px solid var(--molten-line); background: var(--color-bg); color: var(--color-ink); font: .55rem var(--font-sans); }.attachment-copy > small { color: var(--color-gold); font-size: .5rem; }

@@ -11,6 +11,19 @@ export const generatedVisibleSections = [
         "title": "",
         "entries": [
           {
+            "name": "正面状态",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#00B0F0",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "纯粹的正面增益效果"
+          },
+          {
             "name": "负面状态",
             "tags": [],
             "tagColors": [],
@@ -73,7 +86,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "按照条件撤回备战区，按照编队顺序令备战区的一名顺位单位上场，将自身排至编队末尾\n若备战区无单位，则撤退失败\n撤回备战区的单位保留手牌与速度骰子，卡组内被消耗的卡牌重新补充\n撤回备战区的单位体力与理智值不变，若理智值低于0则恢复至0"
+            "desc": "按照条件撤回备战区，按照编队顺序令备战区的一名顺位单位上场，将自身排至编队末尾\n- 若备战区无单位，则撤退失败\n默认情况下，撤回备战区的单位保留手牌与速度骰子，卡组内被消耗的卡牌重新补充\n默认情况下，撤回备战区的单位体力与“理智值”不变，若“理智值”低于0则恢复至0"
           },
           {
             "name": "召唤物",
@@ -86,7 +99,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "依附于某个单位的独立单位，它有自己的属性(生命、攻击等)和可能存在的状态或能力。"
+            "desc": "依附于某个单位的独立单位，它有自己的属性 (生命、攻击等) 和可能存在的状态或能力。"
           },
           {
             "name": "天气",
@@ -112,7 +125,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "与天气类似，一类环境机制的统称，作用于完全相同对象的新场地效果，通常会覆盖旧的场地效果，但有些场地可能只作用于战场上的特定区域或特定对象\n叠加：带有该属性的场地可与其他场地同时存在，不会被覆盖\n单向：带有该属性的场地仅作用于场上某一方势力"
+            "desc": "与天气类似，一类环境机制的统称，作用于完全相同对象的新场地效果，通常会覆盖旧的场地效果，但有些场地可能只作用于战场上的特定区域或特定对象\n# 叠加：带有该属性的场地可与其他场地同时存在，不会被覆盖\n# 单向：带有该属性的场地仅作用于场上某一方势力"
           },
           {
             "name": "气场",
@@ -151,7 +164,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "一类特殊的攻击；这类攻击必定与属性有关，通常是某种属性的拓展效果或复数属性的混合反应\n元素反应：以A异常状态为基础，额外消耗1层A异常状态，追加B属性的额外效果\n元素增幅：以A异常状态为基础，不消耗A异常状态的基础上额外施加1层A异常状态，并附加额外效果"
+            "desc": "一类特殊的攻击；这类攻击必定与属性有关，通常是某种属性的拓展效果或复数属性的混合反应\n# 元素反应：以A异常状态为基础，额外消耗1层A异常状态，追加B属性的额外效果\n# 元素增幅：以A异常状态为基础，不消耗A异常状态的基础上额外施加1层A异常状态，并附加额外效果"
           },
           {
             "name": "唯一生效",
@@ -164,20 +177,59 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "这是一个特殊属性标签，带有该属性的机制同一时间只能作用于一个目标单位，如果施加者对另一个目标施加该效果，那么这个效果会从原来的目标转移到新目标身上;同时如果其他单位施加了同一系列但不同名的效果，那么之前存在的效果会被新施加的效果覆盖。"
+            "desc": "带有该属性的机制同一时间只能作用于一个目标单位，如果施加者对另一个目标施加该效果，那么这个效果会从原来的目标转移到新目标身上；\n同时如果其他单位施加了同一系列但不同名的效果，那么之前存在的效果会被新施加的效果覆盖。"
           },
           {
-            "name": "正面状态",
+            "name": "地块",
             "tags": [],
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#00B0F0",
+              "color": "#8d8d8d",
               "bold": false,
               "italic": false,
               "underline": "none"
             },
-            "desc": "纯粹的正面增益效果"
+            "desc": "作用于速度骰子的局部效果，每颗速度骰子只能被施加1种地块，一个单位带有多少颗速度骰子就能被施加多少种地块；\n# 地块默认持续时效无限，但是大部分地块都有特殊解除条件"
+          },
+          {
+            "name": "单元",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#8d8d8d",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "单元被投掷后在场上存在一定时间，存在时持续造成效果，并且存在与否只受时间影响"
+          },
+          {
+            "name": "附属物",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#8d8d8d",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "某个单位独有的附加单位，拥有独立栏位存储，独立触发"
+          },
+          {
+            "name": "触发型效果",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#8d8d8d",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "满足一定条件后才会触发的一次性效果，条件未满足前永久存在"
           }
         ]
       }
@@ -789,7 +841,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "这一回合理智值增加条件下增加的理智值-X*10%"
+            "desc": "这一回合“理智值”增加条件下增加的“理智值”-X*10%"
           },
           {
             "name": "理智值恢复效率增加 X层",
@@ -813,7 +865,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "这一回合理智值增加条件下增加的理智值+X*10%"
+            "desc": "这一回合“理智值”增加条件下增加的“理智值”+X*10%"
           },
           {
             "name": "理智值降低效率增加 X层",
@@ -837,7 +889,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "这一回合理智值减少条件下减少的理智值+X*10%"
+            "desc": "这一回合“理智值”减少条件下减少的“理智值”+X*10%"
           },
           {
             "name": "理智值降低效率减少 X层",
@@ -861,7 +913,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "这一回合理智值减少条件下减少的理智值-X*10%"
+            "desc": "这一回合“理智值”减少条件下减少的“理智值”-X*10%"
           },
           {
             "name": "抽牌减少 X层",
@@ -1006,6 +1058,30 @@ export const generatedVisibleSections = [
               "underline": "none"
             },
             "desc": "这一回合中体力的恢复量+X*10%"
+          },
+          {
+            "name": "抵抗",
+            "tags": [
+              "正面状态"
+            ],
+            "tagColors": [
+              "#00B0F0"
+            ],
+            "tagFormats": [
+              {
+                "color": "#00B0F0",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#00B0F0",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "免疫下X次受到的“负面状态”"
           }
         ]
       }
@@ -1037,8 +1113,8 @@ export const generatedVisibleSections = [
             ],
             "format": {
               "color": "#000000",
-              "bold": false,
-              "italic": false,
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
             "desc": "这一回合无法使用卡牌"
@@ -1061,8 +1137,8 @@ export const generatedVisibleSections = [
             ],
             "format": {
               "color": "#000000",
-              "bold": false,
-              "italic": false,
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
             "desc": "这一回合中所有物理抗性变为1.5，无法行动且无法抽取卡牌与恢复费用"
@@ -1085,8 +1161,8 @@ export const generatedVisibleSections = [
             ],
             "format": {
               "color": "#000000",
-              "bold": false,
-              "italic": false,
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
             "desc": "这一回合无法被远程战斗卡牌指定为目标"
@@ -1109,8 +1185,8 @@ export const generatedVisibleSections = [
             ],
             "format": {
               "color": "#000000",
-              "bold": false,
-              "italic": false,
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
             "desc": "这一回合无法被任何战斗卡牌指定为目标"
@@ -1133,8 +1209,8 @@ export const generatedVisibleSections = [
             ],
             "format": {
               "color": "#000000",
-              "bold": false,
-              "italic": false,
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
             "desc": "这一回合中该角色的骰子不受威力增减效果影响"
@@ -1157,8 +1233,8 @@ export const generatedVisibleSections = [
             ],
             "format": {
               "color": "#000000",
-              "bold": false,
-              "italic": false,
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
             "desc": "1~3内速度骰子行动时有33%的概率随机改变攻击目标"
@@ -1528,10 +1604,10 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#9FA19F",
-              "bold": false,
-              "italic": false,
-              "underline": "none"
+              "color": "#ee0000",
+              "bold": true,
+              "italic": true,
+              "underline": "thick"
             },
             "desc": "所有骰子类型随机变化"
           },
@@ -1552,12 +1628,36 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
+              "color": "#ee0000",
+              "bold": true,
+              "italic": true,
+              "underline": "thick"
+            },
+            "desc": "该回合自身所有进攻型骰子类型随机变化"
+          },
+          {
+            "name": "位移",
+            "tags": [
+              "负面状态"
+            ],
+            "tagColors": [
+              "#EE0000"
+            ],
+            "tagFormats": [
+              {
+                "color": "#EE0000",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
               "color": "#9FA19F",
               "bold": false,
               "italic": false,
               "underline": "none"
             },
-            "desc": "该回合自身所有进攻型骰子类型随机变化"
+            "desc": "“位移”的层数代表力度，若目标的重量不高于力度，则立刻摧毁目标的行动，并使被摧毁速度骰子下回合速度值固定为1"
           }
         ]
       },
@@ -1606,12 +1706,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#FF8000",
+              "color": "#808080",
               "bold": false,
               "italic": false,
               "underline": "none"
             },
-            "desc": "受到物理伤害以外的伤害时，消耗所有层数并追加X点伤害"
+            "desc": "X回合内，目标的重量-(X/5)"
           },
           {
             "name": "倒地",
@@ -1630,9 +1730,9 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#FF8000",
-              "bold": false,
-              "italic": false,
+              "color": "#808080",
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
             "desc": "元素增幅 \"破防\"；\n- 若目标已带有\"破防\"，且重量不高于5，则下一回合所有速度值-3\n- 若目标已带有\"破防\"，且重量高于5，则额外受到25点混乱伤害"
@@ -1654,12 +1754,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#FF8000",
-              "bold": false,
-              "italic": false,
+              "color": "#808080",
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
-            "desc": "元素增幅 \"破防\"；\n若目标已带有\"破防\"，且重量不高于5，则本回合成为空中单位，剩下的行动被摧毁\n若目标已带有\"破防\"，且重量高于5，则额外受到15点混乱伤害"
+            "desc": "元素增幅 \"破防\"；\n- 若目标已带有\"破防\"，且重量不高于5，则本回合成为空中单位，剩下的行动被摧毁\n- 若目标已带有\"破防\"，且重量高于5，则额外受到15点混乱伤害"
           },
           {
             "name": "碎甲",
@@ -1678,12 +1778,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#FF8000",
-              "bold": false,
-              "italic": false,
+              "color": "#808080",
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
-            "desc": "元素增幅 \"破防\"；\n若目标已带有\"破防\"，则消耗所有破防层数，并立刻施加（消耗层数）层“易伤”"
+            "desc": "元素增幅 \"破防\"；\n- 若目标已带有\"破防\"，则消耗所有破防层数，并立刻与下回合施加（消耗层数）层“易损”与“破绽”"
           },
           {
             "name": "猛击",
@@ -1702,12 +1802,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#FF8000",
-              "bold": false,
-              "italic": false,
+              "color": "#808080",
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
-            "desc": "元素增幅 \"破防\"；\n若目标已带有\"破防\"，则消耗所有\"破防\"层数，并追加（消耗层数*3）点伤害"
+            "desc": "元素增幅 \"破防\"；\n- 若目标已带有\"破防\"，则消耗所有\"破防\"层数，并追加（消耗层数*5）点伤害"
           },
           {
             "name": "战栗 X层",
@@ -1899,7 +1999,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "满足条件后，使下一张卡牌造成的物理伤害x1.1，每次连续触发[连击]时，增幅倍率额外+0.1"
+            "desc": "满足条件后，使下一张卡牌造成的物理伤害x1.1，每次连续触发 ”[连击]“ 时，增幅倍率额外+0.1"
           },
           {
             "name": "援护攻击 X层",
@@ -1947,7 +2047,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "本回合内X次，友方单位受到单方面攻击且无法反击时，持有者使用特殊的[援护守备]卡牌，代替该友方单位进行防御"
+            "desc": "本回合内X次，友方单位受到单方面攻击且无法反击时，持有者使用特殊的 [援护守备] 卡牌，代替该友方单位进行防御"
           }
         ]
       },
@@ -2041,7 +2141,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "飞行属性的弱点消失；所有空中单位被施加的“负面状态”层数-1"
+            "desc": "”飞行属性“的弱点消失，”飞行属性“单位的伤害抗性全部变为1.0\n所有空中单位被施加的“负面状态”层数-1"
           },
           {
             "name": "扩散",
@@ -2113,7 +2213,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "被视作空中单位；但被施加 “晕头转向”/“眩晕”/混乱 后失去该状态"
+            "desc": "被视作空中单位；但被施加 “晕头转向” /“眩晕” /”混乱“ 后失去该状态"
           },
           {
             "name": "有翼飞行",
@@ -2191,7 +2291,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "令目标受到(\"毒液\"层数)点伤害并将\"毒液\"层数减至2/3"
+            "desc": "令目标受到 (\"毒液\"层数*2) 点伤害并将\"毒液\"层数减至2/3"
           },
           {
             "name": "毒药瓶 X层",
@@ -2215,7 +2315,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "获取时，令卡组内至少X张战斗卡牌被附加“毒药瓶”；\n- 被附加“毒药瓶”的战斗卡牌使用时将消耗“毒药瓶”，令卡牌所有骰子命中时造成1次“多重攻击”并额外施加3层“毒液”，每回合1张卡牌至多触发1次"
+            "desc": "获取时，令卡组内至少X张战斗卡牌被附加“毒药瓶”；\n- 被附加“毒药瓶”的战斗卡牌使用时将消耗“毒药瓶”，令卡牌所有骰子命中时造成1次“多重攻击”并额外施加3层“毒液”；\n- 每回合1张卡牌至多触发1次"
           },
           {
             "name": "尸爆术",
@@ -2235,8 +2335,8 @@ export const generatedVisibleSections = [
             ],
             "format": {
               "color": "#9141CB",
-              "bold": false,
-              "italic": false,
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
             "desc": "若持有者阵亡时带有“毒液”，则对所有存活敌方单位造成（持有者体力上限）点伤害"
@@ -2263,7 +2363,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "与毒属性异常状态共存；每回合开始时受到7点毒属性伤害"
+            "desc": "与”毒属性异常状态“共存；每回合开始时受到7点”毒属性“伤害"
           },
           {
             "name": "剧毒",
@@ -2287,7 +2387,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "与毒属性异常状态共存；第1回合开始时受到4点毒属性伤害，之后每回合受到的伤害+4，上限40点"
+            "desc": "与”毒属性异常状态“共存；第1回合开始时受到4点”毒属性“伤害，之后每回合受到的伤害+4，上限40点"
           },
           {
             "name": "毒菱 X层",
@@ -2327,7 +2427,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "最多3层；替换出场的单位会被施加4层“毒液”；\n-- 层数为2时，替换出场的单位会被额外施加“中毒”；\n-- 层数为3时，替换出场的单位会被额外施加“剧毒”"
+            "desc": "最多3层；替换出场的单位会被施加4层“毒液”；\n- 层数为2时，替换出场的单位会被额外施加“中毒”；\n- 层数为3时，替换出场的单位会被额外施加“剧毒”"
           },
           {
             "name": "猩红腐败 X层",
@@ -2346,12 +2446,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#9141CB",
+              "color": "#c82166",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "受到攻击时追加Y点毒元素伤害并将该层数减至2/3；元素爆发立刻造成体力上限13%的真实伤害"
+            "desc": "受到攻击时追加X点”毒元素伤害“并将该层数减至2/3；\n“元素爆发”立刻造成体力上限13%的”真实伤害“"
           }
         ]
       },
@@ -2440,12 +2540,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#915121",
+              "color": "#c9e367",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "受到攻击时追加Y点地面元素伤害并将该层数减至2/3；元素爆发后立刻受到15点混乱伤害，并使所有混乱抗性永久+0.1"
+            "desc": "受到攻击时追加X点”地面元素伤害“并将该层数减至2/3；\n“元素爆发”后立刻受到15点混乱伤害，并使所有混乱抗性永久+0.1"
           },
           {
             "name": "腐蚀 X层",
@@ -2464,12 +2564,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#915121",
+              "color": "#3a7c22",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "每一回合开始时承受X点伤害随后将该层数-1；被击中时将追加承受X点伤害与混乱伤害"
+            "desc": "每一回合开始时承受X点伤害随后将该层数-1，被击中时将追加承受X点伤害与混乱伤害"
           }
         ]
       },
@@ -2515,7 +2615,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "替换出场的单位会受到25点岩石元素伤害"
+            "desc": "替换出场的单位会受到25点”岩石元素伤害“"
           },
           {
             "name": "沙暴天",
@@ -2539,7 +2639,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "岩石属性的单位受到的法术伤害与“负面状态”伤害x0.5；\n- 每回合结束时，岩石属性、地面属性、钢属性以外的单位受到上限1⁄16的真实伤害"
+            "desc": "岩石属性的单位受到的”法术伤害“与“负面状态”伤害x0.5；\n每回合结束时，”岩石属性“/”地面属性“/”钢属性“以外的单位受到上限6.25%的”真实伤害“"
           },
           {
             "name": "震颤 X层",
@@ -2587,13 +2687,24 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "将目标(\"震颤\"层数)%的混乱上限转化为体力上限并将\"震颤\"层数减至2/3"
+            "desc": "触发目标的 ”震颤“ 效果"
           },
           {
             "name": "振幅转换",
-            "tags": [],
-            "tagColors": [],
-            "tagFormats": [],
+            "tags": [
+              "负面状态"
+            ],
+            "tagColors": [
+              "#EE0000"
+            ],
+            "tagFormats": [
+              {
+                "color": "#EE0000",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
             "format": {
               "color": "#bf8f00",
               "bold": false,
@@ -2604,16 +2715,27 @@ export const generatedVisibleSections = [
           },
           {
             "name": "振幅纠缠",
-            "tags": [],
-            "tagColors": [],
-            "tagFormats": [],
+            "tags": [
+              "负面状态"
+            ],
+            "tagColors": [
+              "#EE0000"
+            ],
+            "tagFormats": [
+              {
+                "color": "#EE0000",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
             "format": {
-              "color": "#AFA981",
+              "color": "#7a5a00",
               "bold": false,
               "italic": false,
               "underline": "none"
             },
-            "desc": "使目标这一回合进入\"震颤 - 叠加\"状态，现有\"震颤\"的层数不变，该回合结束后转化为普通\"震颤\""
+            "desc": "使目标这一回合进入\"震颤 - 叠加\" 状态，现有\"震颤\"的层数不变\n- 该回合结束后转化为普通\"震颤\""
           },
           {
             "name": "震颤 - 叠加",
@@ -2632,12 +2754,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#AFA981",
-              "bold": false,
-              "italic": false,
+              "color": "#0070c0",
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
-            "desc": "获得时，吸收持有者已有的震颤的被动效果；\n持有时，持有者每被振幅转换为其他类型的震颤，则吸收该类型震颤的被动效果；\n被吸收的被动效果同时生效"
+            "desc": "将持有与获得的所有”震颤“效果融合，本回合内所有”震颤“效果同时触发"
           },
           {
             "name": "震颤-崩坏 X层",
@@ -2656,12 +2778,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#AFA981",
+              "color": "#7030a0",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "特殊震颤；每有6层则使持有者受到的伤害+1，受到 震颤引爆 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；每有6层则使持有者受到的伤害+1；\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-裂痕 X层",
@@ -2680,12 +2802,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#AFA981",
+              "color": "#ff0000",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "特殊震颤；持有者陷入混乱时，若X不低于30则使自身所有伤害抗性+0.4；受到 震颤引爆 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；持有者陷入”混乱“ 时，若X不低于30则使自身所有伤害抗性+0.4；\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-回响 X层",
@@ -2704,12 +2826,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#AFA981",
+              "color": "#ffff00",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "特殊震颤；受到 震颤引爆 时将X%的混乱上限转化为体力上限并将该层数减至2/3，额外受到X点伤害"
+            "desc": "特殊”震颤“；”震颤引爆“ 时额外受到X点伤害\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-寸止 X层",
@@ -2728,12 +2850,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#AFA981",
+              "color": "#ff1493",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "特殊震颤；持有者被反震时将受到理智伤害；受到 震颤引爆 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；持有者被反震时将受到”理智伤害“；\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-锁链 X层",
@@ -2752,12 +2874,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#AFA981",
+              "color": "#00b0f0",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "特殊震颤；每有10层则使持有者拼点威力-1(最多-3)；受到 震颤引爆 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；每有10层则使持有者拼点威力-1 (最多-3)；\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-永恒 X层",
@@ -2776,12 +2898,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#AFA981",
+              "color": "#e8e8e8",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "特殊震颤；受到 震颤引爆 时将X%的混乱上限转化为体力上限并将该层数减至2/3，有X%的概率重复引爆1次"
+            "desc": "特殊”震颤“；”震颤引爆“ 时有X%的概率重复引爆1次\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-分配 X层",
@@ -2800,12 +2922,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#AFA981",
+              "color": "#0a2f41",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "特殊震颤；持有者造成的伤害+(全体友方单位震颤层数之和/友方单位存活数)(至多+5)；受到 震颤引爆 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；持有者造成的伤害+(全体友方单位”震颤“层数之和/友方单位存活数) (至多+5)；\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-上弦 X层",
@@ -2824,12 +2946,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#AFA981",
+              "color": "#00b050",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "特殊震颤；持有者最大速度值+2，施加震颤层数时，消耗自身的1层震颤使施加的层数+1；受到 震颤引爆 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；持有者最大速度值+2，施加”震颤“层数时，消耗自身的1层”震颤\"使施加的层数+1；\n受到 \"震颤引爆\" 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-灼热 X层",
@@ -2853,7 +2975,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "特殊“震颤”；受到 “震颤引爆” 时将X%的混乱上限转化为体力上限并将该层数减至2/3，并额外受到 (自身的“震颤”与“烧伤”层数之和/2) 点“烧伤”伤害，同时自身的“烧伤”层数减至2/3"
+            "desc": "特殊“震颤”；\"震颤引爆\" 时额外受到 (自身的“震颤”与“烧伤”层数之和/2) 点“烧伤”伤害，同时自身的“烧伤”层数减至2/3\n受到 “震颤引爆” 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-大出血 X层",
@@ -2872,12 +2994,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#AFA981",
+              "color": "#c00000",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "特殊震颤；受到 震颤引爆 时将X%的混乱上限转化为体力上限并将该层数减至2/3，并额外受到(自身的震颤与流血层数之和/2)点流血伤害，同时自身的流血层数减至2/3"
+            "desc": "特殊“震颤”；“震颤引爆” 时额外受到 (自身的“震颤”与“流血”层数之和/2) 点“流血”伤害，同时自身的“流血”层数减至2/3\n受到 “震颤引爆” 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "崩碎 X层",
@@ -2896,12 +3018,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#AFA981",
+              "color": "#f1a983",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "受到攻击时追加Y点岩石元素伤害并将该层数减至2/3；元素爆发后立刻受到10点体力伤害与10点混乱伤害，并永久获得1层破绽"
+            "desc": "受到攻击时追加Y点”岩石元素伤害“并将该层数减至2/3；\n“元素爆发”后立刻受到10点体力伤害与10点混乱伤害，并永久获得1层”破绽“"
           },
           {
             "name": "结晶",
@@ -2925,7 +3047,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "元素反应 灼燃/电磁/水蚀/霜寒，使本次攻击命中时获得(伤害量)点屏障"
+            "desc": "元素反应 \"灼燃\"/\"电磁\"/\"水蚀\"/\"霜寒\"，使本次攻击命中时获得 (伤害量) 点\"屏障\""
           }
         ]
       },
@@ -2971,7 +3093,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "替换出场的单位被施加2层束缚"
+            "desc": "替换出场的单位被施加2层“束缚”"
           },
           {
             "name": "集火",
@@ -3219,7 +3341,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "若友方单位内有上位影族，则阵亡时被所有上位影族吞食X次"
+            "desc": "若友方单位内有上位【影族】，则阵亡时被所有上位【影族】“吞食”X次"
           },
           {
             "name": "吞食 X次",
@@ -3243,7 +3365,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "立刻恢复X点体力，溢出的恢复量将转化为等量的力量与格挡"
+            "desc": "立刻恢复X点体力，溢出的恢复量将转化为等量的“力量”与“格挡”"
           },
           {
             "name": "合金燃料 X层",
@@ -3267,7 +3389,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "X回合开始时解除自身的所有负面状态，触发吞食时层数+1"
+            "desc": "X回合开始时解除自身的所有“负面状态”，触发“吞食”时层数+1"
           },
           {
             "name": "重塑 X次",
@@ -3286,12 +3408,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#91A119",
+              "color": "#00b0f0",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "double"
             },
-            "desc": "该回合结束时，使随机X名放逐区的友方单位复活\n该单位的体力上限永久+5，且获得(复活次数)层伤害强化与燃命"
+            "desc": "该回合结束时，使随机X名已阵亡的友方单位复活\n该单位的体力上限永久+5，且获得 (复活次数) 层“伤害强化”与“燃命”"
           },
           {
             "name": "燃命 X回合",
@@ -3310,10 +3432,10 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#91A119",
+              "color": "#00b0f0",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "double"
             },
             "desc": "X回合后阵亡"
           },
@@ -3358,9 +3480,9 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#91A119",
-              "bold": false,
-              "italic": false,
+              "color": "#91a119",
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
             "desc": "持有该状态的召唤物阵亡不算做被击杀，但其召唤者死亡时立刻阵亡"
@@ -3388,12 +3510,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#704170",
+              "color": "#adadad",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "受到攻击时追加X点幽灵元素伤害并将该层数减至2/3；元素爆发后“眩晕”且获得凝视 直至元素爆发结束"
+            "desc": "受到攻击时追加X点”幽灵元素伤害“并将该层数减至2/3；\n“元素爆发”后“眩晕” 且获得”凝视“ 直至元素爆发结束"
           },
           {
             "name": "凝视",
@@ -3412,7 +3534,7 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#b069b0",
+              "color": "#adadad",
               "bold": true,
               "italic": true,
               "underline": "none"
@@ -3561,7 +3683,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "无法与 明 同时存在，对 明 的持有者造成的伤害+100%;\nX回合内受到的伤害+50%，造成的暴击伤害+100%"
+            "desc": "无法与 “明” 同时存在，对 “明” 的持有者造成的伤害+100%;\nX回合内受到的伤害+50%，造成的暴击伤害+100%"
           },
           {
             "name": "明 X层",
@@ -3585,7 +3707,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "无法与 晦 同时存在，对 晦 的持有者造成的伤害+100%;\nX回合内受到的伤害-50%，无法造成暴击"
+            "desc": "无法与 “晦” 同时存在，对 “晦” 的持有者造成的伤害+100%;\nX回合内受到的伤害-50%，无法造成暴击"
           }
         ]
       },
@@ -3663,7 +3785,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "X回合内，战斗开始时获得X层格挡"
+            "desc": "X回合内，战斗开始时获得X层“格挡”"
           },
           {
             "name": "格挡 X层",
@@ -3711,7 +3833,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "抵御下X次受到的负面状态"
+            "desc": "免疫下X次受到的“负面状态”"
           },
           {
             "name": "壁垒",
@@ -3808,7 +3930,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "某附属单位的效果+X"
+            "desc": "某“附属物”的效果+X"
           }
         ]
       },
@@ -3857,12 +3979,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#E62829",
+              "color": "#ff6e01",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "受到攻击时追加X点火元素伤害并将该层数减至2/3；元素爆发后受到20点法术伤害，并获得2层法术易损直至元素爆发结束"
+            "desc": "受到攻击时追加X点”火元素伤害“并将该层数减至2/3；\n“元素爆发”后受到20点”法术伤害“，并获得2层”法术伤害易损“直至元素爆发结束"
           },
           {
             "name": "灼燃爆发",
@@ -3886,7 +4008,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "元素增幅 灼燃；命中时追加10点火元素伤害"
+            "desc": "元素增幅 “灼燃”；命中时追加10点“火元素伤害”"
           },
           {
             "name": "融化",
@@ -4328,14 +4450,25 @@ export const generatedVisibleSections = [
           },
           {
             "name": "沉沦泛滥",
-            "tags": [],
-            "tagColors": [],
-            "tagFormats": [],
+            "tags": [
+              "负面状态"
+            ],
+            "tagColors": [
+              "#EE0000"
+            ],
+            "tagFormats": [
+              {
+                "color": "#EE0000",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
             "format": {
               "color": "#00b0f0",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
             "desc": "立刻触发所有“沉沦”效果直至层数归零"
           },
@@ -4356,12 +4489,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#2980EF",
+              "color": "#00b0f0",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "受到攻击时追加X点水元素伤害并将该层数减至2/3；元素爆发后受到30点物理伤害，并获得3层易损直至元素爆发结束"
+            "desc": "受到攻击时追加X点”水元素伤害“并将该层数减至2/3；\n“元素爆发”后受到30点物理伤害，并获得3层”易损“直至“元素爆发”结束"
           },
           {
             "name": "蒸发",
@@ -4503,7 +4636,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "草属性卡牌造成的伤害x1.3；所有单位获得的草属性状态层数+1，每回合结束时所有单位恢复上限6.25%的体力"
+            "desc": "“草属性”卡牌造成的伤害x1.3；\n所有单位获得的“草属性异常状态”层数+1，每回合结束时所有单位恢复上限6.25%的体力"
           },
           {
             "name": "破裂 X层",
@@ -4762,12 +4895,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#3FA129",
+              "color": "#3a7c22",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "受到攻击时追加Y点草元素伤害并将该层数减至2/3；元素爆发后失去15点体力，并使所有敌方单位恢复等量体力"
+            "desc": "受到攻击时追加Y点”草元素伤害“并将该层数减至2/3；\n元素爆发后失去15点体力，并使所有敌方单位恢复等量体力"
           },
           {
             "name": "蔓激化",
@@ -5056,12 +5189,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#FAC000",
+              "color": "#fbc008",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "受到攻击时追加X点电元素伤害并将该层数减至2/3；元素爆发后受到10点法术伤害并永久获得1层法术易损"
+            "desc": "受到攻击时追加X点”电元素伤害“并将该层数减至2/3；\n“元素爆发”后受到10点”法术伤害“并永久获得1层\"法术伤害易损\""
           },
           {
             "name": "电磁爆发",
@@ -5085,7 +5218,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "元素增幅 电磁；命中时追加10点电元素伤害"
+            "desc": "元素增幅 ”电磁“；命中时追加10点”电元素伤害“"
           },
           {
             "name": "超载",
@@ -5133,7 +5266,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "元素反应 草原核，使本次攻击追加(骰子基础值)点草元素伤害"
+            "desc": "元素反应 ”草原核“，使本次攻击追加 (骰子基础值) 点”草元素伤害“"
           },
           {
             "name": "超激化",
@@ -5229,7 +5362,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "所有附属单位效果+X"
+            "desc": "所有“附属物”效果+X"
           },
           {
             "name": "次元裂痕 X层",
@@ -5349,7 +5482,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "每回合开始时随机获得X层(\"烧伤\"/\"流血\"/\"破裂\"/\"沉沦\")，随后层数减少至2/3"
+            "desc": "每回合开始时随机获得X层 (\"烧伤\"/\"流血\"/\"破裂\"/\"沉沦\")，随后层数减少至2/3"
           },
           {
             "name": "小黄鸭 X层",
@@ -5373,7 +5506,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "这一回合中持有小黄鸭的单位被攻击时，所有持有小黄鸭的单位获得X层数据乱流"
+            "desc": "这一回合中持有”小黄鸭“的单位被攻击时，所有持有”小黄鸭“的单位获得X层”数据乱流“"
           },
           {
             "name": "入侵 X层",
@@ -5397,7 +5530,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "仅对【机械融合生命体】生效；\n完成【入侵矩阵】小游戏后，根据结果施加对应层数的入侵并受到对应伤害；\n累积100层后，消耗所有层数进入破解 状态"
+            "desc": "仅对【机械融合生命体】生效；\n- 完成【入侵矩阵】小游戏后，根据结果施加对应层数的入侵并受到对应伤害；\n- 累积100层后，消耗所有层数进入”破解“ 状态"
           },
           {
             "name": "破解",
@@ -5421,7 +5554,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "仅对【机械融合生命体】生效；这一回合所有混乱抗性+0.6，受到伤害时追加1~3点高热"
+            "desc": "仅对【机械融合生命体】生效；这一回合所有混乱抗性+0.6，受到伤害时追加1~3点”高热“"
           },
           {
             "name": "高热 X点",
@@ -5445,7 +5578,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "仅对【机械融合生命体】生效；累积到50点时立刻陷入混乱，每回合结束时层数-2~4"
+            "desc": "仅对【机械融合生命体】生效；累积到50点时立刻陷入”混乱“，每回合结束时层数-2~4"
           },
           {
             "name": "护盾",
@@ -5945,7 +6078,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "所有单位被施加的冰属性异常状态层数+1；冰属性的单位受到的攻击伤害x0.5"
+            "desc": "所有单位被施加的”冰属性异常状态“层数+1；\n”冰属性“的单位受到的攻击伤害x0.5"
           },
           {
             "name": "冰雹天",
@@ -5969,7 +6102,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "所有单位被施加的冰属性异常状态层数+1；每回合结束时，冰属性以外的单位受到体力上限6.25%的真实伤害"
+            "desc": "所有单位被施加的”冰属性异常状态“层数+1；\n每回合结束时，”冰属性“以外的单位受到体力上限6.25%的”真实伤害“"
           },
           {
             "name": "寒冷 X层",
@@ -5991,9 +6124,9 @@ export const generatedVisibleSections = [
               "color": "#3FD8FF",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "每一回合开始时速度骰子数值-X(不小于1) 并将该层数减至2/3，若已达到1则受到X/2点伤害；层数达到24层时获得冰冻"
+            "desc": "每回合开始时依次将速度骰子的速度值减至1并将该层数减至2/3；\n若所有速度骰子的速度值已达到1则受到X/2点混乱伤害"
           },
           {
             "name": "冰冻",
@@ -6036,12 +6169,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#3FD8FF",
+              "color": "#1ac7cc",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "受到攻击时追加X点冰元素伤害并将该层数减至2/3；元素爆发后受到25点物理伤害，并使所有速度值固定为1直至元素爆发结束"
+            "desc": "受到攻击时追加X点”冰元素伤害“并将该层数减至2/3；\n“元素爆发”后受到25点物理伤害，并使所有速度值固定为1直至“元素爆发”结束"
           },
           {
             "name": "霜寒爆发",
@@ -6065,7 +6198,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "元素增幅 霜寒；命中时追加10点冰属性伤害"
+            "desc": "元素增幅 ”霜寒“；命中时追加10点“冰属性”伤害"
           },
           {
             "name": "超导",
@@ -6089,7 +6222,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "元素反应 电磁，使本次攻击容量+2"
+            "desc": "元素反应 ”电磁“，使本次攻击容量+2"
           },
           {
             "name": "碎冰",
@@ -6113,7 +6246,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "元素反应 冰冻，使本次攻击伤害x3"
+            "desc": "元素反应 ”冰冻“，使本次攻击伤害x3"
           }
         ]
       },
@@ -6138,7 +6271,7 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#5060E1",
+              "color": "#002060",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -6163,11 +6296,11 @@ export const generatedVisibleSections = [
             ],
             "format": {
               "color": "#5060E1",
-              "bold": false,
-              "italic": false,
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
-            "desc": "获得的情感点数翻倍"
+            "desc": "获得的”情感点数“翻倍"
           },
           {
             "name": "烟气 X层",
@@ -6191,7 +6324,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "至多10层；被击中时所受伤害+X*3%；若烟气层数不低于9则所有骰子威力+1，每回合结束时层数-1"
+            "desc": "至多10层；持有者被击中时所受伤害+X*3%；\n- 若”烟气“层数不低于9则持有者所有骰子威力+1\n- 每回合结束时层数-1"
           },
           {
             "name": "二噁英 X层",
@@ -6215,7 +6348,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "至多10层，特殊“烟气”；击中目标时伤害+X*3%；若二噁英层数不低于9则所有骰子威力+1，每回合结束时层数-1"
+            "desc": "至多10层，特殊“烟气”；持有者击中目标时伤害+X*3%；\n- 若”二噁英“层数不低于9则所有骰子威力+1\n- 每回合结束时层数-1"
           },
           {
             "name": "尼古丁 X层",
@@ -6258,12 +6391,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#5060E1",
-              "bold": false,
-              "italic": false,
+              "color": "#c00000",
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
-            "desc": "造成的所有伤害x2.5，每回合结束受到体力上限12.5%的真实伤害"
+            "desc": "造成的所有伤害x2.5，每回合结束受到体力上限12.5%的”真实伤害“"
           }
         ]
       },
@@ -6411,9 +6544,9 @@ export const generatedVisibleSections = [
               "color": "#50413F",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "受到攻击时追加X点恶元素伤害并将该层数减至2/3；元素爆发后失去6点费用，并获得2层虚弱直至元素爆发结束"
+            "desc": "受到攻击时追加X点“恶元素伤害”并将该层数减至2/3；\n“元素爆发”后失去6点费用，并获得2层”虚弱“直至“元素爆发”结束"
           },
           {
             "name": "激怒",
@@ -6539,7 +6672,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "妖精属性卡牌造成的伤害x1.3"
+            "desc": "”妖精属性“卡牌造成的伤害x1.3"
           },
           {
             "name": "薄雾场地",
@@ -6563,7 +6696,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "龙属性卡牌造成的伤害x0.5；所有单位不会陷入负面异常状态"
+            "desc": "”龙属性“卡牌造成的伤害x0.5；所有单位不会获得”负面状态“"
           },
           {
             "name": "着迷",
@@ -6630,12 +6763,12 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#EF70EF",
+              "color": "#f4b3f0",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
-            "desc": "受到攻击时追加Y点妖精元素伤害并将该层数减至2/3；元素爆发后受到40点理智伤害，获得4层战栗直至元素爆发结束"
+            "desc": "受到攻击时追加X点”妖精元素伤害“并将该层数减至2/3；\n“元素爆发”后受到40点”理智伤害“，获得4层”战栗“直至“元素爆发”结束"
           },
           {
             "name": "阴茎勃起",
@@ -6774,9 +6907,9 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#EF70EF",
-              "bold": false,
-              "italic": false,
+              "color": "#e8c3c9",
+              "bold": true,
+              "italic": true,
               "underline": "none"
             },
             "desc": "不穿戴任何衣物，每回合自然恢复费用+2，所有物理抗性+0.3"
@@ -6798,7 +6931,7 @@ export const generatedVisibleSections = [
               }
             ],
             "format": {
-              "color": "#ef70ef",
+              "color": "#704170",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -6895,7 +7028,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -6908,7 +7041,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -6921,7 +7054,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -6934,7 +7067,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -6947,7 +7080,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -7016,7 +7149,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "double"
             },
-            "desc": "该骰子首次投掷结束后，将重复投掷X次"
+            "desc": "该骰子首次投掷结束后，将额外投掷X次"
           },
           {
             "name": "不可摧毁",
@@ -7042,7 +7175,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "double"
             },
-            "desc": "重复使用骰子拼点胜利后，将重复投掷直至拼点失败"
+            "desc": "“重复使用”骰子拼点胜利后，将“重复投掷”直至拼点失败"
           },
           {
             "name": "碎裂",
@@ -7055,7 +7188,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "double"
             },
-            "desc": "碎裂骰子被修复前无法投掷，将按照使用顺序置于使用者的碎裂池子中；使用者调用修复效果时，将从池子底部顺次投掷碎裂骰子对随机敌方单位进行单方面攻击；每回合结束时碎裂池子清空"
+            "desc": "“碎裂”骰子被修复前无法投掷，将按照使用顺序置于使用者的“碎裂”池子中；\n- 使用者调用修复效果时，将从池子底部顺次投掷“碎裂”骰子对随机敌方单位进行单方面攻击；\n- 每回合结束时“碎裂”池子清空"
           },
           {
             "name": "截除",
@@ -7088,7 +7221,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -7101,12 +7234,12 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
             },
-            "desc": "远程卡牌与近战卡牌拼点时，若与攻击型骰子拼点成功则摧毁对方用于拼点的那枚骰子；若拼点失败，在没有禁用骰子反复投掷的情况下，对方用于拼点的那枚攻击型骰子会被置入卡牌末尾。若与其他远程卡牌拼点则使用等同于近战卡牌攻击型骰子互相拼点的逻辑"
+            "desc": "远程卡牌与近战卡牌拼点时，若与攻击型骰子拼点成功则摧毁对方用于拼点的那枚骰子；\n- 若拼点失败，在没有禁用骰子反复投掷的情况下，对方用于拼点的那枚攻击型骰子会被置入卡牌末尾。\n- 若与其他远程卡牌拼点则使用等同于近战卡牌攻击型骰子互相拼点的逻辑"
           },
           {
             "name": "法术",
@@ -7114,12 +7247,12 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
             },
-            "desc": "拼点机制与远程卡牌一致，对混乱条的伤害x1.25，对体力条的伤害x0.75，不受“强壮”影响"
+            "desc": "拼点机制与远程卡牌一致，对混乱条的伤害x1.25，对体力条的伤害x0.75"
           },
           {
             "name": "先制近战",
@@ -7127,7 +7260,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -7140,7 +7273,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -7153,7 +7286,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -7166,12 +7299,12 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
             },
-            "desc": "先制度+2；这张卡牌可以选择复数敌方单位作为攻击目标"
+            "desc": "先制度+2；这张卡牌默认情况下可以选择所有敌方单位作为攻击目标"
           },
           {
             "name": "装备",
@@ -7179,7 +7312,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -7192,7 +7325,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -7205,7 +7338,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
@@ -7218,12 +7351,25 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#ffffff",
               "bold": false,
               "italic": false,
               "underline": "none"
             },
             "desc": "阻碍战斗的卡牌，它们的负面效果通常比状态牌更强，且不会在一个舞台的战斗结束后从牌堆中消失。只有通过将诅咒牌消耗掉移入放逐区，才能永久摆脱诅咒牌。"
+          },
+          {
+            "name": "治疗",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#ffffff",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "治疗牌只能选取我方单位为目标，用卡牌内的骰子为我方单位进行治疗"
           }
         ]
       }
@@ -7243,7 +7389,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#00ffff",
               "bold": true,
               "italic": false,
               "underline": "none"
@@ -7256,7 +7402,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#00ffff",
               "bold": true,
               "italic": false,
               "underline": "none"
@@ -7269,12 +7415,12 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#00ffff",
               "bold": true,
               "italic": false,
               "underline": "none"
             },
-            "desc": "守备专属卡牌"
+            "desc": "机制触发守备专属卡牌"
           },
           {
             "name": "EGO.",
@@ -7282,7 +7428,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#00ffff",
               "bold": true,
               "italic": false,
               "underline": "none"
@@ -7295,7 +7441,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#00ffff",
               "bold": true,
               "italic": false,
               "underline": "none"
@@ -7308,7 +7454,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#00ffff",
               "bold": true,
               "italic": false,
               "underline": "none"
@@ -7321,7 +7467,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#00ffff",
               "bold": true,
               "italic": false,
               "underline": "none"
@@ -7334,7 +7480,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#00ffff",
               "bold": true,
               "italic": false,
               "underline": "none"
@@ -7347,7 +7493,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#8a8a8a",
+              "color": "#00ffff",
               "bold": true,
               "italic": false,
               "underline": "none"
@@ -7466,7 +7612,7 @@ export const generatedVisibleSections = [
               "color": "#8a8a8a",
               "bold": false,
               "italic": false,
-              "underline": "thin"
+              "underline": "none"
             },
             "desc": "禁用卡牌无法被装备"
           },
@@ -7479,7 +7625,7 @@ export const generatedVisibleSections = [
               "color": "#8a8a8a",
               "bold": false,
               "italic": false,
-              "underline": "thin"
+              "underline": "none"
             },
             "desc": "舞台开启时，固有卡牌将被直接置入手牌堆"
           },
@@ -7492,7 +7638,7 @@ export const generatedVisibleSections = [
               "color": "#8a8a8a",
               "bold": false,
               "italic": false,
-              "underline": "thin"
+              "underline": "none"
             },
             "desc": "保留卡牌每回合结束时不会被自动丢弃"
           }
@@ -7517,7 +7663,7 @@ export const generatedVisibleSections = [
               "color": "#8a8a8a",
               "bold": false,
               "italic": false,
-              "underline": "thin"
+              "underline": "none"
             },
             "desc": "装备蓄力卡牌的这一回合可以选择不使用该卡牌，而是在蓄力完成的那一回合的战斗阶段才使用以获得额外效果"
           },
@@ -7754,6 +7900,58 @@ export const generatedVisibleSections = [
               "underline": "thin"
             },
             "desc": "亡语卡牌在持有者阵亡时自动使用"
+          },
+          {
+            "name": "广域乱射",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#8a8a8a",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "对于带有“攻击容量”的卡牌生效：\n- 卡牌的第1颗骰子必定命中主要目标\n- 卡牌的剩余骰子将在所有选定目标中随机选中1名单位命中"
+          },
+          {
+            "name": "十字溅射",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#8a8a8a",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "“十字溅射”的卡牌命中时。记录目标的速度值，随后对所有带有相同速度值的敌方单位造成等量伤害"
+          },
+          {
+            "name": "过载",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#8a8a8a",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "“过载”卡牌在使用后可以选择在下回合继续连续使用，此时这张卡牌会进入二阶段；\n- 二阶段的“过载”卡牌通常强度更高，带有微量的负面效果"
+          },
+          {
+            "name": "切换",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#8a8a8a",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "“切换”卡牌拥有不少于2种形态，装备前可先切换至其中1种形态再装备"
           }
         ]
       }
@@ -8588,6 +8786,240 @@ export const generatedHiddenSections = [
               "underline": "none"
             },
             "desc": ""
+          },
+          {
+            "name": "一般元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#9FA19F",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "格斗元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#FF8000",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "飞行元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#81B9EF",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "毒元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#9141CB",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "地面元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#915121",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "岩石元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#AFA981",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "虫元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#91A119",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "幽灵元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#704170",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "钢元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#60A1B8",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "火元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#E62829",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "水元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#2980EF",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "草元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#3FA129",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "电元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#FAC000",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "超能元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#EF4179",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "冰元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#3FD8FF",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "龙元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#5060E1",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "恶元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#50413F",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
+          },
+          {
+            "name": "妖精元素伤害",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#EF70EF",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": ""
           }
         ]
       }
@@ -9012,11 +9444,13 @@ export const generatedHasParamTerms = {
   "费用充盈 X层": 1,
   "体力恢复减少": 1,
   "体力恢复增加": 1,
+  "抵抗": 1,
   "缓冲 X层": 1,
   "活力 X层": 1,
   "精准 X层": 1,
   "封印 X层": 1,
   "呼吸法 X层": 1,
+  "位移": 1,
   "破防 X层": 1,
   "战栗 X层": 1,
   "剑刃解禁 X层": 1,

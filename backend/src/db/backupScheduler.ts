@@ -45,3 +45,22 @@ function fire(): void {
 export function backupStatus(): { lastBackupAt: string | null; version: number; dirty: boolean } {
   return { lastBackupAt, version, dirty }
 }
+
+/**
+ * 手动同步（管理员面板「快照同步」按钮）复用同一份状态：
+ * 撤销挂起的防抖任务 → 落状态，避免按钮点完 2s 后又白跑一次导出。
+ */
+export function cancelScheduledBackup(): void {
+  if (timer) {
+    clearTimeout(timer)
+    timer = null
+  }
+  dirty = false
+}
+
+/** 手动导出成功后就地更新状态，让 GET /api/backup/status 立刻反映新版本。 */
+export function markBackedUp(result: SnapshotResult): void {
+  lastBackupAt = result.generatedAt
+  version = result.version
+  dirty = false
+}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import type { Floor, Librarian, LibrarianSheet, BattleSystemId } from '@rtl/shared'
-import { BATTLE_SYSTEMS, RARITIES, emptySheet, parseSheet, defaultSpeedPassive } from '@rtl/shared'
+import { BATTLE_SYSTEMS, RARITIES, LIBRARIAN_STAR_MAX, ANOMALY_HOST_ID, emptySheet, parseSheet, defaultSpeedPassive } from '@rtl/shared'
 import { api } from '@/app/services/api'
 import Modal from './Modal.vue'
 import LibrarianSheetEditor from './LibrarianSheetEditor.vue'
@@ -48,6 +48,7 @@ const form = reactive({
   name: props.librarian?.name ?? '',
   title: props.librarian?.title ?? '',
   rarity: props.librarian?.rarity ?? props.defaultRarity ?? '',
+  stars: props.librarian?.stars ?? 0,
   hostLibrarianId: props.librarian?.hostLibrarianId ?? null,
   affiliation: props.librarian?.affiliation ?? '',
   description: props.librarian?.description ?? '',
@@ -114,7 +115,11 @@ const hostOptions = computed(() =>
 )
 
 watch([() => form.rarity, () => form.floorId], () => {
-  if (!form.rarity || !hostOptions.value.some((l) => l.id === form.hostLibrarianId)) {
+  // 仅当宿主是具体司书且已失效时清空；「异常实体」哨兵值（-1）不随楼层/稀有度变化失效。
+  const host = form.hostLibrarianId
+  if (!form.rarity) {
+    form.hostLibrarianId = null
+  } else if (host != null && host !== ANOMALY_HOST_ID && !hostOptions.value.some((l) => l.id === host)) {
     form.hostLibrarianId = null
   }
 })
@@ -181,6 +186,7 @@ async function submit(): Promise<void> {
       role: 'curator',
       floorId: form.floorId,
       rarity: form.rarity,
+      stars: Number.isFinite(form.stars) ? form.stars : 0,
       hostLibrarianId: form.rarity ? form.hostLibrarianId : null,
       affiliation: form.affiliation,
       description: form.description,
@@ -268,6 +274,7 @@ function removePortrait(): void {
           <option v-for="host in hostOptions" :key="host.id" :value="host.id">
             {{ host.name }} · {{ host.title || '核心书页未填写' }}
           </option>
+          <option :value="ANOMALY_HOST_ID">异常实体</option>
         </select>
       </template>
       <label>战斗系统</label>
@@ -278,6 +285,11 @@ function removePortrait(): void {
       <input v-model="form.affiliation" placeholder="如：脑叶公司 / 六协会" />
       <label>关键词</label>
       <input v-model="form.description" placeholder="如：烧伤，单方面攻击，承伤" />
+      <label>星级</label>
+      <select v-model.number="form.stars">
+        <option :value="0">未评级</option>
+        <option v-for="n in LIBRARIAN_STAR_MAX" :key="n" :value="n">{{ '★'.repeat(n) }} · {{ n }} 星</option>
+      </select>
     </div>
 
     <div v-if="currentSystem" class="sys">

@@ -25,6 +25,29 @@ const turrisSystems = isLegacyUi
   ? () => import('@/features/turris/views/SystemsView.vue')
   : () => import('@/features/turris/molten/MoltenSystemsView.vue')
 
+// 藏书阁按同一范式选外壳与子组件：旧版 = ModuleLayout + views/ 旧组件，
+// 新版 = MoltenArmariumLayout（蓝调编目）+ molten/ 新组件。
+// 旧版 ArmariumView 是单组件按路由名切 Tab，因此 5 个子路由旧版均指向它；
+// 新版拆成 5 个独立视图，各负责一块内容。
+const armariumLayout = isLegacyUi
+  ? () => import('@/shared/components/ModuleLayout.vue')
+  : () => import('@/features/armarium/molten/MoltenArmariumLayout.vue')
+const armariumOverview = isLegacyUi
+  ? () => import('@/features/armarium/views/ArmariumView.vue')
+  : () => import('@/features/armarium/molten/MoltenOverviewView.vue')
+const armariumEntities = isLegacyUi
+  ? () => import('@/features/armarium/views/ArmariumView.vue')
+  : () => import('@/features/armarium/molten/MoltenEntitiesView.vue')
+const armariumSpaces = isLegacyUi
+  ? () => import('@/features/armarium/views/ArmariumView.vue')
+  : () => import('@/features/armarium/molten/MoltenSpacesView.vue')
+const armariumProjects = isLegacyUi
+  ? () => import('@/features/armarium/views/ArmariumView.vue')
+  : () => import('@/features/armarium/molten/MoltenProjectsView.vue')
+const armariumLibrarians = isLegacyUi
+  ? () => import('@/features/armarium/views/ArmariumView.vue')
+  : () => import('@/features/armarium/molten/MoltenLibrariansView.vue')
+
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
@@ -84,33 +107,34 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/armarium',
-    component: () => import('@/shared/components/ModuleLayout.vue'),
+    // 按界面版本选外壳：旧版走 ModuleLayout（旧组件），新版走 MoltenArmariumLayout（蓝调编目）。
+    component: armariumLayout,
     meta: { module: 'armarium' },
     children: [
       {
         path: '',
         name: 'armarium',
-        component: () => import('@/features/armarium/views/ArmariumView.vue'),
+        component: armariumOverview,
       },
       {
         path: 'entities',
         name: 'armarium-entities',
-        component: () => import('@/features/armarium/views/ArmariumView.vue'),
+        component: armariumEntities,
       },
       {
         path: 'spaces',
         name: 'armarium-spaces',
-        component: () => import('@/features/armarium/views/ArmariumView.vue'),
+        component: armariumSpaces,
       },
       {
         path: 'projects',
         name: 'armarium-projects',
-        component: () => import('@/features/armarium/views/ArmariumView.vue'),
+        component: armariumProjects,
       },
       {
         path: 'librarians',
         name: 'armarium-librarians',
-        component: () => import('@/features/armarium/views/ArmariumView.vue'),
+        component: armariumLibrarians,
       },
     ],
   },
