@@ -1,33 +1,14 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import type { TermFormat } from '@rtl/shared'
+import type { TermEntry, TermFormat, TermSection } from '@rtl/shared'
 import { api } from '@/app/services/api'
-
-// 后端 term_sections / term_entries 行结构
-interface TermSectionRow {
-  id: number
-  slug: string
-  title: string
-  visible: number
-  sortOrder: number
-}
-interface TermEntryRow {
-  id: number
-  sectionId: number
-  groupTitle: string
-  name: string
-  tags: string
-  tagColors: string
-  tagFormats: string
-  format: string
-  description: string
-  hasParam: number
-  sortOrder: number
-}
 
 // 还原为前端原有的 DictSection / DictGroup / DictEntry 形态
 export interface DictEntry {
   id: number
+  sectionId: number
+  groupTitle: string
+  sortOrder: number
   name: string
   tags: string[]
   tagColors: string[]
@@ -43,7 +24,10 @@ export interface DictGroup {
   entries: DictEntry[]
 }
 export interface DictSection {
+  /** 展示与其它功能使用的 slug；数据库外键必须使用 rowId。 */
   id: string
+  rowId: number
+  sortOrder: number
   title: string
   visible: boolean
   groups: DictGroup[]
@@ -79,15 +63,17 @@ export const useTermsStore = defineStore('terms', () => {
     error.value = null
     try {
       const [secRows, entryRows] = await Promise.all([
-        api.list<TermSectionRow>('term_sections'),
-        api.list<TermEntryRow>('term_entries'),
+        api.list<TermSection>('term_sections'),
+        api.list<TermEntry>('term_entries'),
       ])
       const secMap = new Map<number, DictSection>()
       const secs: DictSection[] = secRows
-        .sort((a, b) => a.sortOrder - b.sortOrder)
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)
         .map((s) => {
           const sec: DictSection = {
             id: s.slug,
+            rowId: s.id,
+            sortOrder: s.sortOrder,
             title: s.title,
             visible: s.visible === 1,
             groups: [],
@@ -95,7 +81,7 @@ export const useTermsStore = defineStore('terms', () => {
           secMap.set(s.id, sec)
           return sec
         })
-      for (const e of entryRows.sort((a, b) => a.sortOrder - b.sortOrder)) {
+      for (const e of entryRows.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id)) {
         const sec = secMap.get(e.sectionId)
         if (!sec) continue
         let group = sec.groups.find((g) => g.title === (e.groupTitle ?? ''))
@@ -105,6 +91,9 @@ export const useTermsStore = defineStore('terms', () => {
         }
         group.entries.push({
           id: e.id,
+          sectionId: e.sectionId,
+          groupTitle: e.groupTitle ?? '',
+          sortOrder: e.sortOrder,
           name: e.name,
           tags: parseArr<string>(e.tags),
           tagColors: parseArr<string>(e.tagColors),

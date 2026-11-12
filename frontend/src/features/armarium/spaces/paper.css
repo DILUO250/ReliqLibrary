@@ -165,6 +165,14 @@
   position: relative;
 }
 
+.spc-paper .r-list > li > :first-child { margin-top: 0; }
+.spc-paper .r-list > li > :last-child { margin-bottom: 0; }
+.spc-paper .r-list li p { margin: 0; }
+.spc-paper .r-list li blockquote { border-left: 2pt solid rgba(74, 127, 196, 0.55); margin: 0.12cm 0; padding-left: 10pt; }
+.spc-paper .r-list li ul,
+.spc-paper .r-list li ol { margin: 0; padding-left: 18pt; }
+.spc-paper .r-list a { color: #315f96; text-decoration: underline; }
+
 .spc-paper .r-list > li::before {
   content: '*';
   left: 2pt;

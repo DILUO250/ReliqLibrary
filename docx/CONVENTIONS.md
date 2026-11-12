@@ -239,9 +239,12 @@ DELETE 钩子会在删父行前 `UPDATE <子表> SET <fk> = NULL WHERE <fk> = ?`
 
 ### 5.1 分层只按一种逻辑
 
-- **前后端一律按 feature（三大模块平行）分目录**：`backend/src/features/{turris,armarium,collegium}`、`frontend/src/features/{turris,armarium,collegium}`。
-- 技术层设施（db/routes/config/api/styles/shared 组件）只在共享层出现，**禁止**塞进某个 feature。
-- feature 之间**禁止**互相 import（跨模块复用放 `shared/` 或 `app/`）。lint/review 时把跨 feature import 视为违规。
+- **后端按 feature 分目录**：`backend/src/features/{turris,armarium,collegium}`。
+- **前端分两层**：`frontend/src/app/pages/`（视觉层，按主题分 `{default,legacy,repentance,utility}`）+ `frontend/src/features/`（功能/数据层，纯逻辑 + 编辑器 + 独立子项目）。
+- **视觉组件一律进 `app/pages/`**：主题化组件按主题树拆分（原初 → `legacy/`、忏悔 → `repentance/`，`default/` 存兜底份 = 原版视觉）；主题无关共享零件 → `utility/`。
+- **功能/数据**（store、renderer、编辑器弹窗、battle 引擎、reportRender）留在 `features/`，**禁止**在 features 里放主题化视图。
+- **主题解析唯一入口 `app/theme/resolve.ts`**：`loadUiVersion()` 只允许出现在 theme.ts 与 resolve.ts；组件缺失回退 default；组件/路由内**禁止**散落版本判断（如 `loadUiVersion() ? A : B`）。
+- 各层内部互不跨模块 import（跨模块复用放 `utility/` 或 `app/`）；lint/review 把跨 feature / 跨主题 import 视为违规。
 
 ### 5.2 资源命名规范
 

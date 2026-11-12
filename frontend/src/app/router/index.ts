@@ -1,69 +1,21 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import { setupRecentPageTracking } from '@/app/services/recentPages'
-import { loadUiVersion } from '@/app/theme'
+import { themeLoader, resolveModuleLayout, resolveArmariumView } from '@/app/theme/resolve'
 
 export type ModuleId = 'armarium' | 'turris' | 'collegium'
 
-// 界面版本在模块加载时读一次（切版本会整页 reload，路由表随之重新生成）。
-// 迎书楼按版本选外壳与子组件：旧版 = ModuleLayout + views/ 旧组件，新版 = MoltenLayout + molten/ 新组件。
-const isLegacyUi = loadUiVersion() === 'legacy'
-
-const turrisLayout = isLegacyUi
-  ? () => import('@/shared/components/ModuleLayout.vue')
-  : () => import('@/features/turris/molten/MoltenLayout.vue')
-const turrisOverview = isLegacyUi
-  ? () => import('@/features/turris/views/TurrisOverviewView.vue')
-  : () => import('@/features/turris/molten/MoltenOverviewView.vue')
-const turrisFloors = isLegacyUi
-  ? () => import('@/features/turris/views/FloorsView.vue')
-  : () => import('@/features/turris/molten/MoltenFloorsView.vue')
-const turrisTerms = isLegacyUi
-  ? () => import('@/features/turris/views/TermsView.vue')
-  : () => import('@/features/turris/molten/MoltenTermsView.vue')
-const turrisSystems = isLegacyUi
-  ? () => import('@/features/turris/views/SystemsView.vue')
-  : () => import('@/features/turris/molten/MoltenSystemsView.vue')
-
-// 藏书阁按同一范式选外壳与子组件：旧版 = ModuleLayout + views/ 旧组件，
-// 新版 = MoltenArmariumLayout（蓝调编目）+ molten/ 新组件。
-// 旧版 ArmariumView 是单组件按路由名切 Tab，因此 5 个子路由旧版均指向它；
-// 新版拆成 5 个独立视图，各负责一块内容。
-const armariumLayout = isLegacyUi
-  ? () => import('@/shared/components/ModuleLayout.vue')
-  : () => import('@/features/armarium/molten/MoltenArmariumLayout.vue')
-const armariumOverview = isLegacyUi
-  ? () => import('@/features/armarium/views/ArmariumView.vue')
-  : () => import('@/features/armarium/molten/MoltenOverviewView.vue')
-const armariumEntities = isLegacyUi
-  ? () => import('@/features/armarium/views/ArmariumView.vue')
-  : () => import('@/features/armarium/molten/MoltenEntitiesView.vue')
-const armariumSpaces = isLegacyUi
-  ? () => import('@/features/armarium/views/ArmariumView.vue')
-  : () => import('@/features/armarium/molten/MoltenSpacesView.vue')
-const armariumProjects = isLegacyUi
-  ? () => import('@/features/armarium/views/ArmariumView.vue')
-  : () => import('@/features/armarium/molten/MoltenProjectsView.vue')
-const armariumLibrarians = isLegacyUi
-  ? () => import('@/features/armarium/views/ArmariumView.vue')
-  : () => import('@/features/armarium/molten/MoltenLibrariansView.vue')
+// 主题组件统一经 app/theme/resolve.ts 解析（按 loadUiVersion 选 legacy/repentance，缺失回退 default）。
+// 页面组件一律走 themeLoader（统一 relPath）；外壳与藏书阁 Tab 有主题间结构差异，走专用解析函数。
 
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'home',
-    component: () => import('@/app/pages/HomeView.vue'),
+    component: themeLoader('HomeView.vue'),
   },
-  {
-    // 旧版仪表盘（界面版本开关切到「旧版」时首页跳转到此）：
-    // 与新版 HomeView.vue 并列，挂旧版 HomeViewV1 + 旧版子组件，供开发对照与回退。
-    path: '/home-v1',
-    name: 'home-v1',
-    component: () => import('@/app/pages/HomeViewV1.vue'),
-  },
-  // 异常实体报告单整页（预览/编辑）：独立于 ModuleLayout——不带 page-header 与五 Tab，
-  // 报告纸面与草稿双栏编辑器需要完整视口（2026-09-16 二次决议：顶栏 SiteNav 保留）。
-  // 注意必须排在 '/armarium' 父路由之外（同级），静态段优先级不受影响。
+  // 异常实体报告单整页（预览/编辑/打印）：DEFERRED，暂留 features/armarium/entities/。
+  // 报告纸面与双栏编辑器需完整视口，chromeless 隐藏全站顶栏。
   {
     path: '/armarium/entities/:id',
     name: 'armarium-entity-report',
@@ -72,19 +24,16 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/armarium/entities/:id/edit',
     name: 'armarium-entity-edit',
-    component: () => import('@/features/armarium/entities/EntityEditView.vue'),
-    // window.open 独立窗口：隐藏全站顶栏并解除 site-main 容器约束（App.vue 消费）
+    component: () => import('@/features/armarium/entities/EntityEditViewV2.vue'),
     meta: { chromeless: true },
   },
   {
-    // 服务端 PDF 导出的无 UI 打印路由（后端无头浏览器加载）：chromeless + 零工具栏，
-    // 分页完成信号 window.__PAPER_READY 由 EntityPrintView 发出。
     path: '/print/armarium/anomaly/:id',
     name: 'print-armarium-anomaly',
     component: () => import('@/features/armarium/entities/EntityPrintView.vue'),
     meta: { chromeless: true },
   },
-  // 超自然空间报告单整页（预览/编辑/打印）：与异常实体报告单同一套布局约定。
+  // 超自然空间报告单整页（预览/编辑/打印）：DEFERRED，暂留 features/armarium/spaces/。
   {
     path: '/armarium/spaces/:id',
     name: 'armarium-space-report',
@@ -93,13 +42,10 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/armarium/spaces/:id/edit',
     name: 'armarium-space-edit',
-    component: () => import('@/features/armarium/spaces/SpaceEditView.vue'),
-    // window.open 独立窗口：隐藏全站顶栏并解除 site-main 容器约束（App.vue 消费）
+    component: () => import('@/features/armarium/spaces/SpaceEditViewV2.vue'),
     meta: { chromeless: true },
   },
   {
-    // 服务端 PDF 导出的无 UI 打印路由（后端无头浏览器加载）：
-    // 分页完成信号 window.__PAPER_READY 由 SpacePrintView 发出。
     path: '/print/armarium/space/:id',
     name: 'print-armarium-space',
     component: () => import('@/features/armarium/spaces/SpacePrintView.vue'),
@@ -107,75 +53,70 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/armarium',
-    // 按界面版本选外壳：旧版走 ModuleLayout（旧组件），新版走 MoltenArmariumLayout（蓝调编目）。
-    component: armariumLayout,
+    component: resolveModuleLayout('armarium'),
     meta: { module: 'armarium' },
     children: [
       {
         path: '',
         name: 'armarium',
-        component: armariumOverview,
+        component: resolveArmariumView('Overview'),
       },
       {
         path: 'entities',
         name: 'armarium-entities',
-        component: armariumEntities,
+        component: resolveArmariumView('Entities'),
       },
       {
         path: 'spaces',
         name: 'armarium-spaces',
-        component: armariumSpaces,
+        component: resolveArmariumView('Spaces'),
       },
       {
         path: 'projects',
         name: 'armarium-projects',
-        component: armariumProjects,
+        component: resolveArmariumView('Projects'),
       },
       {
         path: 'librarians',
         name: 'armarium-librarians',
-        component: armariumLibrarians,
+        component: resolveArmariumView('Librarians'),
       },
     ],
   },
   {
     path: '/turris/battle',
     name: 'turris-battle',
-    component: () => import('@/features/turris/battle/BattleSimulatorView.vue'),
+    component: themeLoader('turris/battle/BattleSimulatorView.vue'),
   },
   {
     path: '/turris',
-    // 按界面版本选外壳：旧版走 ModuleLayout（旧组件），新版走 MoltenLayout（熔核战线）。
-    component: turrisLayout,
+    component: resolveModuleLayout('turris'),
     meta: { module: 'turris' },
     children: [
       {
-        // 总览（方案 B 塔楼剖面，2026-09-22）：/turris 根路径即主页，
-        // 原先"重定向到 /turris/floors"的旧形态已退役，楼层页独占「楼层」Tab。
         path: '',
         name: 'turris',
-        component: turrisOverview,
+        component: themeLoader('turris/views/TurrisOverviewView.vue'),
       },
       {
         path: 'floors',
         name: 'turris-floors',
-        component: turrisFloors,
+        component: themeLoader('turris/views/FloorsView.vue'),
       },
       {
         path: 'dictionary',
         name: 'turris-dictionary',
-        component: turrisTerms,
+        component: themeLoader('turris/views/TermsView.vue'),
       },
       {
         path: 'systems',
         name: 'turris-systems',
-        component: turrisSystems,
+        component: themeLoader('turris/views/SystemsView.vue'),
       },
       {
-        // 邀请函页目前新旧版共用同一组件（新版未做独立熔核版）。
         path: 'invitations',
         name: 'turris-invitations',
-        component: () => import('@/features/turris/views/InvitationsView.vue'),
+        component: themeLoader('turris/views/InvitationsView.vue'),
       },
     ],
   },
@@ -199,54 +140,54 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/armarium/project/:projectId',
     name: 'armarium-project-spa',
-    component: () => import('@/features/armarium/views/ProjectView.vue'),
+    component: themeLoader('armarium/views/ProjectView.vue'),
   },
   {
     path: '/collegium',
-    component: () => import('@/shared/components/ModuleLayout.vue'),
+    component: resolveModuleLayout('collegium'),
     meta: { module: 'collegium' },
     children: [
       {
         path: '',
         name: 'collegium',
-        component: () => import('@/features/collegium/views/CollegiumView.vue'),
+        component: themeLoader('collegium/views/CollegiumView.vue'),
       },
       {
         path: 'explorers',
         name: 'collegium-explorers',
-        component: () => import('@/features/collegium/views/ExplorersView.vue'),
+        component: themeLoader('collegium/views/ExplorersView.vue'),
       },
       {
         path: 'packs',
         name: 'collegium-packs',
-        component: () => import('@/features/collegium/views/PagePacksView.vue'),
+        component: themeLoader('collegium/views/PagePacksView.vue'),
       },
       {
         path: 'railway',
         name: 'collegium-railway',
-        component: () => import('@/features/collegium/views/RailwayView.vue'),
+        component: themeLoader('collegium/views/RailwayView.vue'),
       },
     ],
   },
   {
     path: '/director',
     name: 'director',
-    component: () => import('@/app/pages/DirectorView.vue'),
+    component: themeLoader('director/views/DirectorView.vue'),
   },
   {
     path: '/factions',
     name: 'factions',
-    component: () => import('@/app/pages/FactionsView.vue'),
+    component: themeLoader('director/views/FactionsView.vue'),
   },
   {
     path: '/settings',
     name: 'settings',
-    component: () => import('@/app/pages/SettingsView.vue'),
+    component: () => import('@/app/pages/default/SettingsView.vue'),
   },
   {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
-    component: () => import('@/app/pages/NotFoundView.vue'),
+    component: () => import('@/app/pages/default/NotFoundView.vue'),
   },
 ]
 

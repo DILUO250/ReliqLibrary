@@ -1,0 +1,1056 @@
+@charset "UTF-8";
+/* ============================================================================
+ * ak-ui 基础层 —— 草稿 8.2 · 藏书阁文档编辑页
+ *
+ * 依据 ak-ui 设计契约（references/tokens.md + design-language.md）建立：
+ *   1. 令牌层：palette → semantic → 语义角色，全部以 --ak-* 命名，组件只消费语义令牌。
+ *   2. 三档强度：accent / system / terminal，用 [data-intensity] 在 .ed-app 作用域内
+ *      覆盖语义令牌（tokens.md「Brand mapping」允许的作用域覆盖方式）。
+ *   3. 组件层：ed-* 前缀的项目自有组件，只引用公共令牌，不再散落硬编码颜色/间距/时长。
+ *
+ * 宿主品牌映射（遗迹图书馆 · 藏书阁）：
+ *   部门蓝 → --ak-signal-info（信息 / 选中 / 链接）
+ *   金黄   → --ak-signal-action（主操作）
+ *   赭红   → --ak-signal-accent / --ak-signal-danger
+ *   不把 danger / success / disabled / focus 重映射成品牌色，保持语义可辨。
+ *
+ * 部件命名约定：ed-app / ed-rail / ed-header / ed-tabs / ed-toolbar / ed-paper /
+ *   ed-tag / ed-logic / ed-panel / ed-sec / ed-point / ed-btn / ed-menu
+ * ========================================================================== */
+
+/* ============================================================
+ * 一、令牌层
+ * ============================================================ */
+
+:root {
+  /* ---- 原始调色板（仅用于定义/检视，组件不直接引用） ---- */
+  --ak-color-white: #ffffff;
+  --ak-color-black: #000000;
+  --ak-color-blue: #316b91;
+  --ak-color-yellow: #d9a63f;
+  --ak-color-dark-blue: #172630;
+  --ak-color-light-blue: #cfe0e9;
+  --ak-color-gray: #e0e0e0;
+  --ak-color-dark: #10161a;
+  --ak-color-low: #8a979e;
+  --ak-color-basic: #5c6b73;
+  --ak-color-primary: #316b91;
+  --ak-color-secondary: #4b7fa6;
+  --ak-color-advanced: #80609c;
+  --ak-color-accent: #b8563c;
+
+  /* ---- 语义色（:root 基线 = 浅色编目） ---- */
+  --ak-surface-canvas: #f2f4f6;
+  --ak-surface-panel: #fbfcfd;
+  --ak-surface-muted: #e6eaee;
+  --ak-surface-raised: #ffffff;
+  --ak-surface-inverse: #172630;
+  --ak-text-primary: #17242c;
+  --ak-text-secondary: #5f6d75;
+  --ak-text-inverse: #eff6f8;
+  --ak-signal-info: #2f6f9e;
+  --ak-signal-action: #d9a63f;
+  --ak-signal-accent: #b8563c;
+  --ak-signal-success: #3f7355;
+  --ak-signal-danger: #a7473f;
+  --ak-signal-disabled: #a9b3b8;
+
+  /* ---- 终端专用面色（terminal 档使用） ---- */
+  --ak-terminal-paper: #f7f6f1;
+  --ak-terminal-muted: #1c262c;
+  --ak-terminal-dark: #0b1013;
+  --ak-terminal-cyan: #57a9c9;
+  --ak-terminal-accent: #d9a63f;
+
+  /* ---- 字体角色 ---- */
+  --ak-font-sans: "Noto Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --ak-font-serif: "Noto Serif SC", "Songti SC", SimSun, serif;
+  --ak-font-mono: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  --ak-font-command: var(--ak-font-serif);
+  --ak-type-display-size: clamp(1.5rem, 2.2vw, 1.9rem);
+  --ak-type-title-size: 1.05rem;
+  --ak-type-label-size: 0.68rem;
+  --ak-type-data-size: 0.74rem;
+  --ak-type-tight: -0.02em;
+  --ak-type-wide: 0.14em;
+
+  /* ---- 间距与密度 ---- */
+  --ak-space-1: 0.25rem;
+  --ak-space-2: 0.5rem;
+  --ak-space-3: 0.75rem;
+  --ak-space-4: 1rem;
+  --ak-space-5: 1.5rem;
+  --ak-space-6: 2rem;
+  --ak-density-control-height: 2.75rem; /* 44px：指针粗的设备与主操作 */
+  --ak-density-panel-padding: 1.25rem;
+
+  /* ---- 几何与深度 ---- */
+  --ak-line-hairline: 1px;
+  --ak-line-strong: 2px;
+  --ak-cut-sm: 0.35rem;
+  --ak-cut-md: 0.8rem;
+  --ak-cut-lg: 1.25rem;
+  --ak-radius-subtle: 4px;
+  --ak-shadow-panel: 0 10px 30px rgba(14, 27, 34, 0.14);
+  --ak-shadow-signal: 0 0 1.25rem rgba(47, 111, 158, 0.22);
+  --ak-depth-perspective: 1400px;
+
+  /* ---- 动效与焦点 ---- */
+  --ak-motion-fast: 120ms;
+  --ak-motion-base: 200ms;
+  --ak-motion-slow: 420ms;
+  --ak-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ak-ease-emphasized: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ak-focus-color: var(--ak-signal-info);
+  --ak-focus-width: 2px;
+  --ak-focus-offset: 2px;
+
+  /* ---- 编辑器本地尺寸（组件级变量，带 ak-ui 回退） ---- */
+  --ed-rail-w: 56px;
+  --ed-panel-w: 312px;
+  --ed-ctl-h: 34px;
+  --ed-paper-scale: 1;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --ed-ctl-h: var(--ak-density-control-height);
+  }
+}
+
+/* ============================================================
+ * 二、三档强度（作用域覆盖，仅改语义令牌与几何）
+ * ============================================================ */
+
+/* ---- accent：保留宿主商用观感，ak-ui 只贡献排版/信号/焦点/一处克制的切角 ---- */
+.ed-app[data-intensity='accent'] {
+  --ak-surface-canvas: #f7f9fa;
+  --ak-surface-panel: #ffffff;
+  --ak-surface-muted: #f0f3f5;
+  --ak-surface-raised: #ffffff;
+  --ak-text-primary: #1b2429;
+  --ak-text-secondary: #667279;
+  --ak-signal-info: #2b6f9e;
+  --ak-signal-action: #c99a34;
+  --ak-line-color: #e2e6e9;
+  --ak-radius-subtle: 6px;
+  --ed-rail-w: 56px;
+  --ed-panel-w: 300px;
+  --ed-ctl-h: 34px;
+  --ed-cut: 0px;
+  --ed-paper-radius: 2px;
+  --ed-paper-shadow: 0 2px 4px rgba(20, 34, 42, 0.06), 0 12px 28px rgba(20, 34, 42, 0.09);
+}
+
+/* ---- system：完整语言，切角 + 分层中性面 + 密集元数据 ---- */
+.ed-app[data-intensity='system'] {
+  --ak-surface-canvas: #e8edf0;
+  --ak-surface-panel: #f8fafb;
+  --ak-surface-muted: #dbe2e7;
+  --ak-surface-raised: #ffffff;
+  --ak-text-primary: #17242c;
+  --ak-text-secondary: #5c6b73;
+  --ak-signal-info: #316b91;
+  --ak-signal-action: #d9a63f;
+  --ak-line-color: #b9c5cb;
+  --ak-radius-subtle: 0px;
+  --ed-rail-w: 64px;
+  --ed-panel-w: 320px;
+  --ed-ctl-h: 32px;
+  --ed-cut: var(--ak-cut-md);
+  --ed-paper-radius: 0px;
+  --ed-paper-shadow: 0 14px 34px rgba(16, 30, 38, 0.18);
+}
+
+/* ---- terminal：沉浸式指挥平面，深色画布 + 纸面浮起 + 遥测 ---- */
+.ed-app[data-intensity='terminal'] {
+  --ak-surface-canvas: var(--ak-terminal-dark);
+  --ak-surface-panel: #131c21;
+  --ak-surface-muted: var(--ak-terminal-muted);
+  --ak-surface-raised: #1b262c;
+  --ak-surface-inverse: #070b0d;
+  --ak-text-primary: #e4ecef;
+  --ak-text-secondary: #93a5ad;
+  --ak-text-inverse: #0b1013;
+  --ak-signal-info: var(--ak-terminal-cyan);
+  --ak-signal-action: var(--ak-terminal-accent);
+  --ak-line-color: #2a3b44;
+  --ak-radius-subtle: 0px;
+  --ed-rail-w: 64px;
+  --ed-panel-w: 336px;
+  --ed-ctl-h: 34px;
+  --ed-cut: var(--ak-cut-md);
+  --ed-paper-radius: 0px;
+  --ed-paper-shadow: 0 28px 60px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+/* ============================================================
+ * 三、基础排版与可访问性
+ * ============================================================ */
+.ed-app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--ak-text-primary);
+  background: var(--ak-surface-canvas);
+  font-family: var(--ak-font-sans);
+  font-size: 13px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ed-app *,
+.ed-app *::before,
+.ed-app *::after {
+  box-sizing: border-box;
+}
+
+/* 焦点必须可见且不被裁切 */
+.ed-app :where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: var(--ak-focus-width) solid var(--ak-focus-color);
+  outline-offset: var(--ak-focus-offset);
+  z-index: 2;
+}
+
+.ed-app button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* 触控设备保证 44px；桌面上紧凑控件保持矩形命中区 */
+@media (pointer: coarse) {
+  .ed-app :where(button, a, [role='tab'], input, select) {
+    min-height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ed-app *,
+  .ed-app *::before,
+  .ed-app *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================================================
+ * 四、外壳：左图标轨 / 中编辑区 / 右属性面板
+ * ============================================================ */
+.ed-body {
+  display: grid;
+  grid-template-columns: var(--ed-rail-w) minmax(0, 1fr) var(--ed-panel-w);
+  flex: 1;
+  min-height: 0;
+}
+
+/* ---------- 极窄图标轨 ---------- */
+.ed-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 0;
+  background: var(--ak-surface-inverse);
+  color: var(--ak-text-inverse);
+  border-right: 1px solid color-mix(in srgb, var(--ak-text-inverse) 12%, transparent);
+}
+
+.ed-rail__logo {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-bottom: 12px;
+  border: 1px solid color-mix(in srgb, var(--ak-text-inverse) 34%, transparent);
+  color: var(--ak-signal-action);
+  font: 700 13px var(--ak-font-mono);
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%);
+}
+
+.ed-rail__btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--ak-radius-subtle);
+  color: color-mix(in srgb, var(--ak-text-inverse) 62%, transparent);
+  background: transparent;
+  transition: color var(--ak-motion-fast) var(--ak-ease-standard),
+    background var(--ak-motion-fast) var(--ak-ease-standard);
+}
+
+.ed-rail__btn:hover {
+  color: var(--ak-text-inverse);
+  background: color-mix(in srgb, var(--ak-text-inverse) 12%, transparent);
+}
+
+.ed-rail__btn[aria-current='true'] {
+  color: var(--ak-text-inverse);
+  background: color-mix(in srgb, var(--ak-signal-info) 42%, transparent);
+}
+
+/* 选中态不只靠颜色：左侧信号条 + 角标 */
+.ed-rail__btn[aria-current='true']::before {
+  position: absolute;
+  inset: 8px auto 8px -6px;
+  width: 3px;
+  background: var(--ak-signal-action);
+  content: '';
+}
+
+.ed-rail__btn svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.6;
+}
+
+.ed-rail__foot {
+  margin-top: auto;
+  padding-top: 8px;
+  color: color-mix(in srgb, var(--ak-text-inverse) 40%, transparent);
+  font: 0.56rem var(--ak-font-mono);
+  letter-spacing: var(--ak-type-wide);
+  writing-mode: vertical-rl;
+}
+
+/* ---------- 中栏 ---------- */
+.ed-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ed-header {
+  flex: none;
+  padding: 14px 22px 0;
+  border-bottom: 1px solid var(--ak-line-color, var(--ak-color-gray));
+  background: var(--ak-surface-panel);
+}
+
+.ed-crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--ak-text-secondary);
+  font: 600 var(--ak-type-label-size) var(--ak-font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.ed-crumb i {
+  color: var(--ak-signal-disabled);
+  font-style: normal;
+}
+
+.ed-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ed-title {
+  flex: 0 1 auto;
+  max-width: 48%;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ak-text-primary);
+  font: 800 var(--ak-type-display-size) / 1.2 var(--ak-font-command);
+  letter-spacing: var(--ak-type-tight);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-titlebar__spacer {
+  flex: 1;
+}
+
+/* ---------- 通用按钮 ---------- */
+.ed-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--ed-ctl-h);
+  padding: 0 12px;
+  border: 1px solid var(--ak-line-color, var(--ak-color-gray));
+  border-radius: var(--ak-radius-subtle);
+  color: var(--ak-text-primary);
+  background: var(--ak-surface-raised);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: border-color var(--ak-motion-fast), color var(--ak-motion-fast),
+    background var(--ak-motion-fast);
+}
+
+.ed-btn:hover {
+  border-color: var(--ak-signal-info);
+  color: var(--ak-signal-info);
+}
+
+.ed-btn:active {
+  transform: translateY(1px);
+}
+
+.ed-btn--primary {
+  border-color: var(--ak-signal-info);
+  color: var(--ak-text-inverse);
+  background: var(--ak-signal-info);
+}
+
+.ed-btn--primary:hover {
+  color: var(--ak-text-inverse);
+  filter: brightness(1.08);
+}
+
+.ed-btn--action {
+  border-color: var(--ak-signal-action);
+  color: var(--ak-text-inverse);
+  background: var(--ak-signal-action);
+  font-weight: 700;
+}
+
+.ed-btn--action:hover {
+  color: var(--ak-text-inverse);
+  filter: brightness(1.06);
+}
+
+.ed-btn--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ak-text-secondary);
+}
+
+.ed-btn--ghost:hover {
+  border-color: var(--ak-line-color, var(--ak-color-gray));
+  color: var(--ak-text-primary);
+  background: var(--ak-surface-muted);
+}
+
+.ed-btn svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  stroke-width: 1.7;
+}
+
+.ed-iconbtn {
+  display: grid;
+  place-items: center;
+  width: var(--ed-ctl-h);
+  height: var(--ed-ctl-h);
+  border: 1px solid transparent;
+  border-radius: var(--ak-radius-subtle);
+  color: var(--ak-text-secondary);
+  background: transparent;
+  transition: background var(--ak-motion-fast), color var(--ak-motion-fast),
+    border-color var(--ak-motion-fast);
+}
+
+.ed-iconbtn:hover {
+  border-color: var(--ak-line-color, var(--ak-color-gray));
+  color: var(--ak-text-primary);
+  background: var(--ak-surface-muted);
+}
+
+.ed-iconbtn[aria-pressed='true'] {
+  color: var(--ak-text-inverse);
+  background: var(--ak-signal-info);
+  border-color: var(--ak-signal-info);
+}
+
+.ed-iconbtn svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.7;
+}
+
+/* ---------- 页签 ---------- */
+.ed-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: -1px;
+}
+
+.ed-tab {
+  position: relative;
+  height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--ak-text-secondary);
+  background: transparent;
+  font: 700 var(--ak-type-label-size) var(--ak-font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: color var(--ak-motion-fast), border-color var(--ak-motion-fast);
+}
+
+.ed-tab:hover {
+  color: var(--ak-text-primary);
+}
+
+.ed-tab[aria-selected='true'] {
+  color: var(--ak-signal-info);
+  border-bottom-color: var(--ak-signal-info);
+}
+
+/* 选中不只靠颜色：加一条实体短线 */
+.ed-tab[aria-selected='true']::after {
+  position: absolute;
+  right: 14px;
+  bottom: 6px;
+  left: 14px;
+  height: 2px;
+  background: var(--ak-signal-info);
+  content: '';
+}
+
+/* ---------- 菜单（… 下拉） ---------- */
+.ed-menuwrap {
+  position: relative;
+}
+
+.ed-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 11rem;
+  padding: 4px;
+  border: 1px solid var(--ak-line-color, var(--ak-color-gray));
+  border-radius: var(--ak-radius-subtle);
+  background: var(--ak-surface-raised);
+  box-shadow: var(--ak-shadow-panel);
+}
+
+.ed-menu[hidden] {
+  display: none;
+}
+
+.ed-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--ak-radius-subtle);
+  color: var(--ak-text-primary);
+  background: transparent;
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.ed-menu button:hover {
+  background: var(--ak-surface-muted);
+}
+
+.ed-menu button.is-danger {
+  color: var(--ak-signal-danger);
+}
+
+.ed-menu svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.7;
+}
+
+/* ---------- 工具栏 ---------- */
+.ed-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 7px 22px;
+  border-bottom: 1px solid var(--ak-line-color, var(--ak-color-gray));
+  background: var(--ak-surface-panel);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ed-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+.ed-toolbar__sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background: var(--ak-line-color, var(--ak-color-gray));
+  flex: none;
+}
+
+.ed-select {
+  height: var(--ed-ctl-h);
+  padding: 0 8px;
+  border: 1px solid var(--ak-line-color, var(--ak-color-gray));
+  border-radius: var(--ak-radius-subtle);
+  color: var(--ak-text-primary);
+  background: var(--ak-surface-raised);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.ed-toolbar__end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding-left: 8px;
+}
+
+/* ---------- 画布与纸面 ---------- */
+.ed-canvas {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 26px 24px 60px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ak-signal-info) 34%, transparent) transparent;
+}
+
+/* 纸面缩放用 zoom 而不是 transform:scale——
+ * scale 只做视觉缩放，布局盒仍是原尺寸，内容一旦超过 29.7cm 就会顶出包裹层、
+ * 与下方元素重叠；zoom 参与布局，包裹层高度自动跟随缩放后的真实高度。 */
+.ed-paperwrap {
+  display: flex;
+  justify-content: center;
+}
+
+.ed-paper {
+  flex: none; /* 不允许被 flex 压窄，否则 A4 版面比例会被破坏 */
+  width: 21cm;
+  min-height: 29.7cm;
+  padding: 2.2cm 2.6cm;
+  border-radius: var(--ed-paper-radius, 0);
+  color: #221e1a;
+  background: #fffdfa;
+  box-shadow: var(--ed-paper-shadow, var(--ak-shadow-panel));
+  font-family: var(--ak-font-serif);
+  zoom: var(--ed-paper-scale);
+}
+
+/* 纸面内排版角色 */
+.ed-paper h1 {
+  margin: 0 0 0.5em;
+  font-size: 21pt;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.ed-paper h2 {
+  margin: 1.1em 0 0.42em;
+  font-size: 14pt;
+  font-weight: 700;
+}
+
+.ed-paper h3 {
+  margin: 0.9em 0 0.36em;
+  color: #4a423b;
+  font-size: 12pt;
+  font-weight: 700;
+}
+
+.ed-paper p {
+  margin: 0 0 0.7em;
+  font-size: 11pt;
+  line-height: 1.85;
+  text-align: justify;
+}
+
+.ed-paper ul,
+.ed-paper ol {
+  margin: 0 0 0.8em;
+  padding-left: 1.5em;
+  font-size: 11pt;
+  line-height: 1.85;
+}
+
+.ed-paper li {
+  margin-bottom: 0.25em;
+}
+
+.ed-paper li::marker {
+  color: var(--ak-signal-info);
+}
+
+/* 行内数据标签：#字段[值] × */
+.ed-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px;
+  border: 1px solid color-mix(in srgb, var(--ak-signal-info) 34%, transparent);
+  border-radius: 3px;
+  color: color-mix(in srgb, var(--ak-signal-info) 88%, #001018);
+  background: color-mix(in srgb, var(--ak-signal-info) 10%, transparent);
+  font: 600 9.5pt var(--ak-font-mono);
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: 0.06em;
+}
+
+.ed-tag b {
+  color: color-mix(in srgb, var(--ak-signal-info) 60%, #4a423b);
+  font-weight: 600;
+}
+
+.ed-tag__x {
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  border: 0;
+  border-radius: 2px;
+  color: inherit;
+  background: transparent;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.ed-tag__x:hover {
+  color: #fff;
+  background: var(--ak-signal-danger);
+}
+
+/* 条件逻辑块 */
+.ed-logic {
+  margin: 0.9em 0;
+  border: 1px solid color-mix(in srgb, var(--ak-color-advanced) 34%, transparent);
+  border-left: 3px solid var(--ak-color-advanced);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ak-color-advanced) 7%, #fdfcff);
+}
+
+.ed-logic__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ak-color-advanced) 22%, transparent);
+  background: color-mix(in srgb, var(--ak-color-advanced) 10%, transparent);
+}
+
+.ed-logic__cond {
+  padding: 1px 6px;
+  border-radius: 2px;
+  color: #4b2f66;
+  background: color-mix(in srgb, var(--ak-color-advanced) 18%, transparent);
+  font: 700 9pt var(--ak-font-mono);
+}
+
+.ed-logic__toggle {
+  margin-left: auto;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--ak-color-advanced) 40%, transparent);
+  border-radius: 2px;
+  color: #4b2f66;
+  background: transparent;
+  font: 600 8.5pt var(--ak-font-mono);
+}
+
+.ed-logic__toggle:hover {
+  color: #fff;
+  background: var(--ak-color-advanced);
+}
+
+.ed-logic__body {
+  padding: 8px 12px;
+  font-size: 10.5pt;
+  line-height: 1.8;
+}
+
+.ed-logic__end {
+  padding: 3px 8px;
+  border-top: 1px dashed color-mix(in srgb, var(--ak-color-advanced) 30%, transparent);
+  color: #5c4472;
+  font: 600 9pt var(--ak-font-mono);
+}
+
+/* ---------- 右属性面板 ---------- */
+.ed-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--ak-line-color, var(--ak-color-gray));
+  background: var(--ak-surface-panel);
+}
+
+.ed-panel__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.ed-sec {
+  border-bottom: 1px solid var(--ak-line-color, var(--ak-color-gray));
+}
+
+.ed-sec__head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  color: var(--ak-text-primary);
+  background: transparent;
+  text-align: left;
+}
+
+.ed-sec__head:hover {
+  background: var(--ak-surface-muted);
+}
+
+.ed-sec__head h2 {
+  margin: 0;
+  font: 700 0.82rem/1.4 var(--ak-font-sans);
+  letter-spacing: 0.01em;
+}
+
+.ed-sec__head .ed-caret {
+  margin-left: auto;
+  color: var(--ak-text-secondary);
+  font-size: 0.6rem;
+  transition: transform var(--ak-motion-base) var(--ak-ease-standard);
+}
+
+.ed-sec__head[aria-expanded='false'] .ed-caret {
+  transform: rotate(-90deg);
+}
+
+.ed-sec__count {
+  color: var(--ak-text-secondary);
+  font: var(--ak-type-data-size) var(--ak-font-mono);
+}
+
+.ed-sec__body {
+  padding: 0 14px 14px;
+}
+
+.ed-sec__note {
+  margin: 0 0 10px;
+  color: var(--ak-text-secondary);
+  font-size: 0.72rem;
+  line-height: 1.75;
+}
+
+.ed-link {
+  border: 0;
+  padding: 0;
+  color: var(--ak-signal-info);
+  background: transparent;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ed-sublabel {
+  margin: 0 0 6px;
+  color: var(--ak-text-secondary);
+  font: 600 var(--ak-type-label-size) var(--ak-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* 条件库网格 */
+.ed-condgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ed-cond {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 8px;
+  border: 1px solid color-mix(in srgb, var(--ak-signal-info) 26%, var(--ak-line-color, #e0e0e0));
+  border-radius: var(--ak-radius-subtle);
+  color: var(--ak-signal-info);
+  background: color-mix(in srgb, var(--ak-signal-info) 4%, var(--ak-surface-raised));
+  font: 700 0.68rem var(--ak-font-mono);
+  text-align: left;
+  transition: background var(--ak-motion-fast), border-color var(--ak-motion-fast);
+}
+
+.ed-cond:hover {
+  border-color: var(--ak-signal-info);
+  background: color-mix(in srgb, var(--ak-signal-info) 12%, var(--ak-surface-raised));
+}
+
+.ed-cond small {
+  color: var(--ak-text-secondary);
+  font: 400 0.6rem var(--ak-font-sans);
+}
+
+/* 搜索 */
+.ed-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 0 8px;
+  border: 1px solid var(--ak-line-color, var(--ak-color-gray));
+  border-radius: var(--ak-radius-subtle);
+  background: var(--ak-surface-raised);
+}
+
+.ed-search:focus-within {
+  border-color: var(--ak-signal-info);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ak-signal-info) 14%, transparent);
+}
+
+.ed-search svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--ak-text-secondary);
+  stroke-width: 1.8;
+}
+
+.ed-search input {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--ed-ctl-h) - 2px);
+  border: 0;
+  color: var(--ak-text-primary);
+  background: transparent;
+  font-size: 0.78rem;
+  outline: none;
+}
+
+.ed-search input::placeholder {
+  color: var(--ak-text-secondary);
+}
+
+/* 数据点列表 */
+.ed-points {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 300px;
+  overflow: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+
+.ed-point {
+  padding: 7px 9px;
+  border: 1px solid var(--ak-line-color, var(--ak-color-gray));
+  border-radius: var(--ak-radius-subtle);
+  background: var(--ak-surface-muted);
+  text-align: left;
+  transition: border-color var(--ak-motion-fast), background var(--ak-motion-fast);
+}
+
+.ed-point:hover {
+  border-color: var(--ak-signal-info);
+  background: color-mix(in srgb, var(--ak-signal-info) 7%, var(--ak-surface-raised));
+}
+
+.ed-point__title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ak-text-primary);
+  font: 600 0.74rem var(--ak-font-sans);
+}
+
+.ed-point__title code {
+  color: var(--ak-text-secondary);
+  font: 400 0.62rem var(--ak-font-mono);
+}
+
+.ed-point__meta {
+  margin-top: 2px;
+  color: var(--ak-text-secondary);
+  font: 0.64rem var(--ak-font-mono);
+}
+
+/* 页脚状态条 */
+.ed-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 22px;
+  border-top: 1px solid var(--ak-line-color, var(--ak-color-gray));
+  color: var(--ak-text-secondary);
+  background: var(--ak-surface-panel);
+  font: 0.66rem var(--ak-font-mono);
+  letter-spacing: 0.04em;
+}
+
+.ed-status__dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: var(--ak-signal-success);
+}
+
+.ed-status__dot.is-dirty {
+  background: var(--ak-signal-action);
+}
+
+/* 空状态与禁用 */
+.ed-empty {
+  padding: 18px 10px;
+  color: var(--ak-text-secondary);
+  font-size: 0.74rem;
+  text-align: center;
+}
+
+.ed-app [aria-disabled='true'],
+.ed-app :disabled {
+  color: var(--ak-signal-disabled);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+/* ============================================================
+ * 五、窄屏最终覆盖（必须位于文件末尾：与基线同选择器，靠顺序生效）
+ * 纸面在手机上不再模拟 A4 —— 794px 的纸面在 390px 屏上要么被压窄变形、
+ * 要么撑出横向滚动。改为整幅流式版面，字号回到可读区间。
+ * ============================================================ */
+@media (max-width: 720px) {
+  .ed-paperwrap { display: block; }
+  .ed-paper {
+    zoom: 1;
+    width: 100%;
+    min-height: 0;
+    padding: 18px 16px 26px;
+  }
+  .ed-canvas h1 { font-size: 17pt; }
+  .ed-canvas h2 { font-size: 13pt; }
+  .ed-canvas h3 { font-size: 11.5pt; }
+  .ed-canvas p,
+  .ed-canvas li { font-size: 11.5pt; line-height: 1.85; }
+  .ed-canvas ol,
+  .ed-canvas ul { font-size: 11.5pt; }
+
+  /* 工具栏换行成两排，而不是横向滚动（ak-ui：窄视口不要依赖横向滚动） */
+  .ed-toolbar {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: 6px;
+  }
+  .ed-toolbar__end {
+    margin-left: 0;
+    width: 100%;
+    padding-left: 0;
+  }
+}

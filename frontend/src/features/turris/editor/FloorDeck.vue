@@ -1,24 +1,19 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import type { Floor, Librarian, LibrarianSheet, BattleSystemId, BattleCard, FloorTabInfo } from '@rtl/shared'
-import { BATTLE_SYSTEMS, parseSheet, parseAnomalySheet, toRoman } from '@rtl/shared'
+import type { Floor, Librarian, LibrarianSheet, BattleSystemId, FloorTabInfo } from '@rtl/shared'
+import { BATTLE_SYSTEMS, parseSheet, parseAnomalySheet, toRoman, countDeckCards, parseFloorAttributes, elementAttributeDisplay } from '@rtl/shared'
 import type { AnomalyEntity, AnomalySheet, Mechanism } from '@rtl/shared'
 import { api } from '@/app/services/api'
 import { showToast } from '@/app/stores/toast'
 import cardIcon from '@/features/turris/assets/cardIcon.png'
-import RenderedText from '@/features/turris/terms/RenderedText.vue'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
 import { formatToCss } from '@/features/turris/terms/format'
 import FloorEditorModal from './FloorEditorModal.vue'
-import AnomalyCodeLink from '@/shared/components/AnomalyCodeLink.vue'
+import AnomalyCodeLink from '@/app/pages/utility/shared/AnomalyCodeLink.vue'
 import LibrarianEditorModal from './LibrarianEditorModal.vue'
 import AnomalyEntityEditorModal from './AnomalyEntityEditorModal.vue'
-import DeckPreviewModal from './DeckPreviewModal.vue'
-import DeckPreviewModalV1 from './DeckPreviewModalV1.vue'
-import VisualCard from '@/features/turris/card/VisualCard.vue'
-import StsCard from './StsCard.vue'
-import { loadUiVersion } from '@/app/theme'
+import { resolveCard, resolvePreview, resolveTermsText } from '@/app/theme/resolve'
 
 const floors = ref<Floor[]>([])
 const librarians = ref<Librarian[]>([])
@@ -27,10 +22,11 @@ const loading = ref(false)
 const error = ref<string | null>(null)
 
 const expandedId = ref<number | null>(null)
-const uiVersion = loadUiVersion()
 
-// 卡牌组件按界面版本二选一：旧版 StsCard，新版 VisualCard（props 已对齐）
-const CardComponent = computed(() => (uiVersion === 'legacy' ? StsCard : VisualCard))
+// 卡牌/预览/词条样式叶子由解析器按当前主题注入。
+const CardComponent = defineAsyncComponent(resolveCard())
+const PreviewModal = defineAsyncComponent(resolvePreview())
+const RenderedText = defineAsyncComponent(resolveTermsText())
 
 const saving = ref(false)
 const saveError = ref<string | null>(null)
@@ -209,11 +205,21 @@ function coreName(row: Librarian): string {
 function deckCount(row: Librarian): number {
   const s = sheetOf(row)
   if (!s) return 0
-  const zones = BATTLE_SYSTEMS[s.battleSystem]?.deckZones
-  if (zones?.length) {
-    return zones.reduce((n, z) => n + ((s.cards[z.key] as BattleCard[] | undefined)?.length ?? 0), 0)
+  const zones = BATTLE_SYSTEMS[s.battleSystem]?.deckZones?.map((z) => z.key) ?? []
+  const form = s.forms?.[0]
+  return form ? countDeckCards(form.cards, zones) : 0
+}
+
+/** 卡组容量显示标签：多形态按形态列出卡组总卡数（如「文学少女 13 崇血者 9」），单形态为总卡数。 */
+function deckCountLabel(row: Librarian): string {
+  const s = sheetOf(row)
+  if (!s) return '0'
+  const zones = BATTLE_SYSTEMS[s.battleSystem]?.deckZones?.map((z) => z.key) ?? []
+  const forms = s.forms ?? []
+  if (forms.length >= 2) {
+    return forms.map((f, i) => `${f.name || `形态 ${i + 1}`} ${countDeckCards(f.cards, zones)}`).join(' ')
   }
-  return s.cards.combat.length + s.cards.special.length + (s.cards.ego?.length ?? 0)
+  return String(deckCount(row))
 }
 
 function systemCode(row: Librarian): string {
@@ -241,7 +247,7 @@ async function load(): Promise<void> {
       api.list<Librarian>('librarians'),
       api.list<AnomalyEntity>('anomaly_entities'),
     ])
-    floors.value = fl
+    floors.value = fl.map((f) => ({ ...f, attributes: parseFloorAttributes(f.attributes) }))
     librarians.value = lib
     anomalyEntities.value = ent
     // 楼层 Tab 预展开：总览页塔楼横带 ?floor=<id> 跳转直达
@@ -549,6 +555,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
             </div>
             <h2 class="floor-card__name">{{ f.designation || f.name }}</h2>
             <p class="floor-card__theme">{{ f.theme || '（未填写风格）' }}</p>
+            <p v-if="elementAttributeDisplay(f.attributes).length" class="floor-card__attrs">元素属性：{{ elementAttributeDisplay(f.attributes).join(' · ') }}</p>
           </div>
           <button type="button" class="chevron" @click.stop="toggleFloor(f.id)">
             {{ expandedId === f.id ? '▲' : '▼' }}
@@ -617,7 +624,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
                             <span v-if="systemCode(l)" class="chip chip--accent">{{ systemCode(l) }}</span>
                             <span v-if="sheetOf(l)" class="chip">
                               <img class="chip-icon" :src="cardIcon" alt="卡牌" />
-                              卡组容量 {{ deckCount(l) }}
+                              卡组容量 {{ deckCountLabel(l) }}
                             </span>
                           </div>
                           <h3 class="lib-name">{{ l.name }}</h3>
@@ -666,7 +673,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
                           <div class="lib-chips">
                             <span class="rarity-badge" :class="`rarity--${l.rarity}`">{{ l.rarity }}</span>
                             <span v-if="systemCode(l)" class="chip">{{ systemCode(l) }}</span>
-                            <span v-if="sheetOf(l)" class="chip">卡组容量 {{ deckCount(l) }}</span>
+                            <span v-if="sheetOf(l)" class="chip">卡组容量 {{ deckCountLabel(l) }}</span>
                           </div>
                           <h3 class="lib-name">{{ l.name }}</h3>
                         </div>
@@ -871,14 +878,8 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
       @close="entityModal = { open: false, entity: null, floorId: null }"
     />
 
-    <DeckPreviewModal
-      v-if="preview.open && preview.librarian && uiVersion === 'modern'"
-      :librarian="preview.librarian"
-      :roman="romanMap.get(preview.librarian.id) ?? ''"
-      @close="preview = { open: false, librarian: null }"
-    />
-    <DeckPreviewModalV1
-      v-else-if="preview.open && preview.librarian"
+    <PreviewModal
+      v-if="preview.open && preview.librarian"
       :librarian="preview.librarian"
       :roman="romanMap.get(preview.librarian.id) ?? ''"
       @close="preview = { open: false, librarian: null }"
@@ -1094,6 +1095,11 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
   margin: 0;
   font-size: 13px;
   color: var(--color-ink-dim);
+}
+.floor-card__attrs {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--color-ink-faint);
 }
 .chevron {
   align-self: center;

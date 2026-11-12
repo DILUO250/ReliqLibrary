@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS floors (
   description TEXT DEFAULT '',
   sortOrder INTEGER DEFAULT 0,
   artwork TEXT DEFAULT '',
+  attributes TEXT DEFAULT '[]',
   updatedAt TEXT DEFAULT ''
 );
 
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS librarians (
   sheet TEXT DEFAULT '',
   portrait TEXT DEFAULT '',
   portraitPreview TEXT DEFAULT '',
+  portraitAdapt INTEGER DEFAULT 1,
   sortOrder INTEGER DEFAULT 0
 );
 
@@ -360,6 +362,8 @@ export function migrate(db: Database.Database): void {
   ensureColumn(db, 'floors', 'artwork', "TEXT DEFAULT ''")
   // 2026-09-22 迎书楼总览页：楼层"最近编辑"排序依据（PUT/POST/reorder 盖章，routes/index.ts）
   ensureColumn(db, 'floors', 'updatedAt', "TEXT DEFAULT ''")
+  // 2026-11 元素属性：楼层 1~3 个元素属性（JSON 字符串数组，ELEMENT_TYPES 值 + 留空哨兵）。
+  ensureColumn(db, 'floors', 'attributes', "TEXT DEFAULT '[]'")
   ensureColumn(db, 'librarians', 'sheet', "TEXT DEFAULT ''")
   ensureColumn(db, 'librarians', 'portrait', "TEXT DEFAULT ''")
   ensureColumn(db, 'librarians', 'portraitPreview', "TEXT DEFAULT ''")
@@ -369,6 +373,8 @@ export function migrate(db: Database.Database): void {
   ensureColumn(db, 'librarians', 'hostLibrarianId', 'INTEGER DEFAULT NULL')
   // 星级（0 = 未评级）；贴图 art/turris/stars/star{n}.png，展示形态待定。
   ensureColumn(db, 'librarians', 'stars', 'INTEGER DEFAULT 0')
+  // 立绘异形适配开关：1 = 启用异形适配，0 = 原版强行适配（contain）。默认开。
+  ensureColumn(db, 'librarians', 'portraitAdapt', 'INTEGER DEFAULT 1')
   db.exec('CREATE INDEX IF NOT EXISTS idx_librarians_host ON librarians(hostLibrarianId)')
   ensureColumn(db, 'term_entries', 'hasParam', 'INTEGER DEFAULT 0')
   ensureColumn(db, 'anomalies', 'report', "TEXT DEFAULT ''")

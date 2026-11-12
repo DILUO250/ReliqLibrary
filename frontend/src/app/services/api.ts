@@ -14,7 +14,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const { headers: _omit, ...rest } = init ?? {}
   const res = await fetch(`${BASE}${path}`, { ...rest, headers })
   if (!res.ok) {
-    throw new Error(`API ${res.status}: ${res.statusText}`)
+    let detail = ''
+    try {
+      const body = (await res.json()) as { error?: unknown }
+      if (typeof body.error === 'string') detail = body.error
+    } catch {
+      // 非 JSON 错误响应仍保留下面的 HTTP 状态提示。
+    }
+    throw new Error(detail || `API ${res.status}: ${res.statusText}`)
   }
   return (await res.json()) as T
 }

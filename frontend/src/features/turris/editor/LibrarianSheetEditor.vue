@@ -1,26 +1,25 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import type { LibrarianSheet, Passive, Mechanism, ResistValue, BattleCard, TermFormat, DeckZoneId } from '@rtl/shared'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import type { LibrarianSheet, LibrarianForm, Passive, Mechanism, ResistValue, BattleCard, TermFormat, DeckZoneId } from '@rtl/shared'
 import {
   BATTLE_SYSTEMS,
   speedPassiveTemplates,
   defaultSpeedPassive,
+  passiveForForm,
   RHD_CLASSES,
   PKM_TYPES,
   professionLabel,
-  pkmAttributeDisplay,
+  ELEMENT_EMPTY,
 } from '@rtl/shared'
-import VisualCard from '@/features/turris/card/VisualCard.vue'
-import StsCard from './StsCard.vue'
+import { resolveCard, resolveTermsText } from '@/app/theme/resolve'
 import CardEditor from './CardEditor.vue'
 import TermInserter from './TermInserter.vue'
 import FormatEditor from './FormatEditor.vue'
-import RenderedText from '@/features/turris/terms/RenderedText.vue'
+import ElementPicker from './ElementPicker.vue'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
 import { ensureTermIndex } from '@/features/turris/terms/renderer'
 import { useTermsStore } from '@/features/turris/store/terms'
 import { formatToCss } from '@/features/turris/terms/format'
-import { loadUiVersion } from '@/app/theme'
 
 const props = defineProps<{ sheet: LibrarianSheet; readonly?: boolean }>()
 
@@ -30,10 +29,61 @@ const RESIST_VALUES: Array<{ v: ResistValue; label: string }> = [
   { v: 1.5, label: '脆弱' },
 ]
 
-// 卡牌组件按界面版本二选一：旧版 StsCard，新版 VisualCard（props 已对齐）
-const CardComponent = computed(() => (loadUiVersion() === 'legacy' ? StsCard : VisualCard))
+// 卡牌/词条样式叶子由解析器按当前主题注入。
+const CardComponent = defineAsyncComponent(resolveCard())
+const RenderedText = defineAsyncComponent(resolveTermsText())
 
 const system = computed(() => BATTLE_SYSTEMS[props.sheet.battleSystem])
+
+// —— 多形态：当前编辑形态（单形态 = 0；切换器仅在 forms.length ≥ 2 时显示）——
+const activeFormIndex = ref(0)
+const activeForm = computed<LibrarianForm>(() => props.sheet.forms[activeFormIndex.value] ?? props.sheet.forms[0]!)
+const isMultiForm = computed(() => props.sheet.forms.length >= 2)
+// 形态被父组件（多形态开关）缩减时，钳住当前索引，避免切到不存在的形态。
+watch(
+  () => props.sheet.forms.length,
+  (n) => {
+    if (activeFormIndex.value >= n) activeFormIndex.value = Math.max(0, n - 1)
+  },
+)
+
+/** 把有序被动列表投影为「当前形态可编辑」的扁平行（共享/形态0 用本体，否则用 variants[formIdx-1]）。
+ *  返回的是真实可变对象引用，v-model 直接落回源数据。 */
+const activePassives = computed<Passive[]>(() => {
+  const idx = activeFormIndex.value
+  return props.sheet.passives.map((p) => {
+    if (p.shared || idx === 0) return p
+    if (!p.variants) p.variants = []
+    if (!p.variants[idx - 1]) p.variants[idx - 1] = { name: p.name, effect: p.effect }
+    return p.variants[idx - 1]!
+  })
+})
+
+/** 切换某被动的共享标记（启用时把当前形态内容提升为唯一值）。 */
+function toggleShared(i: number): void {
+  const p = props.sheet.passives[i]
+  if (!p) return
+  if (!p.shared) {
+    const cur = passiveForForm(p, activeFormIndex.value)
+    p.name = cur.name
+    p.effect = cur.effect
+    p.variants = undefined
+    p.shared = true
+  } else {
+    p.shared = false
+    p.variants = undefined
+  }
+}
+
+/** 恢复系统固定被动「速战速决」模板默认（写入当前形态的投影对象）。 */
+function resetSpeedDefault(): void {
+  const t = activePassives.value[0]
+  const d = defaultSpeedPassive(props.sheet.battleSystem)
+  if (t) {
+    t.name = d.name
+    t.effect = d.effect
+  }
+}
 // 机制分类下拉 = 术语词典的「状态标签」分区（SQLite 经 store 缓存，单一术语源）。
 const termsStore = useTermsStore()
 onMounted(() => {
@@ -64,30 +114,33 @@ const SPEED_CUSTOM = '__custom__'
 const speedOptions = computed<SpeedOption[]>(() => {
   const tpl = speedPassiveTemplates(props.sheet.battleSystem).map((t) => ({ ...t, custom: false }))
   const opts: SpeedOption[] = [...tpl, { name: SPEED_CUSTOM, effect: '', label: '自定义…（手动输入）', custom: true }]
-  const cur = props.sheet.passives?.[0]?.name ?? ''
+  const p0 = props.sheet.passives?.[0]
+  const cur = p0 ? passiveForForm(p0, activeFormIndex.value).name : ''
   if (cur && cur !== SPEED_CUSTOM && !tpl.some((o) => o.name === cur)) {
-    opts.unshift({ name: cur, effect: props.sheet.passives[0]?.effect ?? '', custom: true, label: `${cur}（自定义）` })
+    opts.unshift({ name: cur, effect: passiveForForm(p0!, activeFormIndex.value).effect, custom: true, label: `${cur}（自定义）` })
   }
   return opts
 })
 const speedChoice = computed<string>({
   get() {
-    const cur = props.sheet.passives?.[0]?.name ?? ''
+    const p0 = props.sheet.passives?.[0]
+    if (!p0) return SPEED_CUSTOM
+    const cur = passiveForForm(p0, activeFormIndex.value).name
     return speedPassiveTemplates(props.sheet.battleSystem).some((o) => o.name === cur) ? cur : SPEED_CUSTOM
   },
   set(v: string) {
-    const p = props.sheet.passives?.[0]
-    if (!p) return
+    const t = activePassives.value[0]
+    if (!t) return
     if (v === SPEED_CUSTOM) {
-      if (speedPassiveTemplates(props.sheet.battleSystem).some((o) => o.name === p.name)) {
-        p.name = ''
-        p.effect = ''
+      if (speedPassiveTemplates(props.sheet.battleSystem).some((o) => o.name === t.name)) {
+        t.name = ''
+        t.effect = ''
       }
     } else {
       const opt = speedPassiveTemplates(props.sheet.battleSystem).find((o) => o.name === v)
       if (opt) {
-        p.name = opt.name
-        p.effect = opt.effect
+        t.name = opt.name
+        t.effect = opt.effect
       }
     }
   },
@@ -101,7 +154,7 @@ function removePassive(i: number): void {
   props.sheet.passives.splice(i, 1)
 }
 function insertAtPassive(i: number, text: string): void {
-  const p = props.sheet.passives[i]
+  const p = activePassives.value[i]
   if (p) p.effect += text
 }
 
@@ -117,7 +170,7 @@ function insertAtMechanism(i: number, text: string): void {
 }
 
 function cardsFor(key: DeckZoneId): BattleCard[] {
-  const deck = props.sheet.cards
+  const deck = activeForm.value.cards
   const cur = deck[key]
   if (!Array.isArray(cur)) deck[key] = []
   return deck[key] as BattleCard[]
@@ -228,7 +281,7 @@ function setEgoMode(mode: 'distortion' | 'ego'): void {
   egoMode.value = mode
 }
 
-/** 切换系统时归一化 systemData 默认值：RHD 元素损伤默认 100；PKM 属性槽双「无属性」。 */
+/** 切换系统时归一化 systemData 默认值：RHD 元素损伤默认 100；单位元素属性槽默认留空。 */
 watch(
   () => props.sheet.battleSystem,
   (sys) => {
@@ -237,9 +290,9 @@ watch(
     if (sys === 'rhd' && d.profession == null) d.profession = ''
     if (sys === 'pkm') {
       const a = d.attributes
-      if (!Array.isArray(a)) d.attributes = ['无属性', '无属性']
-      if (a && a[0] == null) a[0] = '无属性'
-      if (a && a[1] == null) a[1] = '无属性'
+      if (!Array.isArray(a)) d.attributes = [ELEMENT_EMPTY, ELEMENT_EMPTY]
+      if (a && a[0] == null) a[0] = ELEMENT_EMPTY
+      if (a && a[1] == null) a[1] = ELEMENT_EMPTY
       if (d.teraType == null) d.teraType = '无属性'
     }
   },
@@ -252,24 +305,18 @@ const professionLine = computed(() => {
   return name ? professionLabel(name) : ''
 })
 
-/** PKM 属性槽（两个下拉，'无属性' = 未选；显示时过滤出实际属性）。 */
-const pkmSlot1 = computed<string>({
-  get: () => sysData().attributes?.[0] ?? '无属性',
+/** 单位元素属性槽（第一/第二属性，依次推进：第一为空则第二禁用）。 */
+const attr1 = computed<string>({
+  get: () => sysData().attributes?.[0] ?? ELEMENT_EMPTY,
   set: (v) => {
-    sysData().attributes = [v, sysData().attributes?.[1] ?? '无属性']
+    sysData().attributes = [v, sysData().attributes?.[1] ?? ELEMENT_EMPTY]
   },
 })
-const pkmSlot2 = computed<string>({
-  get: () => sysData().attributes?.[1] ?? '无属性',
+const attr2 = computed<string>({
+  get: () => sysData().attributes?.[1] ?? ELEMENT_EMPTY,
   set: (v) => {
-    sysData().attributes = [sysData().attributes?.[0] ?? '无属性', v]
+    sysData().attributes = [sysData().attributes?.[0] ?? ELEMENT_EMPTY, v]
   },
-})
-/** PKM 预览行：训练师（全无属性）/ 单属性 / 双属性。 */
-const pkmAttrPreview = computed(() => {
-  const real = pkmAttributeDisplay(props.sheet.systemData?.attributes)
-  if (!real.length) return '训练师（无属性）'
-  return real.join(' / ')
 })
 
 watch(
@@ -326,19 +373,30 @@ const privateTerms = computed<PrivateTerm[]>(() => {
   <div class="sheet-editor">
     <!-- 基础数值 -->
     <section class="sec">
-      <h3>核心书页 · 基础数值</h3>
+      <h3>
+        核心书页 · 基础数值
+        <span v-if="isMultiForm" class="form-switch">
+          <button v-for="(f, fi) in sheet.forms" :key="fi" type="button" class="fs-btn" :class="{ on: fi === activeFormIndex }" :title="f.name || `形态 ${fi + 1}`" @click="activeFormIndex = fi">{{ fi + 1 }}</button>
+        </span>
+      </h3>
       <div class="grid">
         <label>体力</label>
-        <input v-model.number="sheet.hp" type="number" />
-        <label>混乱抗性</label>
-        <input v-model.number="sheet.stagger" type="number" />
+        <input v-model.number="activeForm.hp" type="number" />
+        <label>重量</label>
+        <input v-model.number="activeForm.weight" type="number" min="1" max="10" step="1" />
+        <label>失衡抗性</label>
+        <input v-model.number="activeForm.stagger" type="number" />
         <label>速度</label>
         <div class="pair">
-          <input v-model.number="sheet.speedMin" type="number" min="1" />
+          <input v-model.number="activeForm.speedMin" type="number" min="1" />
           <span>~</span>
-          <input v-model.number="sheet.speedMax" type="number" min="1" />
+          <input v-model.number="activeForm.speedMax" type="number" min="1" />
         </div>
-        <!-- RHD 专属：法术抗性（与体力/混乱抗性同面板；缺省 = 未填写） -->
+        <label>第一属性</label>
+        <ElementPicker v-model="attr1" />
+        <label>第二属性</label>
+        <ElementPicker v-model="attr2" :disabled="!attr1" />
+        <!-- RHD 专属：法术抗性（与体力/失衡抗性同面板；缺省 = 未填写） -->
         <template v-if="system.id === 'rhd'">
           <label>法术抗性</label>
           <input v-model.number="sheet.systemData!.magicResist" type="number" min="0" placeholder="未填写" />
@@ -348,38 +406,43 @@ const privateTerms = computed<PrivateTerm[]>(() => {
 
     <!-- 抗性 -->
     <section class="sec">
-      <h3>抗性</h3>
+      <h3>
+        抗性
+        <span v-if="isMultiForm" class="form-switch">
+          <button v-for="(f, fi) in sheet.forms" :key="fi" type="button" class="fs-btn" :class="{ on: fi === activeFormIndex }" :title="f.name || `形态 ${fi + 1}`" @click="activeFormIndex = fi">{{ fi + 1 }}</button>
+        </span>
+      </h3>
       <div class="resist-block">
         <div class="resist-col">
           <span class="r-title">物理伤害 → 体力条</span>
           <div class="resist-row">
             <span>斩</span>
-            <select v-model="sheet.resist.physic.slash">
+            <select v-model="activeForm.resist.physic.slash">
               <option v-for="o in RESIST_VALUES" :key="o.v" :value="o.v">{{ o.label }}</option>
             </select>
             <span>突</span>
-            <select v-model="sheet.resist.physic.pierce">
+            <select v-model="activeForm.resist.physic.pierce">
               <option v-for="o in RESIST_VALUES" :key="o.v" :value="o.v">{{ o.label }}</option>
             </select>
             <span>打</span>
-            <select v-model="sheet.resist.physic.strike">
+            <select v-model="activeForm.resist.physic.strike">
               <option v-for="o in RESIST_VALUES" :key="o.v" :value="o.v">{{ o.label }}</option>
             </select>
           </div>
         </div>
         <div class="resist-col">
-          <span class="r-title">混乱伤害 → 混乱条</span>
+          <span class="r-title">失衡伤害 → 失衡条</span>
           <div class="resist-row">
             <span>斩</span>
-            <select v-model="sheet.resist.chaos.slash">
+            <select v-model="activeForm.resist.chaos.slash">
               <option v-for="o in RESIST_VALUES" :key="o.v" :value="o.v">{{ o.label }}</option>
             </select>
             <span>突</span>
-            <select v-model="sheet.resist.chaos.pierce">
+            <select v-model="activeForm.resist.chaos.pierce">
               <option v-for="o in RESIST_VALUES" :key="o.v" :value="o.v">{{ o.label }}</option>
             </select>
             <span>打</span>
-            <select v-model="sheet.resist.chaos.strike">
+            <select v-model="activeForm.resist.chaos.strike">
               <option v-for="o in RESIST_VALUES" :key="o.v" :value="o.v">{{ o.label }}</option>
             </select>
           </div>
@@ -389,15 +452,23 @@ const privateTerms = computed<PrivateTerm[]>(() => {
 
     <!-- 被动能力 -->
     <section class="sec">
-      <h3>被动能力</h3>
-      <p class="hint">第 1 条为系统固定被动「速战速决」，从模板下拉中选取（效果由模板决定，不可编辑）；也可选「自定义」手动输入名称与效果。其余被动可自由增删。</p>
-      <div v-for="(p, i) in sheet.passives" :key="i" class="passive-item">
+      <h3>
+        被动能力
+        <span v-if="isMultiForm" class="form-switch">
+          <button v-for="(f, fi) in sheet.forms" :key="fi" type="button" class="fs-btn" :class="{ on: fi === activeFormIndex }" :title="f.name || `形态 ${fi + 1}`" @click="activeFormIndex = fi">{{ fi + 1 }}</button>
+        </span>
+      </h3>
+      <p class="hint">第 1 条为系统固定被动「速战速决」，从模板下拉中选取（效果由模板决定，不可编辑）；也可选「自定义」手动输入名称与效果。其余被动可自由增删。<template v-if="isMultiForm">多形态下，点某条被动的「共享」后该条在所有形态间保持同位置同内容；不共享的被动切换形态后各自独立编辑。</template></p>
+      <div v-for="(p, i) in activePassives" :key="i" class="passive-item">
         <span class="idx">{{ i + 1 }}.</span>
         <div class="passive-fields">
           <template v-if="i === 0">
-            <select v-model="speedChoice" class="p-name">
-              <option v-for="o in speedOptions" :key="o.name" :value="o.name">{{ o.label ?? o.name }}</option>
-            </select>
+            <div class="p-name-row">
+              <select v-model="speedChoice" class="p-name">
+                <option v-for="o in speedOptions" :key="o.name" :value="o.name">{{ o.label ?? o.name }}</option>
+              </select>
+              <button v-if="isMultiForm" type="button" class="mini" :class="{ 'shared-on': sheet.passives[i]!.shared }" @click="toggleShared(i)">{{ sheet.passives[i]!.shared ? '已共享' : '共享' }}</button>
+            </div>
             <template v-if="speedChoice === SPEED_CUSTOM">
               <input v-model="p.name" placeholder="自定义被动名称" class="p-name" />
               <div class="p-effect">
@@ -419,6 +490,7 @@ const privateTerms = computed<PrivateTerm[]>(() => {
           <template v-else>
             <div class="p-name-row">
               <input v-model="p.name" placeholder="被动名称" class="p-name" />
+              <button v-if="isMultiForm" type="button" class="mini" :class="{ 'shared-on': sheet.passives[i]!.shared }" @click="toggleShared(i)">{{ sheet.passives[i]!.shared ? '已共享' : '共享' }}</button>
               <div v-if="passivePrefixes.length" class="p-prefixes">
                 <button
                   v-for="pp in passivePrefixes"
@@ -450,7 +522,7 @@ const privateTerms = computed<PrivateTerm[]>(() => {
             v-if="i === 0"
             type="button"
             class="mini"
-            @click="sheet.passives[0] = defaultSpeedPassive(sheet.battleSystem)"
+            @click="resetSpeedDefault"
           >
             恢复模板默认
           </button>
@@ -645,22 +717,8 @@ const privateTerms = computed<PrivateTerm[]>(() => {
           </div>
         </div>
 
-      <!-- PKM系统 - 单位属性 | MEGA形态 | 专属Z招式 | 超极巨化形态 | 太晶属性 -->
+      <!-- PKM系统 - MEGA形态 | 专属Z招式 | 超极巨化形态 | 太晶属性（单位元素属性已移至基础数值区） -->
       <div v-if="system.id === 'pkm'" class="pkm">
-        <div class="sys-toggle">
-          <div class="grid lob-grid">
-            <label>单位属性 1</label>
-            <select v-model="pkmSlot1">
-              <option v-for="t in PKM_TYPES" :key="t" :value="t">{{ t }}</option>
-            </select>
-            <label>单位属性 2</label>
-            <select v-model="pkmSlot2">
-              <option v-for="t in PKM_TYPES" :key="t" :value="t">{{ t }}</option>
-            </select>
-          </div>
-          <p class="hint">每个单位最多 2 个属性；两个槽都是「无属性」代表这是一名训练师，预览中将隐藏属性栏。PKM 卡牌已自动携带「消耗:1」标签，编辑时直接修改数字即可。</p>
-          <div class="rhd-class-preview">属性预览：{{ pkmAttrPreview }}</div>
-        </div>
         <div class="sys-toggle">
           <div class="grid lob-grid">
             <label>MEGA 形态</label>
@@ -687,7 +745,12 @@ const privateTerms = computed<PrivateTerm[]>(() => {
 
     <!-- 战斗卡组（按系统卡组区配置渲染：combat/special 通用，ego=LOB、modules=RHD、energy=PKM） -->
     <section v-for="z in zones" :key="z.key" class="sec">
-      <h3>{{ z.label }}（{{ cardsFor(z.key).length }}）</h3>
+      <h3>
+        {{ z.label }}（{{ cardsFor(z.key).length }}）
+        <span v-if="isMultiForm" class="form-switch">
+          <button v-for="(f, fi) in sheet.forms" :key="fi" type="button" class="fs-btn" :class="{ on: fi === activeFormIndex }" :title="f.name || `形态 ${fi + 1}`" @click="activeFormIndex = fi">{{ fi + 1 }}</button>
+        </span>
+      </h3>
       <p v-if="z.hint" class="hint">{{ z.hint }}</p>
       <CardEditor
         v-for="(c, i) in cardsFor(z.key)"
@@ -936,6 +999,38 @@ textarea:focus {
 .p-prefixes {
   display: flex;
   gap: 4px;
+}
+/* 多形态：分区标题上的形态切换 + 被动共享按钮 */
+.form-switch {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+.fs-btn {
+  min-width: 22px;
+  padding: 1px 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  border: var(--bd-w) var(--bd-style) var(--bd-color);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-ink-dim);
+  cursor: pointer;
+}
+.fs-btn:hover {
+  border-color: var(--accent);
+}
+.fs-btn.on {
+  background: var(--accent);
+  color: #1b1408;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.shared-on {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
 }
 .sys-toggle {
   border: var(--bd-w) var(--bd-style) var(--bd-color);

@@ -234,6 +234,63 @@ function sqliteErrorReply(e: unknown, reply: FastifyReply): unknown {
   throw e
 }
 
+/** 术语新增/编辑：校验归属、同分区重名与 JSON 列，新建时追加到分区末尾。 */
+function validateTermEntry(id: number | string | null, body: Record<string, unknown>): string | null {
+  const db = getDb()
+  const current = id == null
+    ? undefined
+    : db.prepare('SELECT * FROM term_entries WHERE id = ?').get(id) as Record<string, unknown> | undefined
+  if (id != null && !current) return null
+  const merged = { ...(current ?? {}), ...body }
+  if (typeof merged.name !== 'string' || !merged.name.trim()) return '词条名称不能为空'
+  const name = merged.name.trim()
+  if ('name' in body || id == null) body.name = name
+
+  const sectionId = merged.sectionId
+  if (typeof sectionId !== 'number' || !Number.isInteger(sectionId)) return '所属分区无效'
+  const section = db.prepare('SELECT id FROM term_sections WHERE id = ?').get(sectionId)
+  if (!section) return '所属分区不存在'
+
+  const groupTitle = merged.groupTitle ?? ''
+  if (typeof groupTitle !== 'string') return '子分类格式无效'
+  if ('groupTitle' in body || id == null) body.groupTitle = groupTitle.trim()
+  if ('description' in body && typeof body.description !== 'string') return '效果描述格式无效'
+  if ('hasParam' in body && body.hasParam !== 0 && body.hasParam !== 1) return '参数位标记必须为 0 或 1'
+  if ('sortOrder' in body && (typeof body.sortOrder !== 'number' || !Number.isInteger(body.sortOrder) || body.sortOrder < 0)) {
+    return '排序值必须为非负整数'
+  }
+
+  for (const column of ['tags', 'tagColors', 'tagFormats']) {
+    if (!(column in body)) continue
+    try {
+      if (typeof body[column] !== 'string' || !Array.isArray(JSON.parse(body[column] as string))) {
+        return `${column} 必须是 JSON 数组`
+      }
+    } catch {
+      return `${column} 不是有效的 JSON`
+    }
+  }
+  if ('format' in body) {
+    try {
+      const format = typeof body.format === 'string' ? JSON.parse(body.format) : null
+      if (format == null || typeof format !== 'object' || Array.isArray(format)) return '字体格式必须是 JSON 对象'
+    } catch {
+      return '字体格式不是有效的 JSON'
+    }
+  }
+
+  const duplicate = db.prepare('SELECT id FROM term_entries WHERE sectionId = ? AND name = ? AND id != ?').get(sectionId, name, id ?? 0)
+  if (duplicate) return '同一分区内已存在同名词条'
+  const movingSection = id != null && current != null && current.sectionId !== sectionId
+  if ((id == null && body.sortOrder == null) || movingSection) {
+    // 词条跨分区时必须放弃原分区序号。否则一条低 sortOrder 的旧词条会成为
+    // 目标分组的首条记录，进而把整个分组顶到前面（自体发电事故的根因）。
+    const row = db.prepare('SELECT COALESCE(MAX(sortOrder), 0) + 1 AS nextOrder FROM term_entries WHERE sectionId = ?').get(sectionId) as { nextOrder: number }
+    body.sortOrder = row.nextOrder
+  }
+  return null
+}
+
 /** 附加单位宿主约束：可空，但填写时必须指向同楼层的正式单位，且不能指向自己。 */
 function validateLibrarianHost(
   id: number | string | null,
@@ -348,6 +405,10 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
         const hostError = validateLibrarianHost(null, body)
         if (hostError) return reply.code(400).send({ error: hostError })
       }
+      if (table === 'term_entries') {
+        const termError = validateTermEntry(null, body)
+        if (termError) return reply.code(400).send({ error: termError })
+      }
       if (TEXT_PK_TABLES.has(table) && (typeof body.id !== 'string' || body.id.trim() === '')) {
         return reply.code(400).send({ error: `新建 ${table} 必须显式提供 id（代号）` })
       }
@@ -380,6 +441,10 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
       if (table === 'librarians') {
         const hostError = validateLibrarianHost(id, body)
         if (hostError) return reply.code(400).send({ error: hostError })
+      }
+      if (table === 'term_entries') {
+        const termError = validateTermEntry(id, body)
+        if (termError) return reply.code(400).send({ error: termError })
       }
       const cols = columnsOf(table)
       const pick = insertColumns(body, cols)
@@ -466,11 +531,55 @@ export async function registerRoutes(app: FastifyInstance): Promise<void> {
   }
 
   // 批量重排序：单事务内更新一批行的 sortOrder，避免前端 N 次串行 PUT。
-  for (const table of ['floors', 'librarians', 'anomaly_entities'] as const) {
+  for (const table of ['floors', 'librarians', 'anomaly_entities', 'term_entries'] as const) {
     app.post(`/api/${table}/reorder`, async (req, reply) => {
       const body = req.body as Array<{ id: number | string; sortOrder: number }>
       if (!Array.isArray(body)) return reply.code(400).send({ error: 'expected an array' })
       const db = getDb()
+
+      if (table === 'term_entries') {
+        // 术语保存单位是“一个完整可见分区”，不是筛选后的局部列表。连续值与完整
+        // ID 集合一起校验，可同时防止跨区写入、重复序号和过期草稿覆盖新增/删除。
+        if (!body.length || body.some((item) => !item || typeof item.id !== 'number' || !Number.isInteger(item.id) || !Number.isInteger(item.sortOrder) || item.sortOrder < 1)) {
+          return reply.code(400).send({ error: '术语排序请求格式无效' })
+        }
+        const ids = body.map((item) => Number(item.id))
+        const orders = body.map((item) => item.sortOrder)
+        if (new Set(ids).size !== ids.length || new Set(orders).size !== orders.length) {
+          return reply.code(400).send({ error: '术语排序请求存在重复编号或顺序值' })
+        }
+        if (orders.some((order) => order < 1 || order > body.length)) {
+          return reply.code(400).send({ error: '术语排序值必须连续覆盖整个分区' })
+        }
+        const placeholders = ids.map(() => '?').join(', ')
+        const rows = db.prepare(`SELECT id, sectionId FROM term_entries WHERE id IN (${placeholders})`).all(...ids) as Array<{ id: number; sectionId: number }>
+        const sectionId = rows[0]?.sectionId
+        if (rows.length !== ids.length || sectionId == null || rows.some((row) => row.sectionId !== sectionId)) {
+          return reply.code(400).send({ error: '一次排序只能包含同一分区的词条' })
+        }
+        const currentRows = db.prepare('SELECT id FROM term_entries WHERE sectionId = ?').all(sectionId) as Array<{ id: number }>
+        const submitted = new Set(ids)
+        if (currentRows.length !== ids.length || currentRows.some((row) => !submitted.has(row.id))) {
+          return reply.code(409).send({ error: '分区内容已变化，请刷新后重新排序' })
+        }
+        const stmt = db.prepare('UPDATE term_entries SET sortOrder = ? WHERE id = ?')
+        const tx = db.transaction(() => {
+          for (const item of body) {
+            const info = stmt.run(item.sortOrder, item.id)
+            if (info.changes !== 1) throw new Error('TERM_REORDER_ROW_MISSING')
+          }
+        })
+        try {
+          tx()
+        } catch (e) {
+          if ((e as Error).message === 'TERM_REORDER_ROW_MISSING') {
+            return reply.code(409).send({ error: '分区内容已变化，请刷新后重新排序' })
+          }
+          throw e
+        }
+        return { ok: true, count: body.length }
+      }
+
       const stmt = db.prepare(`UPDATE ${table} SET sortOrder = ? WHERE id = ?`)
       const tx = db.transaction(() => {
         for (const item of body) {

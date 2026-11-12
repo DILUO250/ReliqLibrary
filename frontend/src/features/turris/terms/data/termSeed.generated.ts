@@ -409,7 +409,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "这一回合中被击中时所受混乱伤害+X*10%"
+            "desc": "这一回合中被击中时所受失衡伤害+X*10%"
           },
           {
             "name": "振奋 X层",
@@ -433,7 +433,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "这一回合中被击中时所受混乱伤害-X*10%"
+            "desc": "这一回合中被击中时所受失衡伤害-X*10%"
           },
           {
             "name": "拼点虚弱 X层",
@@ -1120,7 +1120,7 @@ export const generatedVisibleSections = [
             "desc": "这一回合无法使用卡牌"
           },
           {
-            "name": "混乱",
+            "name": "失衡",
             "tags": [
               "负面状态"
             ],
@@ -1709,7 +1709,7 @@ export const generatedVisibleSections = [
               "color": "#808080",
               "bold": false,
               "italic": false,
-              "underline": "none"
+              "underline": "thick"
             },
             "desc": "X回合内，目标的重量-(X/5)"
           },
@@ -1735,7 +1735,7 @@ export const generatedVisibleSections = [
               "italic": true,
               "underline": "none"
             },
-            "desc": "元素增幅 \"破防\"；\n- 若目标已带有\"破防\"，且重量不高于5，则下一回合所有速度值-3\n- 若目标已带有\"破防\"，且重量高于5，则额外受到25点混乱伤害"
+            "desc": "元素增幅 \"破防\"；\n- 若目标已带有\"破防\"，且重量不高于5，则下一回合所有速度值-3\n- 若目标已带有\"破防\"，且重量高于5，则额外受到25点失衡伤害"
           },
           {
             "name": "击飞",
@@ -1759,7 +1759,7 @@ export const generatedVisibleSections = [
               "italic": true,
               "underline": "none"
             },
-            "desc": "元素增幅 \"破防\"；\n- 若目标已带有\"破防\"，且重量不高于5，则本回合成为空中单位，剩下的行动被摧毁\n- 若目标已带有\"破防\"，且重量高于5，则额外受到15点混乱伤害"
+            "desc": "元素增幅 \"破防\"；\n- 若目标已带有\"破防\"，且重量不高于5，则本回合成为空中单位，剩下的行动被摧毁\n- 若目标已带有\"破防\"，且重量高于5，则额外受到15点失衡伤害"
           },
           {
             "name": "碎甲",
@@ -1856,54 +1856,6 @@ export const generatedVisibleSections = [
               "underline": "none"
             },
             "desc": "卡组内所有卡牌互不重名"
-          },
-          {
-            "name": "剑刃解禁 X层",
-            "tags": [
-              "中立状态"
-            ],
-            "tagColors": [
-              "#002060"
-            ],
-            "tagFormats": [
-              {
-                "color": "#002060",
-                "bold": false,
-                "italic": false,
-                "underline": "none"
-              }
-            ],
-            "format": {
-              "color": "#FF8000",
-              "bold": false,
-              "italic": false,
-              "underline": "none"
-            },
-            "desc": "已累计使用X张不同卡牌，达到8层时转化为“剑刃解放”"
-          },
-          {
-            "name": "剑刃解放",
-            "tags": [
-              "正面状态"
-            ],
-            "tagColors": [
-              "#00B0F0"
-            ],
-            "tagFormats": [
-              {
-                "color": "#00B0F0",
-                "bold": false,
-                "italic": false,
-                "underline": "none"
-              }
-            ],
-            "format": {
-              "color": "#FF8000",
-              "bold": false,
-              "italic": false,
-              "underline": "none"
-            },
-            "desc": "所有骰子威力+1"
           },
           {
             "name": "弱点解析",
@@ -2048,6 +2000,78 @@ export const generatedVisibleSections = [
               "underline": "none"
             },
             "desc": "本回合内X次，友方单位受到单方面攻击且无法反击时，持有者使用特殊的 [援护守备] 卡牌，代替该友方单位进行防御"
+          },
+          {
+            "name": "指令【纸条】",
+            "tags": [
+              "能力"
+            ],
+            "tagColors": [
+              "#ffc000"
+            ],
+            "tagFormats": [
+              {
+                "color": "#ffc000",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#49e3f0",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "<食指> 专属；持有者需按照指示完成不同阶段的任务：\n- Ⅰ：累计使用3张不同的卡牌\n- Ⅱ：连续触发2次“独一”\n- Ⅲ：将“剑刃解禁”转化为“剑刃解放”\n- Ⅳ：指令完成，等待下一条指令\n达到阶段Ⅳ后，自身的自然抽牌数与回费数+1"
+          },
+          {
+            "name": "剑刃解禁 X层",
+            "tags": [
+              "中立状态"
+            ],
+            "tagColors": [
+              "#002060"
+            ],
+            "tagFormats": [
+              {
+                "color": "#002060",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#3b70bd",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "<食指> 专属；已累计使用X张不同卡牌，达到8层时转化为“剑刃解放”"
+          },
+          {
+            "name": "剑刃解放",
+            "tags": [
+              "正面状态"
+            ],
+            "tagColors": [
+              "#00B0F0"
+            ],
+            "tagFormats": [
+              {
+                "color": "#00B0F0",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#3b70bd",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "<食指> 专属；所有骰子威力+1，造成的伤害+10%"
           }
         ]
       },
@@ -2213,7 +2237,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "被视作空中单位；但被施加 “晕头转向” /“眩晕” /”混乱“ 后失去该状态"
+            "desc": "被视作空中单位；但被施加 “晕头转向” /“眩晕” /”失衡“ 后失去该状态"
           },
           {
             "name": "有翼飞行",
@@ -2545,7 +2569,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "受到攻击时追加X点”地面元素伤害“并将该层数减至2/3；\n“元素爆发”后立刻受到15点混乱伤害，并使所有混乱抗性永久+0.1"
+            "desc": "受到攻击时追加X点”地面元素伤害“并将该层数减至2/3；\n“元素爆发”后立刻受到15点失衡伤害，并使所有失衡抗性永久+0.1"
           },
           {
             "name": "腐蚀 X层",
@@ -2569,7 +2593,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "每一回合开始时承受X点伤害随后将该层数-1，被击中时将追加承受X点伤害与混乱伤害"
+            "desc": "每一回合开始时承受X点伤害随后将该层数-1，被击中时将追加承受X点伤害与失衡伤害"
           }
         ]
       },
@@ -2663,7 +2687,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "受到 “震颤引爆” 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "受到 “震颤引爆” 时将X%的失衡上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤引爆",
@@ -2783,7 +2807,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "特殊”震颤“；每有6层则使持有者受到的伤害+1；\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；每有6层则使持有者受到的伤害+1；\n受到 ”震颤引爆“ 时将X%的失衡上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-裂痕 X层",
@@ -2807,7 +2831,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "特殊”震颤“；持有者陷入”混乱“ 时，若X不低于30则使自身所有伤害抗性+0.4；\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；持有者陷入”失衡“ 时，若X不低于30则使自身所有伤害抗性+0.4；\n受到 ”震颤引爆“ 时将X%的失衡上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-回响 X层",
@@ -2831,7 +2855,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "特殊”震颤“；”震颤引爆“ 时额外受到X点伤害\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；”震颤引爆“ 时额外受到X点伤害\n受到 ”震颤引爆“ 时将X%的失衡上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-寸止 X层",
@@ -2855,7 +2879,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "特殊”震颤“；持有者被反震时将受到”理智伤害“；\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；持有者被反震时将受到”理智伤害“；\n受到 ”震颤引爆“ 时将X%的失衡上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-锁链 X层",
@@ -2879,7 +2903,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "特殊”震颤“；每有10层则使持有者拼点威力-1 (最多-3)；\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；每有10层则使持有者拼点威力-1 (最多-3)；\n受到 ”震颤引爆“ 时将X%的失衡上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-永恒 X层",
@@ -2903,7 +2927,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "特殊”震颤“；”震颤引爆“ 时有X%的概率重复引爆1次\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；”震颤引爆“ 时有X%的概率重复引爆1次\n受到 ”震颤引爆“ 时将X%的失衡上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-分配 X层",
@@ -2927,7 +2951,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "特殊”震颤“；持有者造成的伤害+(全体友方单位”震颤“层数之和/友方单位存活数) (至多+5)；\n受到 ”震颤引爆“ 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；持有者造成的伤害+(全体友方单位”震颤“层数之和/友方单位存活数) (至多+5)；\n受到 ”震颤引爆“ 时将X%的失衡上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-上弦 X层",
@@ -2951,7 +2975,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "特殊”震颤“；持有者最大速度值+2，施加”震颤“层数时，消耗自身的1层”震颤\"使施加的层数+1；\n受到 \"震颤引爆\" 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊”震颤“；持有者最大速度值+2，施加”震颤“层数时，消耗自身的1层”震颤\"使施加的层数+1；\n受到 \"震颤引爆\" 时将X%的失衡上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-灼热 X层",
@@ -2975,7 +2999,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "特殊“震颤”；\"震颤引爆\" 时额外受到 (自身的“震颤”与“烧伤”层数之和/2) 点“烧伤”伤害，同时自身的“烧伤”层数减至2/3\n受到 “震颤引爆” 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊“震颤”；\"震颤引爆\" 时额外受到 (自身的“震颤”与“烧伤”层数之和/2) 点“烧伤”伤害，同时自身的“烧伤”层数减至2/3\n受到 “震颤引爆” 时将X%的失衡上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "震颤-大出血 X层",
@@ -2999,7 +3023,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "特殊“震颤”；“震颤引爆” 时额外受到 (自身的“震颤”与“流血”层数之和/2) 点“流血”伤害，同时自身的“流血”层数减至2/3\n受到 “震颤引爆” 时将X%的混乱上限转化为体力上限并将该层数减至2/3"
+            "desc": "特殊“震颤”；“震颤引爆” 时额外受到 (自身的“震颤”与“流血”层数之和/2) 点“流血”伤害，同时自身的“流血”层数减至2/3\n受到 “震颤引爆” 时将X%的失衡上限转化为体力上限并将该层数减至2/3"
           },
           {
             "name": "崩碎 X层",
@@ -3023,7 +3047,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "受到攻击时追加Y点”岩石元素伤害“并将该层数减至2/3；\n“元素爆发”后立刻受到10点体力伤害与10点混乱伤害，并永久获得1层”破绽“"
+            "desc": "受到攻击时追加Y点”岩石元素伤害“并将该层数减至2/3；\n“元素爆发”后立刻受到10点体力伤害与10点失衡伤害，并永久获得1层”破绽“"
           },
           {
             "name": "结晶",
@@ -3117,7 +3141,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "被击中时所受伤害与混乱伤害+50%"
+            "desc": "被击中时所受伤害与失衡伤害+50%"
           },
           {
             "name": "流血 X层",
@@ -3197,7 +3221,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "隶属于 <血魔> 的单位持有的特殊能力；\n- 积攒层数获得强化，层数达到一定阈值后会进入下一阶段；\n- 积攒至III阶段时全部消耗以释放强化技能"
+            "desc": "<血魔> 专属的特殊能力；\n- 积攒层数获得强化，层数达到一定阈值后会进入下一阶段；\n- 积攒至III阶段时全部消耗以释放强化技能"
           },
           {
             "name": "血宴 X层",
@@ -3833,7 +3857,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "免疫下X次受到的“负面状态”"
+            "desc": "免疫下X张卡牌施加的“负面状态”"
           },
           {
             "name": "壁垒",
@@ -4104,7 +4128,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "这回合结束时若受到烧伤伤害则追加(烧伤的层数/2)点混乱伤害"
+            "desc": "这回合结束时若受到烧伤伤害则追加(烧伤的层数/2)点失衡伤害"
           },
           {
             "name": "预燃 X层",
@@ -4152,7 +4176,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "若在X回合内陷入混乱，则对所有己方单位施加(自身烧伤层数/2)层烧伤"
+            "desc": "若在X回合内陷入失衡，则对所有己方单位施加(自身烧伤层数/2)层烧伤"
           },
           {
             "name": "灼伤",
@@ -4780,7 +4804,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "咒杀4: 持有者被累积施加3层\"束缚\" -> 受到 (持有者\"破裂\"层数) 点混乱伤害"
+            "desc": "咒杀4: 持有者被累积施加3层\"束缚\" -> 受到 (持有者\"破裂\"层数) 点失衡伤害"
           },
           {
             "name": "咒杀【血爆】 X层",
@@ -5044,7 +5068,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "特殊“屏障”；持有时被攻击反施加1点混乱伤害/2点理智伤害/1层“烟气”"
+            "desc": "特殊“屏障”；持有时被攻击反施加1点失衡伤害/2点理智伤害/1层“烟气”"
           },
           {
             "name": "再生 X层",
@@ -5410,7 +5434,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "获得 (X*4) 点“护盾”，持有时每失去3点“护盾”则使该层数-1；\n- 每回合结束时解除所有层数并获得等量“充能”"
+            "desc": "获得 (X*4) 点“护盾”，持有时每失去4点“护盾”则使该层数-1；\n- 每回合结束时解除所有层数并获得等量“充能”"
           },
           {
             "name": "负荷 X级",
@@ -5437,6 +5461,30 @@ export const generatedVisibleSections = [
             "desc": "这一回合使用的充能关键词卡牌伤害+X*2.5%(至多+15%)"
           },
           {
+            "name": "自体发电 X层",
+            "tags": [
+              "正面状态"
+            ],
+            "tagColors": [
+              "#00b0f0"
+            ],
+            "tagFormats": [
+              {
+                "color": "#00b0f0",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#7030a0",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "X回合内，若持有“充能”则体力不会低于1点"
+          },
+          {
             "name": "电流释放 X级",
             "tags": [
               "正面状态"
@@ -5458,7 +5506,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "抵消X次受到的致命伤害并在触发时获得2层“充能”、对伤害来源立刻施加1层“破裂”"
+            "desc": "持有时所有骰子威力+2，X次攻击后获得3~6层“充能”"
           },
           {
             "name": "数据乱流 X层",
@@ -5554,7 +5602,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "仅对【机械融合生命体】生效；这一回合所有混乱抗性+0.6，受到伤害时追加1~3点”高热“"
+            "desc": "仅对【机械融合生命体】生效；这一回合所有失衡抗性+0.6，受到伤害时追加1~3点”高热“"
           },
           {
             "name": "高热 X点",
@@ -5578,7 +5626,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "仅对【机械融合生命体】生效；累积到50点时立刻陷入”混乱“，每回合结束时层数-2~4"
+            "desc": "仅对【机械融合生命体】生效；累积到50点时立刻陷入”失衡“，每回合结束时层数-2~4"
           },
           {
             "name": "护盾",
@@ -5603,6 +5651,78 @@ export const generatedVisibleSections = [
               "underline": "thick"
             },
             "desc": "通过电能制造的护甲，能吸收X点体力条受到的伤害，每回合结束时解除所有“护盾”"
+          },
+          {
+            "name": "漂流惯性 X层",
+            "tags": [
+              "中立状态"
+            ],
+            "tagColors": [
+              "#002060"
+            ],
+            "tagFormats": [
+              {
+                "color": "#002060",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#a3a693",
+              "bold": false,
+              "italic": false,
+              "underline": "thick"
+            },
+            "desc": "特殊“充能”；<褐派> 专属，上限20层"
+          },
+          {
+            "name": "搏动 X层",
+            "tags": [
+              "中立状态"
+            ],
+            "tagColors": [
+              "#002060"
+            ],
+            "tagFormats": [
+              {
+                "color": "#002060",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#940502",
+              "bold": false,
+              "italic": false,
+              "underline": "thick"
+            },
+            "desc": "特殊“充能”；<红派> 专属，上限20层"
+          },
+          {
+            "name": "保存 X层",
+            "tags": [
+              "中立状态"
+            ],
+            "tagColors": [
+              "#002060"
+            ],
+            "tagFormats": [
+              {
+                "color": "#002060",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#261010",
+              "bold": false,
+              "italic": false,
+              "underline": "thick"
+            },
+            "desc": "特殊“充能”；<黑派> 专属，上限20层"
           }
         ]
       },
@@ -5969,6 +6089,78 @@ export const generatedVisibleSections = [
               "underline": "none"
             },
             "desc": "这一回合内每使用1张卡牌则往弃牌堆加入1张【抓狂】"
+          },
+          {
+            "name": "指令【终端】",
+            "tags": [
+              "能力"
+            ],
+            "tagColors": [
+              "#ffc000"
+            ],
+            "tagFormats": [
+              {
+                "color": "#ffc000",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#c5bda6",
+              "bold": true,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "<食指> 专属；持有者需按照指示完成不同阶段的任务：\n- Ⅰ：使用被标记的卡牌命中目标\n- Ⅱ：使用被标记的卡牌命中被标记的单位\n- Ⅲ：使用至少3费且被标记的卡牌命中被标记的单位\n- Ⅳ：指令完成，等待下一条指令\n每次推进阶段时，获得1~3层“指令加护”\n每回合结束时若本回合内未推进阶段，则获得3~6层“业报”"
+          },
+          {
+            "name": "指令加护 X层",
+            "tags": [
+              "正面状态"
+            ],
+            "tagColors": [
+              "#00b0f0"
+            ],
+            "tagFormats": [
+              {
+                "color": "#00b0f0",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#099eec",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "最多8层；骰子投出最大值的概率+X*10%"
+          },
+          {
+            "name": "业报 X层",
+            "tags": [
+              "负面状态"
+            ],
+            "tagColors": [
+              "#ff0000"
+            ],
+            "tagFormats": [
+              {
+                "color": "#ff0000",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#1a49cc",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "最多20层；受到的伤害+X；达到10层时变为+X*1%"
           }
         ]
       },
@@ -6126,7 +6318,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "thick"
             },
-            "desc": "每回合开始时依次将速度骰子的速度值减至1并将该层数减至2/3；\n若所有速度骰子的速度值已达到1则受到X/2点混乱伤害"
+            "desc": "每回合开始时依次将速度骰子的速度值减至1并将该层数减至2/3；\n若所有速度骰子的速度值已达到1则受到X/2点失衡伤害"
           },
           {
             "name": "冰冻",
@@ -6474,7 +6666,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "恶属性以外的单位造成的混乱伤害降低为原本的75%"
+            "desc": "恶属性以外的单位造成的失衡伤害降低为原本的75%"
           },
           {
             "name": "暴戾氛围",
@@ -6522,7 +6714,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "恶属性以外的单位的所有混乱抗性降低为原本的75%"
+            "desc": "恶属性以外的单位的所有失衡抗性降低为原本的75%"
           },
           {
             "name": "凋亡X层",
@@ -6747,6 +6939,102 @@ export const generatedVisibleSections = [
             "desc": "随机附着于手牌之上，装备被标记的卡牌时受到X点伤害并清除所有鲜红雨滴；使用非标记卡牌时X-1"
           },
           {
+            "name": "月笼 X层",
+            "tags": [
+              "正面状态"
+            ],
+            "tagColors": [
+              "#00B0F0"
+            ],
+            "tagFormats": [
+              {
+                "color": "#00B0F0",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#704170",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "累积3层后，下一次攻击必定暴击"
+          },
+          {
+            "name": "月感电",
+            "tags": [
+              "反应"
+            ],
+            "tagColors": [
+              "#0F9ED5"
+            ],
+            "tagFormats": [
+              {
+                "color": "#0F9ED5",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#ef70ef",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "元素反应 “电磁”/“水蚀”，使所有带有“电磁”/“水蚀”的敌方单位受到相同的暴击伤害"
+          },
+          {
+            "name": "月绽放",
+            "tags": [
+              "反应"
+            ],
+            "tagColors": [
+              "#0F9ED5"
+            ],
+            "tagFormats": [
+              {
+                "color": "#0F9ED5",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#ef70ef",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "元素反应 草种/水蚀，元素增幅 草原核&amp;草露"
+          },
+          {
+            "name": "月结晶",
+            "tags": [
+              "反应"
+            ],
+            "tagColors": [
+              "#0F9ED5"
+            ],
+            "tagFormats": [
+              {
+                "color": "#0F9ED5",
+                "bold": false,
+                "italic": false,
+                "underline": "none"
+              }
+            ],
+            "format": {
+              "color": "#ef70ef",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "元素反应 崩碎/水蚀，使本次攻击命中时获得1层月笼与(伤害量)点屏障"
+          },
+          {
             "name": "精液 X层",
             "tags": [
               "负面状态"
@@ -6913,102 +7201,6 @@ export const generatedVisibleSections = [
               "underline": "none"
             },
             "desc": "不穿戴任何衣物，每回合自然恢复费用+2，所有物理抗性+0.3"
-          },
-          {
-            "name": "月笼 X层",
-            "tags": [
-              "正面状态"
-            ],
-            "tagColors": [
-              "#00B0F0"
-            ],
-            "tagFormats": [
-              {
-                "color": "#00B0F0",
-                "bold": false,
-                "italic": false,
-                "underline": "none"
-              }
-            ],
-            "format": {
-              "color": "#704170",
-              "bold": false,
-              "italic": false,
-              "underline": "none"
-            },
-            "desc": "累积3层后，下一次攻击必定暴击"
-          },
-          {
-            "name": "月感电",
-            "tags": [
-              "反应"
-            ],
-            "tagColors": [
-              "#0F9ED5"
-            ],
-            "tagFormats": [
-              {
-                "color": "#0F9ED5",
-                "bold": false,
-                "italic": false,
-                "underline": "none"
-              }
-            ],
-            "format": {
-              "color": "#ef70ef",
-              "bold": false,
-              "italic": false,
-              "underline": "none"
-            },
-            "desc": "元素反应 “电磁”/“水蚀”，使所有带有“电磁”/“水蚀”的敌方单位受到相同的暴击伤害"
-          },
-          {
-            "name": "月绽放",
-            "tags": [
-              "反应"
-            ],
-            "tagColors": [
-              "#0F9ED5"
-            ],
-            "tagFormats": [
-              {
-                "color": "#0F9ED5",
-                "bold": false,
-                "italic": false,
-                "underline": "none"
-              }
-            ],
-            "format": {
-              "color": "#ef70ef",
-              "bold": false,
-              "italic": false,
-              "underline": "none"
-            },
-            "desc": "元素反应 草种/水蚀，元素增幅 草原核&amp;草露"
-          },
-          {
-            "name": "月结晶",
-            "tags": [
-              "反应"
-            ],
-            "tagColors": [
-              "#0F9ED5"
-            ],
-            "tagFormats": [
-              {
-                "color": "#0F9ED5",
-                "bold": false,
-                "italic": false,
-                "underline": "none"
-              }
-            ],
-            "format": {
-              "color": "#ef70ef",
-              "bold": false,
-              "italic": false,
-              "underline": "none"
-            },
-            "desc": "元素反应 崩碎/水蚀，使本次攻击命中时获得1层月笼与(伤害量)点屏障"
           }
         ]
       }
@@ -7072,7 +7264,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "拼点胜利，则免疫所有伤害并反震对应数值的混乱伤害；拼点失败，则受到(目标点数-自身点数)点伤害"
+            "desc": "拼点胜利，则免疫所有伤害并反震对应数值的失衡伤害；拼点失败，则受到(目标点数-自身点数)点伤害"
           },
           {
             "name": "闪避",
@@ -7085,7 +7277,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "拼点胜利，则恢复对应数值点混乱抗性，并重复投掷；拼点失败，则摧毁该骰子；与招架/闪避骰子拼点，无论数值直接摧毁双方的骰子"
+            "desc": "拼点胜利，则恢复对应数值点失衡抗性，并重复投掷；拼点失败，则摧毁该骰子；与招架/闪避骰子拼点，无论数值直接摧毁双方的骰子"
           }
         ]
       }
@@ -7252,7 +7444,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "拼点机制与远程卡牌一致，对混乱条的伤害x1.25，对体力条的伤害x0.75"
+            "desc": "拼点机制与远程卡牌一致，对失衡条的伤害x1.25，对体力条的伤害x0.75"
           },
           {
             "name": "先制近战",
@@ -9449,13 +9641,13 @@ export const generatedHasParamTerms = {
   "活力 X层": 1,
   "精准 X层": 1,
   "封印 X层": 1,
-  "呼吸法 X层": 1,
   "位移": 1,
+  "呼吸法 X层": 1,
   "破防 X层": 1,
   "战栗 X层": 1,
-  "剑刃解禁 X层": 1,
   "援护攻击 X层": 1,
   "援护防御 X层": 1,
+  "剑刃解禁 X层": 1,
   "起飞 X层": 1,
   "毒液 X层": 1,
   "毒药瓶 X层": 1,
@@ -9535,11 +9727,16 @@ export const generatedHasParamTerms = {
   "次元裂痕 X层": 1,
   "充能力场 X层": 1,
   "负荷 X级": 1,
+  "自体发电 X层": 1,
   "电流释放 X级": 1,
   "数据乱流 X层": 1,
   "小黄鸭 X层": 1,
   "入侵 X层": 1,
   "高热 X点": 1,
+  "护盾": 1,
+  "漂流惯性 X层": 1,
+  "搏动 X层": 1,
+  "保存 X层": 1,
   "魔力 X层": 1,
   "星辉 X层": 1,
   "瞌睡 X层": 1,
@@ -9551,11 +9748,11 @@ export const generatedHasParamTerms = {
   "尼古丁 X层": 1,
   "凋亡X层": 1,
   "鲜红雨滴 X滴": 1,
+  "月笼 X层": 1,
   "精液 X层": 1,
   "乳汁 X层": 1,
   "爱液 X层": 1,
-  "月笼 X层": 1,
-  "护盾": 1,
+  "指令加护 X层": 1,
   "多重攻击 X次": 1,
   "重复投掷 X次": 1,
   "攻击容量": 1,

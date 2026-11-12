@@ -8,15 +8,26 @@
  *     （启动时一次 / 写后防抖）全是被动的，这里补一个即时入口。
  *  2. 修改历史 —— 打开近 48 小时的字典改动清单（TermHistoryModal）。
  *
- * 其余 3 格是预留位：样式已按同一套矩形与间距排好，之后塞按钮不用重排版面。
+ * 其余按钮：新增词条、组内排序；排序时提供保存与取消。
  */
 import { computed, onMounted, ref } from 'vue'
 import { api } from '@/app/services/api'
 import { showToast } from '@/app/stores/toast'
 import TermHistoryModal from '@/features/turris/terms/TermHistoryModal.vue'
 
-/** 预留按钮位数量：界面要求"3~5 个竖列按钮"的空间，现已用 2 个。 */
-const RESERVED_SLOTS = 3
+/** 保留一个后续扩展位；排序模式下让位给“取消排序”。 */
+const RESERVED_SLOTS = 1
+
+withDefaults(defineProps<{ reorderMode?: boolean; reorderSaving?: boolean }>(), {
+  reorderMode: false,
+  reorderSaving: false,
+})
+const emit = defineEmits<{
+  (e: 'create'): void
+  (e: 'start-reorder'): void
+  (e: 'save-reorder'): void
+  (e: 'cancel-reorder'): void
+}>()
 
 const syncing = ref(false)
 const syncError = ref<string | null>(null)
@@ -96,7 +107,41 @@ onMounted(() => void refreshStatus())
       </button>
 
       <button
-        v-for="n in RESERVED_SLOTS"
+        type="button"
+        class="admin-btn"
+        :disabled="reorderMode || reorderSaving"
+        title="在所属分区末尾新增一个术语词条"
+        @click="emit('create')"
+      >
+        <span class="admin-btn__label">新增词条</span>
+        <span class="admin-btn__note">CREATE ENTRY</span>
+      </button>
+
+      <button
+        type="button"
+        class="admin-btn"
+        :class="{ 'is-busy': reorderMode }"
+        :disabled="reorderSaving"
+        title="仅在同一子分类内调整顺序，保存时归一化整个分区"
+        @click="reorderMode ? emit('save-reorder') : emit('start-reorder')"
+      >
+        <span class="admin-btn__label">{{ reorderSaving ? '保存中…' : reorderMode ? '保存排序' : '词条排序' }}</span>
+        <span class="admin-btn__note">{{ reorderMode ? '提交当前分区' : 'REORDER IN GROUP' }}</span>
+      </button>
+
+      <button
+        v-if="reorderMode"
+        type="button"
+        class="admin-btn"
+        :disabled="reorderSaving"
+        @click="emit('cancel-reorder')"
+      >
+        <span class="admin-btn__label">取消排序</span>
+        <span class="admin-btn__note">丢弃本地草稿</span>
+      </button>
+
+      <button
+        v-for="n in reorderMode ? 0 : RESERVED_SLOTS"
         :key="`reserved-${n}`"
         type="button"
         class="admin-btn admin-btn--reserved"

@@ -6,9 +6,9 @@
  * 演出由视图按事件序列回放（引擎已把终态算好，回放只读不改状态）。
  *
  * 定稿口径（《疑难解答》A1/A2 全部拍板项）：
- *   - 混乱抗性 1.5（混乱期间物理/混乱抗性一律按 1.5）；
- *   - 混乱持续：被击入混乱本回合 + 下一回合无法行动，第三回合恢复；
- *     混乱条在「混乱的第二回合结束」时回满；
+ *   - 失衡抗性 1.5（失衡期间物理/失衡抗性一律按 1.5）；
+ *   - 失衡持续：被击入失衡本回合 + 下一回合无法行动，第三回合恢复；
+ *     失衡条在「失衡的第二回合结束」时回满；
  *   - 速度骰写死双方各 2 颗，第 8 回合进入赛点各 +1 颗（我方加在左侧、敌方加在右侧）；掷点 speedMin~speedMax 均匀随机；
  *   - 开局满费用 4，每回合自然 +1（不超上限）；进入赛点后每回合回费 +2、自然抽牌 +1（平衡性调整）；
  *   - 起手 6 张，每回合抽 1 张，手牌上限 8，超上限抽到即弃；
@@ -193,7 +193,7 @@ export function startTurn(state: BattleState): GameEvent[] {
 export function aiEquip(state: BattleState, events: GameEvent[]): void {
   const e = state.enemy
   if (e.confusedTurns > 0) {
-    events.push({ type: 'log', text: `${e.name} 处于混乱，本回合无法装备卡牌` })
+    events.push({ type: 'log', text: `${e.name} 处于失衡，本回合无法装备卡牌` })
     return
   }
   for (const die of e.speedDice) {
@@ -280,13 +280,13 @@ function dealDamage(src: SimUnit, dst: SimUnit, die: SimDie, roll: number, label
   dst.stagger = Math.max(0, dst.stagger - stgDmg)
   events.push({
     type: 'log',
-    text: `${src.name} 的 ${die.kind}（${roll}）${label} —— 体力 -${hpDmg} 混乱 -${stgDmg}${confused ? '（混乱状态，抗性按 1.5 计）' : ''}`,
+    text: `${src.name} 的 ${die.kind}（${roll}）${label} —— 体力 -${hpDmg} 失衡 -${stgDmg}${confused ? '（失衡状态，抗性按 1.5 计）' : ''}`,
     cls: '',
   })
   events.push({ type: 'damage', target: dst.side, hp: hpDmg, stagger: stgDmg, dieKind: die.kind, roll, label })
   if (dst.stagger <= 0 && dst.confusedTurns === 0) {
     dst.confusedTurns = 2
-    events.push({ type: 'log', text: `${dst.name} 的混乱条见底，陷入混乱！`, cls: 'clash' })
+    events.push({ type: 'log', text: `${dst.name} 的失衡条见底，陷入失衡！`, cls: 'clash' })
     events.push({ type: 'confusion', target: dst.side })
   }
 }
@@ -304,10 +304,10 @@ function resolveClash(atkU: SimUnit, atkDie: SpeedDie, defU: SimUnit, defDie: Sp
 
   const pairs = Math.min(allyC.dice.length, enemyC.dice.length)
   for (let i = 0; i < pairs; i++) {
-    // 任一方在拼点中被击入混乱，本卡剩余骰子立即停止使用。
+    // 任一方在拼点中被击入失衡，本卡剩余骰子立即停止使用。
     if (allyU.confusedTurns > 0 || enemyU.confusedTurns > 0) {
       const who = allyU.confusedTurns > 0 ? allyU : enemyU
-      events.push({ type: 'log', text: `　${who.name} 陷入混乱，「${allyU.confusedTurns > 0 ? allyC.name : enemyC.name}」剩余骰子停止使用` })
+      events.push({ type: 'log', text: `　${who.name} 陷入失衡，「${allyU.confusedTurns > 0 ? allyC.name : enemyC.name}」剩余骰子停止使用` })
       break
     }
     const ad = allyC.dice[i] as SimDie
@@ -347,7 +347,7 @@ function resolveClash(atkU: SimUnit, atkDie: SpeedDie, defU: SimUnit, defDie: Sp
   events.push({ type: 'clashEnd' })
 
   // 剩余骰子：多的一方的进攻型骰继续单方面命中。
-  // 但若行动方此时已陷入混乱（拼点中被反击破防），剩余骰子不得再使用。
+  // 但若行动方此时已陷入失衡（拼点中被反击破防），剩余骰子不得再使用。
   if (allyU.hp > 0 && enemyU.hp > 0 && allyC.dice.length !== enemyC.dice.length) {
     const longer = allyC.dice.length > enemyC.dice.length ? { u: allyU, c: allyC } : { u: enemyU, c: enemyC }
     const rest = longer.c.dice.slice(pairs).filter(isAttackDie)
@@ -357,7 +357,7 @@ function resolveClash(atkU: SimUnit, atkDie: SpeedDie, defU: SimUnit, defDie: Sp
       events.push({ type: 'soloStart', side: longer.u.side, card: longer.c, target: foe.side })
       for (const x of rest) {
         if (longer.u.confusedTurns > 0) {
-          events.push({ type: 'log', text: `　${longer.u.name} 陷入混乱，剩余骰子停止使用` })
+          events.push({ type: 'log', text: `　${longer.u.name} 陷入失衡，剩余骰子停止使用` })
           break
         }
         const r = state.rng.int(x.min, x.max)
@@ -367,7 +367,7 @@ function resolveClash(atkU: SimUnit, atkDie: SpeedDie, defU: SimUnit, defDie: Sp
       }
       events.push({ type: 'soloEnd' })
     } else if (rest.length && longer.u.confusedTurns > 0) {
-      events.push({ type: 'log', text: `　${longer.u.name} 陷入混乱，「${longer.c.name}」剩余骰子停止使用` })
+      events.push({ type: 'log', text: `　${longer.u.name} 陷入失衡，「${longer.c.name}」剩余骰子停止使用` })
     }
   }
 }
@@ -382,9 +382,9 @@ function oneSided(u: SimUnit, card: SimCard, foe: SimUnit, state: BattleState, e
   }
   events.push({ type: 'soloStart', side: u.side, card, target: foe.side })
   for (const x of atk) {
-    // 攻击方若在过程中陷入混乱，剩余骰子立即停止。
+    // 攻击方若在过程中陷入失衡，剩余骰子立即停止。
     if (u.confusedTurns > 0) {
-      events.push({ type: 'log', text: `　${u.name} 陷入混乱，剩余骰子停止使用` })
+      events.push({ type: 'log', text: `　${u.name} 陷入失衡，剩余骰子停止使用` })
       break
     }
     const r = state.rng.int(x.min, x.max)
@@ -400,7 +400,7 @@ function performAction(state: BattleState, unit: SimUnit, die: SpeedDie, idx: nu
   if (die.consumed) return
   const foe = unit.side === 'ally' ? state.enemy : state.ally
   if (unit.confusedTurns > 0) {
-    events.push({ type: 'log', text: `${unit.name} 陷入混乱，无法行动` })
+    events.push({ type: 'log', text: `${unit.name} 陷入失衡，无法行动` })
     die.consumed = true
     return
   }
@@ -428,7 +428,7 @@ function performAction(state: BattleState, unit: SimUnit, die: SpeedDie, idx: nu
   die.consumed = true
 }
 
-/** 回合结算：战斗结束效果、卡进弃牌/消耗、回费、抽牌、混乱计时。 */
+/** 回合结算：战斗结束效果、卡进弃牌/消耗、回费、抽牌、失衡计时。 */
 function settle(state: BattleState, events: GameEvent[]): void {
   for (const u of [state.ally, state.enemy]) {
     triggerFx(u, '战斗结束', state, events)
@@ -454,7 +454,7 @@ function settle(state: BattleState, events: GameEvent[]): void {
       u.confusedTurns--
       if (u.confusedTurns === 0) {
         u.stagger = u.staggerMax
-        events.push({ type: 'log', text: `${u.name} 从混乱中恢复，混乱条回满`, cls: 'g' })
+        events.push({ type: 'log', text: `${u.name} 从失衡中恢复，失衡条回满`, cls: 'g' })
       }
     }
   }

@@ -164,24 +164,28 @@ frontend\
 │     ├─ systems\             #   战斗系统页"机制说明"的表格图（静态引用）
 │     └─ _trash\              #   回收站（替换下来的旧图进这里）
 └─ src\
-   ├─ app\                    # "壳"：全站共用的骨架
+   ├─ app\
    │  ├─ main.ts              #   程序入口
-   │  ├─ router\              #   网址 → 页面的路由表
+   │  ├─ router\              #   路由表（页面组件经 theme/resolve 解析）
    │  ├─ labels.ts            #   部门中文名唯一一份（全站从此 import）
    │  ├─ services\api.ts      # ★ 唯一的后端请求通道（统一封装，写操作自动带 token）
    │  ├─ stores\              #   全局 Pinia 状态（如 toast 提示）
-   │  └─ styles\              #   全站样式 + tokens.css 设计变量
-    ├─ shared\                 # 跨模块的公共组件（SiteNav / ModuleLayout / Toast / BackupToast 等）
-    │  └─ paper\               # 通用分页引擎（paginate 引擎 / PaperPages 多页纸面组件 /
-    │                          #   printPageStyle @page 注入 / paper-base.css 机制骨架——
-    │                           #   各模块纸面复用：报告单、未来的楼层导出等）
-    └─ features\               # ★ 三个模块各一个平行文件夹，互不 import
-      ├─ turris\              #   迎书楼（重点，见 5.2）
-      ├─ armarium\            #   藏书阁（五 Tab + PVZ 百科子项目，见 5.4）
-      └─ collegium\           #   寻书社（占位）
+   │  ├─ styles\              #   全站样式 + tokens.css 设计变量
+   │  ├─ theme\               # ★ 主题层：theme.ts（localStorage 读写）+ resolve.ts（唯一解析器）
+   │  └─ pages\               # ★ 视觉层（一切主题/共享视觉组件）
+   │     ├─ default\          #   兜底主题（= 原版视觉；未主题化页面也归这里）
+   │     ├─ legacy\           #   原初主题（完整树，内容当前与 default 一致但独立）
+   │     ├─ repentance\       #   忏悔主题（缺的组件回退 default）
+   │     └─ utility\          #   主题无关共享零件（Toast/Modal/雷达/纸面引擎等）
+   ├─ shared\paper\           # 分页引擎（暂随 SCL 报告单重设计待迁，见 5.4）
+   └─ features\               # ★ 功能/数据层（纯逻辑 + 编辑器 + 独立子项目，互不 import）
+      ├─ turris\              #   编辑器族 / 术语渲染器 / battle 引擎 / store
+      ├─ armarium\            #   SCL 报告单（重设计中）/ PVZ 百科 / store
+      ├─ collegium\           #   （占位，视图已迁入 pages/）
+      └─ director\            #   项目编辑弹窗 + store
 ```
 
-**铁律：三个 features 文件夹之间禁止互相 import。** 公共的东西放 `shared/` 或 `app/`。
+**铁律：功能层（`features/`）之间禁止互相 import；视觉层三棵主题树（`default/legacy/repentance`）之间也互不 import。** 功能逻辑放 `features/`，主题无关共享视觉零件放 `app/pages/utility/`，主题组件由 `app/theme/resolve.ts` 按 `loadUiVersion()` 解析（legacy/repentance，缺失回退 default）。
 
 ### 5.2 迎书楼 turris 重点导览（战斗系统主场）
 

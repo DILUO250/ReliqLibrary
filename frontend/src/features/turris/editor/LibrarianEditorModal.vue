@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import type { Floor, Librarian, LibrarianSheet, BattleSystemId } from '@rtl/shared'
-import { BATTLE_SYSTEMS, RARITIES, LIBRARIAN_STAR_MAX, ANOMALY_HOST_ID, emptySheet, parseSheet, defaultSpeedPassive } from '@rtl/shared'
+import { BATTLE_SYSTEMS, RARITIES, LIBRARIAN_STAR_MAX, ANOMALY_HOST_ID, emptySheet, emptyForm, MAX_FORMS, parseSheet, defaultSpeedPassive } from '@rtl/shared'
 import { api } from '@/app/services/api'
 import Modal from './Modal.vue'
 import LibrarianSheetEditor from './LibrarianSheetEditor.vue'
@@ -61,6 +61,71 @@ const saveError = ref<string | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 const cropOpen = ref(false)
 const cropSource = ref('')
+
+// —— 多形态 ——
+const multiForm = ref(false)
+const formCount = ref(1)
+const formNames = reactive<string[]>(['', '', '', ''])
+
+function syncFormsFromSheet(): void {
+  const n = Math.max(1, Math.min(MAX_FORMS, form.sheet.forms?.length ?? 1))
+  formCount.value = n
+  multiForm.value = n >= 2
+  for (let i = 0; i < MAX_FORMS; i++) formNames[i] = form.sheet.forms?.[i]?.name ?? ''
+}
+
+/** 减少形态前确认丢弃（Q3：确认后再截断）。 */
+function confirmReduce(target: number): boolean {
+  const cur = form.sheet.forms?.length ?? 1
+  if (cur > target) {
+    return window.confirm(`将丢弃形态 ${target + 1}~${cur} 的卡组/被动数据（共 ${cur - target} 个形态），确定？`)
+  }
+  return true
+}
+
+/** 把 UI 里的形态数/名称写回 sheet.forms（增补/截断/命名）。 */
+function applyFormShape(): void {
+  const count = multiForm.value ? formCount.value : 1
+  while (form.sheet.forms.length < count) form.sheet.forms.push(emptyForm())
+  while (form.sheet.forms.length > count) form.sheet.forms.pop()
+  for (let i = 0; i < form.sheet.forms.length; i++) {
+    form.sheet.forms[i]!.name = multiForm.value ? formNames[i] ?? '' : ''
+  }
+}
+
+/** 形态名输入即时提交：既更新镜像，也直接写入已存在的形态。 */
+function setFormName(i: number, e: Event): void {
+  const v = (e.target as HTMLInputElement).value
+  formNames[i] = v
+  const f = form.sheet.forms[i]
+  if (f) f.name = v
+}
+
+function setMultiForm(e: Event): void {
+  const on = (e.target as HTMLInputElement).checked
+  if (!on && (form.sheet.forms?.length ?? 1) > 1) {
+    if (!confirmReduce(1)) {
+      ;(e.target as HTMLInputElement).checked = true
+      return
+    }
+  }
+  multiForm.value = on
+  if (on && formCount.value < 2) formCount.value = 2
+  applyFormShape()
+}
+
+function toggleFormCount(n: number): void {
+  if (formCount.value >= n) {
+    const target = n - 1
+    if (!confirmReduce(target)) return
+    formCount.value = target
+  } else {
+    formCount.value = n
+  }
+  applyFormShape()
+}
+
+syncFormsFromSheet()
 
 // 待上传文件在本地暂存（objectURL 供预览/裁剪），点「保存」时才真正上传——
 // 取消编辑即不留任何服务器文件，杜绝孤儿资源。
@@ -292,6 +357,35 @@ function removePortrait(): void {
       </select>
     </div>
 
+    <!-- 多形态 -->
+    <div class="multiform">
+      <label class="toggle-label">
+        <input type="checkbox" :checked="multiForm" @change="setMultiForm" />
+        多形态（形态间卡组独立、被动可共享）
+      </label>
+      <template v-if="multiForm">
+        <div class="form-row">
+          <span class="form-no">形态 1</span>
+          <input :value="formNames[0]" placeholder="形态名称（如：文学少女）" @input="setFormName(0, $event)" />
+        </div>
+        <div class="form-row">
+          <input type="checkbox" :checked="formCount >= 2" @change="toggleFormCount(2)" />
+          <span class="form-no">形态 2</span>
+          <input :value="formNames[1]" placeholder="形态名称（如：崇血者）" @input="setFormName(1, $event)" />
+        </div>
+        <div class="form-row">
+          <input type="checkbox" :checked="formCount >= 3" @change="toggleFormCount(3)" />
+          <span class="form-no">形态 3</span>
+          <input :value="formNames[2]" placeholder="形态名称" @input="setFormName(2, $event)" />
+        </div>
+        <div class="form-row">
+          <input type="checkbox" :checked="formCount >= 4" @change="toggleFormCount(4)" />
+          <span class="form-no">形态 4</span>
+          <input :value="formNames[3]" placeholder="形态名称" @input="setFormName(3, $event)" />
+        </div>
+      </template>
+    </div>
+
     <div v-if="currentSystem" class="sys">
       <strong>{{ currentSystem.zh }}（{{ currentSystem.code }}）</strong>
       <span>{{ currentSystem.desc }}</span>
@@ -385,6 +479,43 @@ select:focus {
 }
 .sys strong {
   color: var(--accent);
+}
+.multiform {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: var(--bd-w) var(--bd-style) var(--bd-color);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  margin-bottom: 14px;
+}
+.toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--color-ink);
+  cursor: pointer;
+  font-weight: 600;
+}
+.toggle-label input {
+  width: auto;
+}
+.form-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.form-row input[type='checkbox'] {
+  width: auto;
+  flex-shrink: 0;
+}
+.form-no {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--color-ink-dim);
+  min-width: 48px;
 }
 .art {
   display: flex;

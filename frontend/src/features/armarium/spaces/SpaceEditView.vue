@@ -557,7 +557,7 @@ function goBack(): void {
                 @dblclick="openZoom(() => item.desc, v => { item.desc = v })"
               ></textarea>
             </div>
-            <button type="button" class="addbtn" @click="form.report.entityDistribution.push({ name: '', desc: '' })">＋ 添加实体</button>
+            <button type="button" class="addbtn" @click="form.report.entityDistribution.push({ code: '', name: '', desc: '' })">＋ 添加实体</button>
           </div>
         </details>
 

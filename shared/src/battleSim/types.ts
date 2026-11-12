@@ -91,7 +91,7 @@ export interface SimUnit {
   /** 光芒（费用），上限 4，开局满。 */
   light: number
   speedDice: SpeedDie[]
-  /** 混乱剩余持续回合数；0 = 未混乱。混乱期间抗性按 1.5、无法行动/装备。 */
+  /** 失衡剩余持续回合数；0 = 未失衡。失衡期间抗性按 1.5、无法行动/装备。 */
   confusedTurns: number
 }
 

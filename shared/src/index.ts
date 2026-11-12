@@ -121,6 +121,10 @@ export interface TermFormat {
 export interface Passive {
   name: string
   effect: string
+  /** 多形态共用标记：true = 所有形态同一份，切换形态时保持在原位。 */
+  shared?: boolean
+  /** 非共享时，形态 2..N 的名称/效果变体（与 forms 对齐，长度 = 形态数 - 1）。 */
+  variants?: Array<{ name: string; effect: string }>
 }
 
 export interface Mechanism {
@@ -276,7 +280,7 @@ export interface LibrarianSystemData {
   panicType?: string
   panicLow?: string
   panicPanic?: string
-  /** PKM 单位属性：两个槽位的原始选择（PKM_TYPES 值；'无属性' = 该槽未选；显示时过滤）。 */
+  /** 单位元素属性（1~2 个）：ELEMENT_TYPES 值；空槽 = ELEMENT_EMPTY（留空）。 */
   attributes?: string[]
   /** PKM 对战形态：MEGA 进化形态名（如「超级喷火龙X」；留空 = 无 MEGA 形态）。 */
   megaForm?: string
@@ -290,7 +294,7 @@ export interface LibrarianSystemData {
   profession?: string
   /** RHD 元素损伤上限（默认 100）。 */
   elementDamage?: number
-  /** RHD 法术抗性（缺省 = 未填写）。展示位置与体力/混乱抗性同属「核心书页·基础数值」面板。 */
+  /** RHD 法术抗性（缺省 = 未填写）。展示位置与体力/失衡抗性同属「核心书页·基础数值」面板。 */
   magicResist?: number
   /** PKM 奇迹能量种类（预留）。 */
   energyTypes?: string[]
@@ -302,22 +306,53 @@ export interface LibrarianSystemData {
   elite?: number
 }
 
-export interface LibrarianSheet {
-  battleSystem: BattleSystemId
-  romanNum: string
+/** 多形态司书的最大形态数。 */
+export const MAX_FORMS = 4
+
+/** 单个形态：形态名 + 该形态独立的基础数值 + 该形态独立的卡组（含特殊栏/额外栏）。 */
+export interface LibrarianForm {
   name: string
   hp: number
   stagger: number
   sanity: number
   speedMin: number
   speedMax: number
+  /** 重量（权重），1~10 的基础数值；与位移/破防/击飞等能力交互。 */
+  weight: number
   resist: ResistSet
+  cards: CardDeck
+}
+
+export interface LibrarianSheet {
+  battleSystem: BattleSystemId
+  romanNum: string
+  name: string
+  /** 阵营（跨形态共享）。 */
   factions: string[]
   faction: string
+  /** 单条有序被动列表；每条可标 shared 或带 variants（见 Passive）。 */
   passives: Passive[]
   mechanisms: Mechanism[]
-  cards: CardDeck
+  /** 形态列表（1..MAX_FORMS）。单形态 = length 1；基础数值与卡组随形态。 */
+  forms: LibrarianForm[]
   systemData?: LibrarianSystemData
+}
+
+export function emptyForm(): LibrarianForm {
+  return {
+    name: '',
+    hp: 50,
+    stagger: 30,
+    sanity: 0,
+    speedMin: 5,
+    speedMax: 6,
+    weight: 3,
+    resist: {
+      physic: { slash: 1.0, pierce: 1.0, strike: 1.0 },
+      chaos: { slash: 1.0, pierce: 1.0, strike: 1.0 },
+    },
+    cards: { combat: [], special: [], ego: [], modules: [], energy: [] },
+  }
 }
 
 export function emptySheet(battleSystem: BattleSystemId = 'base'): LibrarianSheet {
@@ -325,27 +360,35 @@ export function emptySheet(battleSystem: BattleSystemId = 'base'): LibrarianShee
     battleSystem,
     romanNum: 'NaN',
     name: '',
-    hp: 50,
-    stagger: 30,
-    sanity: 0,
-    speedMin: 5,
-    speedMax: 6,
-    resist: {
-      physic: { slash: 1.0, pierce: 1.0, strike: 1.0 },
-      chaos: { slash: 1.0, pierce: 1.0, strike: 1.0 },
-    },
     factions: [],
     faction: '',
     passives: [defaultSpeedPassive(battleSystem)],
     mechanisms: [],
-    cards: { combat: [], special: [], ego: [], modules: [], energy: [] },
+    forms: [emptyForm()],
     systemData:
       battleSystem === 'rhd'
         ? { elementDamage: 100, profession: '' }
         : battleSystem === 'pkm'
-          ? { attributes: ['无属性', '无属性'], teraType: '无属性' }
-          : {},
+          ? { attributes: [ELEMENT_EMPTY, ELEMENT_EMPTY], teraType: '无属性' }
+          : { attributes: [ELEMENT_EMPTY, ELEMENT_EMPTY] },
   }
+}
+
+/** 形态数（单形态 = 1）。 */
+export function formCount(sheet: LibrarianSheet): number {
+  return Array.isArray(sheet.forms) && sheet.forms.length > 0 ? sheet.forms.length : 1
+}
+
+/** 是否多形态（形态数 ≥ 2）。 */
+export function isMultiForm(sheet: LibrarianSheet): boolean {
+  return formCount(sheet) >= 2
+}
+
+/** 取第 i 个形态在某被动上的 name/effect（shared 或 i=0 用本值；否则取 variants[i-1]）。 */
+export function passiveForForm(p: Passive, i: number): { name: string; effect: string } {
+  if (p.shared || i === 0) return { name: p.name, effect: p.effect }
+  const v = p.variants?.[i - 1]
+  return v ?? { name: p.name, effect: p.effect }
 }
 
 export function toCode(id: BattleSystemId): string {
@@ -408,30 +451,136 @@ export function normalizeCard(c: BattleCard): void {
   c.effects.splice(i, 1)
 }
 
+/** 归一化一套卡组：五区补齐 + 每张卡走 normalizeCard（兼容旧 effect/range/【望】：字符串）。 */
+function normalizeDeck(cards: Partial<CardDeck> | undefined): CardDeck {
+  const deck: CardDeck = {
+    combat: Array.isArray(cards?.combat) ? cards.combat : [],
+    special: Array.isArray(cards?.special) ? cards.special : [],
+    ego: Array.isArray(cards?.ego) ? cards.ego : [],
+    modules: Array.isArray(cards?.modules) ? cards.modules : [],
+    energy: Array.isArray(cards?.energy) ? cards.energy : [],
+  }
+  // 五个卡组区全量归一化——modules(RHD 模组)/energy(PKM 能量) 曾被漏掉，
+  // 旧格式卡牌（effect 单条、【望】：字符串）在这些区不会被规范化
+  const lists: BattleCard[][] = [deck.combat, deck.special, deck.ego ?? [], deck.modules ?? [], deck.energy ?? []]
+  for (const list of lists) {
+    for (const c of list) normalizeCard(c)
+  }
+  return deck
+}
+
+/** 归一化抗性（非法值回退 1.0）。 */
+function normalizeResist(r: unknown): ResistSet {
+  const pick = (v: unknown): ResistValue => (v === 0.5 || v === 1.5 ? v : 1.0)
+  const o = (r ?? {}) as { physic?: Partial<ResistProfile>; chaos?: Partial<ResistProfile> }
+  return {
+    physic: { slash: pick(o.physic?.slash), pierce: pick(o.physic?.pierce), strike: pick(o.physic?.strike) },
+    chaos: { slash: pick(o.chaos?.slash), pierce: pick(o.chaos?.pierce), strike: pick(o.chaos?.strike) },
+  }
+}
+
+/** 重量归一化：1~10 取整，非法/越界回退默认值 3。 */
+function normalizeWeight(v: unknown): number {
+  const n = Math.trunc(Number(v))
+  return Number.isFinite(n) && n >= 1 && n <= 10 ? n : 3
+}
+
+/** 归一化单个形态（缺省补齐 + 卡组/抗性归位）。 */
+function normalizeForm(f: {
+  name?: unknown
+  hp?: unknown
+  stagger?: unknown
+  sanity?: unknown
+  speedMin?: unknown
+  speedMax?: unknown
+  weight?: unknown
+  resist?: unknown
+  cards?: Partial<CardDeck>
+}): LibrarianForm {
+  return {
+    name: typeof f.name === 'string' ? f.name : '',
+    hp: Number(f.hp) || 0,
+    stagger: Number(f.stagger) || 0,
+    sanity: Number(f.sanity) || 0,
+    speedMin: Number(f.speedMin) || 0,
+    speedMax: Number(f.speedMax) || 0,
+    weight: normalizeWeight(f.weight),
+    resist: normalizeResist(f.resist),
+    cards: normalizeDeck(f.cards),
+  }
+}
+
+/** 归一化 systemData（缺省 + 旧 mind 字符串迁移 + 元素属性旧值迁移）。 */
+function normalizeSystemData(d: unknown): LibrarianSystemData {
+  const o = (d ?? {}) as LibrarianSystemData
+  if (o.mind != null && typeof o.mind === 'string') {
+    o.mind = { name: '心 :: [未命名]', effect: o.mind }
+  }
+  // 元素属性：旧哨兵 '无属性' 迁移为真实属性 '无'；其余非法值/缺省回退留空哨兵。
+  if (Array.isArray(o.attributes)) {
+    o.attributes = o.attributes.map((a) =>
+      a === '无属性' ? '无' : typeof a === 'string' && ELEMENT_TYPES.includes(a) ? a : ELEMENT_EMPTY,
+    )
+  } else {
+    o.attributes = [ELEMENT_EMPTY, ELEMENT_EMPTY]
+  }
+  return o
+}
+
 export function parseSheet(raw?: string | null): LibrarianSheet | null {
   if (!raw) return null
   try {
-    const s = JSON.parse(raw) as LibrarianSheet
-    if (s.passives) {
-      s.passives = s.passives.map((p) =>
-        typeof p === 'string' ? { name: '', effect: p } : p,
-      )
+    const s = JSON.parse(raw) as {
+      battleSystem?: BattleSystemId
+      romanNum?: unknown
+      name?: unknown
+      factions?: unknown
+      faction?: unknown
+      mechanisms?: unknown
+      passives?: unknown
+      forms?: unknown
+      systemData?: unknown
+      // 旧单层字段（迁移用）
+      hp?: unknown
+      stagger?: unknown
+      sanity?: unknown
+      speedMin?: unknown
+      speedMax?: unknown
+      resist?: unknown
+      cards?: Partial<CardDeck>
     }
-    s.cards = s.cards ?? { combat: [], special: [] }
-    s.cards.special = s.cards.special ?? []
-    s.cards.ego = s.cards.ego ?? []
-    s.cards.modules = s.cards.modules ?? []
-    s.cards.energy = s.cards.energy ?? []
-    // 五个卡组区全量归一化——modules(RHD 模组)/energy(PKM 能量) 曾被漏掉，
-    // 旧格式卡牌（effect 单条、【望】：字符串）在这些区不会被规范化
-    for (const list of [s.cards.combat, s.cards.special, s.cards.ego, s.cards.modules, s.cards.energy]) {
-      for (const c of list) normalizeCard(c)
+
+    // —— 被动归一化（string → 结构；补 shared/variants 字段）——
+    const passives: Passive[] = (Array.isArray(s.passives) ? s.passives : []).map((p) => {
+      if (typeof p === 'string') return { name: '', effect: p }
+      const o = p as Partial<Passive>
+      return {
+        name: o.name ?? '',
+        effect: o.effect ?? '',
+        ...(o.shared != null ? { shared: o.shared } : {}),
+        ...(Array.isArray(o.variants)
+          ? { variants: o.variants.map((v) => ({ name: v?.name ?? '', effect: v?.effect ?? '' })) }
+          : {}),
+      }
+    })
+
+    // —— 形态归一化：旧单层 → 合成单形态；新格式 → 逐形态归一 ——
+    const rawForms = Array.isArray(s.forms) && s.forms.length > 0 ? s.forms : undefined
+    const forms: LibrarianForm[] = rawForms
+      ? rawForms.map((f) => normalizeForm(f as Parameters<typeof normalizeForm>[0]))
+      : [normalizeForm({ hp: s.hp, stagger: s.stagger, sanity: s.sanity, speedMin: s.speedMin, speedMax: s.speedMax, resist: s.resist, cards: s.cards })]
+
+    return {
+      battleSystem: s.battleSystem ?? 'base',
+      romanNum: typeof s.romanNum === 'string' ? s.romanNum : 'NaN',
+      name: typeof s.name === 'string' ? s.name : '',
+      factions: Array.isArray(s.factions) ? s.factions : [],
+      faction: typeof s.faction === 'string' ? s.faction : '',
+      mechanisms: Array.isArray(s.mechanisms) ? s.mechanisms : [],
+      passives,
+      forms,
+      systemData: normalizeSystemData(s.systemData),
     }
-    s.systemData = s.systemData ?? {}
-    if (s.systemData.mind != null && typeof s.systemData.mind === 'string') {
-      s.systemData.mind = { name: '心 :: [未命名]', effect: s.systemData.mind }
-    }
-    return s
   } catch {
     return null
   }
@@ -506,6 +655,16 @@ export interface DeckZoneInfo {
   hint?: string
 }
 
+/** 统计一套卡组在某组卡区内的总卡数（跨 combat/special/ego/modules/energy 求和）。 */
+export function countDeckCards(deck: CardDeck, zones: readonly DeckZoneId[]): number {
+  let n = 0
+  for (const z of zones) {
+    const list = deck[z]
+    if (Array.isArray(list)) n += list.length
+  }
+  return n
+}
+
 /** 楼层子模块 id：librarians/extras 为通用区，abnormalEntities 为 LOB 专属，reserved 为预留占位。 */
 export type FloorTabId = 'librarians' | 'extras' | 'abnormalEntities' | 'reserved'
 
@@ -550,8 +709,58 @@ const PKM_TYPE_GROUPS: string[] = [
   '火', '水', '草', '电', '超能', '冰', '龙', '恶', '妖精',
 ]
 
-/** PKM 属性选择器的 19 个选项。 */
+/** PKM 卡牌属性选择器的 19 个选项（无属性 + 18 基础；卡牌属性沿用，暂不动）。 */
 export const PKM_TYPES: string[] = ['无属性', ...PKM_TYPE_GROUPS]
+
+/** 20 个元素属性：18 基础 + 错误 + 无（单位与楼层元素属性的唯一来源，顺序即弹窗罗列顺序）。 */
+export const ELEMENT_TYPES: string[] = [...PKM_TYPE_GROUPS, '错误', '无']
+
+/** 元素属性空槽哨兵：编辑器「留空」选项的存储值。 */
+export const ELEMENT_EMPTY = ''
+
+/** 元素属性有效值集合（用于校验/过滤留空）。 */
+export function isElementType(v: unknown): v is string {
+  return typeof v === 'string' && ELEMENT_TYPES.includes(v)
+}
+
+/** 元素属性 → 图标 URL（图标文件名与属性名一一对应，含「无」→ 无.png）。 */
+export function elementIconUrl(name: string): string {
+  return `/art/turris/element/${encodeURIComponent(name)}.png`
+}
+
+/** 单位/楼层元素属性显示规则：过滤掉留空哨兵，返回真实属性列表（可能为 0~3 个）。 */
+export function elementAttributeDisplay(attributes?: readonly unknown[]): string[] {
+  return (attributes ?? []).filter((t): t is string => typeof t === 'string' && isElementType(t))
+}
+
+/** 楼层元素属性槽位数（第一/第二/第三属性）。 */
+export const FLOOR_ATTRIBUTE_SLOTS = 3
+
+/** 单位元素属性槽位数（第一/第二属性）。 */
+export const UNIT_ATTRIBUTE_SLOTS = 2
+
+/**
+ * 解析楼层元素属性（后端 floors.attributes 是 JSON 字符串；也可能已被前端解析为数组）。
+ * 归一到 FLOOR_ATTRIBUTE_SLOTS 个槽位：合法值保留，非法/缺失回退留空哨兵。
+ */
+export function parseFloorAttributes(raw?: unknown): [string, string, string] {
+  let arr: unknown[] | null = null
+  if (Array.isArray(raw)) arr = raw
+  else if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const v = JSON.parse(raw)
+      if (Array.isArray(v)) arr = v
+    } catch {
+      /* 坏 JSON 回退全留空 */
+    }
+  }
+  const out: [string, string, string] = [ELEMENT_EMPTY, ELEMENT_EMPTY, ELEMENT_EMPTY]
+  for (let i = 0; i < FLOOR_ATTRIBUTE_SLOTS; i++) {
+    const v = arr?.[i]
+    out[i] = typeof v === 'string' && isElementType(v) ? v : ELEMENT_EMPTY
+  }
+  return out
+}
 
 /** 18 种宝可梦属性的显示色（单一权威源：与 PKM_TYPE_GROUPS 顺序一一对应）。
  *  既用于生成「属性/属性名/属性异常状态」词条的 format 颜色，也用于卡牌属性标签着色。 */
@@ -581,9 +790,9 @@ export function pkmTypeColor(name: string): string | undefined {
   return PKM_TYPE_COLORS[name]
 }
 
-/** PKM 单位属性显示规则：全无属性=训练师（隐藏属性栏）；1 有 1 无=单属性；2 有=双属性。 */
+/** 单位元素属性显示规则：过滤留空哨兵，返回真实属性（0~2 个）。 */
 export function pkmAttributeDisplay(attributes?: string[]): string[] {
-  return (attributes ?? []).filter((t) => t && t !== '无属性')
+  return elementAttributeDisplay(attributes)
 }
 
 export interface BattleSystemInfo {
@@ -654,6 +863,8 @@ export interface Floor {
   description: string
   sortOrder: number
   artwork: string
+  /** 楼层元素属性（1~3 个）：ELEMENT_TYPES 值；空槽 = ELEMENT_EMPTY。 */
+  attributes: string[]
   /** 最近编辑时间（ISO 字符串；楼层自身及所属司书/异常实体的增删改由后端盖章，排序不盖章）；'' = 从未编辑。 */
   updatedAt: string
 }
@@ -684,6 +895,8 @@ export interface Librarian {
   stars?: number
   /** 附加单位所属的正式司书 ID；null/缺省 = 尚未绑定宿主；ANOMALY_HOST_ID = 异常实体宿主。 */
   hostLibrarianId?: number | null
+  /** 立绘异形适配开关：1 = 启用异形适配（默认），0 = 原版强行适配（contain）。 */
+  portraitAdapt?: number
   coreColor: CorePageColor
   affiliation: string
   status: string
@@ -812,6 +1025,8 @@ export interface AnomalyReportOutput {
 }
 
 export interface AnomalyReport {
+  /** 1 = 旧纯文本段落；2 = 受限富文本 HTML + data-anomaly-ref 数据点引用。 */
+  version?: 1 | 2
   warnings: AnomalyWarning[]
   description: string[]
   containment: string[]
@@ -864,6 +1079,7 @@ function normalizeWarning(w: unknown): AnomalyWarning {
 
 export function emptyAnomalyReport(): AnomalyReport {
   return {
+    version: 2,
     warnings: [],
     description: [],
     containment: [],
@@ -891,6 +1107,7 @@ export function parseAnomalyReport(raw?: string | null): AnomalyReport {
       (Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string')
     const o = s.output
     return {
+      version: s.version === 2 ? 2 : 1,
       warnings: (Array.isArray(s.warnings) ? s.warnings : [])
         .slice(0, ANOMALY_WARNING_MAX)
         .map(normalizeWarning),
@@ -1040,13 +1257,23 @@ export interface SpaceWarning {
   anchor: SpaceWarningAnchor
 }
 
-/** 「超自然现象分布 / 异常实体分布」的结构化条目（渲染为 `1. 名称：描述`）。 */
+/** 「超自然现象分布」的结构化条目（渲染为 `1. 名称：描述`）。 */
 export interface SpaceNamedItem {
   name: string
   desc: string
 }
 
+/** 「异常实体分布」的结构化条目（渲染为 `1. SCL-XXXX-A 名称：描述`）。
+ * code 为实体编号（如 SCL-1100056-A，可留空）；名称与编号分离后各自成为数据点。 */
+export interface SpaceEntityItem {
+  code: string
+  name: string
+  desc: string
+}
+
 export interface SpaceReport {
+  /** 1 = 旧纯文本段落；2 = 受限富文本 HTML + 空间数据点引用。 */
+  version?: 1 | 2
   warnings: SpaceWarning[]
   description: string[]
   /** 入口：该空间的进入方式（多段，渲染为 `* 入口：…`）。 */
@@ -1056,7 +1283,7 @@ export interface SpaceReport {
   /** 超自然现象分布（空列表渲染 N/A）。 */
   phenomena: SpaceNamedItem[]
   /** 异常实体分布（空列表渲染 N/A）。 */
-  entityDistribution: SpaceNamedItem[]
+  entityDistribution: SpaceEntityItem[]
   /** 特殊控制措施。 */
   containment: string[]
   appendices: AnomalyAppendix[]
@@ -1086,6 +1313,7 @@ function normalizeSpaceWarning(w: unknown): SpaceWarning {
 
 export function emptySpaceReport(): SpaceReport {
   return {
+    version: 2,
     warnings: [],
     description: [],
     entry: [],
@@ -1111,7 +1339,22 @@ export function parseSpaceReport(raw?: string | null): SpaceReport {
       (Array.isArray(v) ? v : [])
         .filter((x): x is SpaceNamedItem => !!x && typeof x === 'object')
         .map((x) => ({ name: x?.name ?? '', desc: x?.desc ?? '' }))
+    const entityArr = (v: unknown): SpaceEntityItem[] =>
+      (Array.isArray(v) ? v : [])
+        .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object')
+        .map((x) => {
+          const name = (typeof x.name === 'string' ? x.name : '').trim()
+          const desc = typeof x.desc === 'string' ? x.desc : ''
+          const code = (typeof x.code === 'string' ? x.code : '').trim()
+          if (code) return { code, name, desc }
+          // 迁移：旧数据把「编号 名称」挤在 name 里（如 "SCL-1100056-A 巨人洋娃娃"），
+          // 仅当 name 以 SCL- 编号开头且后接空格才拆分；拆分是幂等的（已有 code 不再拆）。
+          // name 已 trim，直接匹配「编号 + 空白 + 名称」。
+          const m = /^(SCL-[A-Za-z0-9-]+)\s+(.+)$/.exec(name)
+          return m ? { code: m[1] ?? '', name: m[2] ?? '', desc } : { code: '', name, desc }
+        })
     return {
+      version: s.version === 2 ? 2 : 1,
       warnings: (Array.isArray(s.warnings) ? s.warnings : [])
         .slice(0, SPACE_WARNING_MAX)
         .map(normalizeSpaceWarning),
@@ -1119,7 +1362,7 @@ export function parseSpaceReport(raw?: string | null): SpaceReport {
       entry: strArr(s.entry),
       exit: strArr(s.exit),
       phenomena: namedArr(s.phenomena),
-      entityDistribution: namedArr(s.entityDistribution),
+      entityDistribution: entityArr(s.entityDistribution),
       containment: strArr(s.containment),
       appendices: (Array.isArray(s.appendices) ? s.appendices : []).map((a): AnomalyAppendix => ({
         source: a?.source ?? '',

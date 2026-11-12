@@ -170,10 +170,12 @@ export function filterBattleReady(librarians: readonly Librarian[]): BattleReady
     const sheet = parseSheet(l.sheet)
     if (!sheet) continue
     if (sheet.battleSystem !== 'base' && sheet.battleSystem !== 'lob') continue
-    const combat = sheet.cards?.combat ?? []
+    // 多形态暂取形态1兜底（战斗 UI 选形态另行排期）。
+    const form = sheet.forms?.[0]
+    const combat = form?.cards?.combat ?? []
     if (combat.length === 0) continue
-    if (sheet.hp <= 0) continue
-    const resist = resistOf(sheet.resist)
+    if ((form?.hp ?? 0) <= 0) continue
+    const resist = resistOf(form?.resist)
     out.push({
       id: l.id,
       name: l.name,
@@ -184,10 +186,10 @@ export function filterBattleReady(librarians: readonly Librarian[]): BattleReady
       portraitPreview: l.portraitPreview ?? '',
       sheet,
       cards: adaptDeck(combat, sheet.battleSystem === 'lob' ? '光芒' : '费用'),
-      hp: sheet.hp,
-      stagger: sheet.stagger,
-      speedMin: sheet.speedMin,
-      speedMax: sheet.speedMax,
+      hp: form?.hp ?? 0,
+      stagger: form?.stagger ?? 0,
+      speedMin: form?.speedMin ?? 0,
+      speedMax: form?.speedMax ?? 0,
       resistPhysic: resist.physic,
       resistChaos: resist.chaos,
     })

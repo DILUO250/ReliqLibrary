@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import type { Floor, BattleSystemId } from '@rtl/shared'
-import { BATTLE_SYSTEMS } from '@rtl/shared'
+import { BATTLE_SYSTEMS, parseFloorAttributes } from '@rtl/shared'
 import { api } from '@/app/services/api'
 import Modal from './Modal.vue'
+import ElementPicker from './ElementPicker.vue'
 
 const props = defineProps<{ floor: Floor | null; saving?: boolean }>()
 const emit = defineEmits<{
@@ -21,6 +22,7 @@ interface Draft {
   description: string
   sortOrder: number
   artwork: string
+  attributes: [string, string, string]
 }
 
 const form = reactive<Draft>({
@@ -33,6 +35,7 @@ const form = reactive<Draft>({
   description: props.floor?.description ?? '',
   sortOrder: props.floor?.sortOrder ?? 0,
   artwork: props.floor?.artwork ?? '',
+  attributes: parseFloorAttributes(props.floor?.attributes),
 })
 
 const saveError = ref<string | null>(null)
@@ -86,6 +89,7 @@ async function submit(): Promise<void> {
       description: form.description,
       sortOrder: form.sortOrder,
       artwork: form.artwork,
+      attributes: JSON.stringify(form.attributes),
     })
     discardPendingArtwork()
   } finally {
@@ -137,6 +141,12 @@ async function generateArt(): Promise<void> {
       </select>
       <label>排序</label>
       <input v-model.number="form.sortOrder" type="number" />
+      <label>第一属性</label>
+      <ElementPicker v-model="form.attributes[0]" />
+      <label>第二属性</label>
+      <ElementPicker v-model="form.attributes[1]" :disabled="!form.attributes[0]" />
+      <label>第三属性</label>
+      <ElementPicker v-model="form.attributes[2]" :disabled="!form.attributes[1]" />
     </div>
 
     <div v-if="currentSystem" class="sys">

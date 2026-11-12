@@ -7,6 +7,7 @@ import {
   type SupernaturalSpace,
 } from '@rtl/shared'
 import type { ReportRow } from '@/shared/paper/paginate'
+import { renderSpaceParagraph } from './richText'
 
 function esc(s: unknown): string {
   return String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -67,6 +68,8 @@ function anchorRank(anchor: SpaceWarningAnchor): number {
 export function buildSpaceRows(space: SupernaturalSpace, report: SpaceReport): ReportRow[] {
   const code = (space.code || '').replace(/\D/g, '') || 'XXXX'
   const na = '<span class="na">N/A</span>'
+  const paragraphHtml = (text: string): string =>
+    renderSpaceParagraph(text, report, space, spaceLevelText(space.level, space.subLevel))
 
   const headRow: ReportRow = {
     kind: 'head',
@@ -147,22 +150,22 @@ export function buildSpaceRows(space: SupernaturalSpace, report: SpaceReport): R
 
   push(sectionRow('描述：', 'DESCRIPTION'), 'block:desc')
   for (const t of report.description.length ? report.description : ['']) {
-    rows.push(itemRow(t ? `<li>${esc(t)}</li>` : naItem()))
+    rows.push(itemRow(t ? `<li>${paragraphHtml(t)}</li>` : naItem()))
   }
 
   push(sectionRow('入口与出口：', 'ENTRANCE & EXIT'), 'block:entry-exit')
   for (const t of report.entry.length ? report.entry : ['']) {
-    rows.push(itemRow(t ? `<li><strong>入口</strong>：${esc(t)}</li>` : `<li><strong>入口</strong>：${na}</li>`))
+    rows.push(itemRow(t ? `<li><strong>入口</strong>：${paragraphHtml(t)}</li>` : `<li><strong>入口</strong>：${na}</li>`))
   }
   for (const t of report.exit.length ? report.exit : ['']) {
-    rows.push(itemRow(t ? `<li><strong>出口</strong>：${esc(t)}</li>` : `<li><strong>出口</strong>：${na}</li>`))
+    rows.push(itemRow(t ? `<li><strong>出口</strong>：${paragraphHtml(t)}</li>` : `<li><strong>出口</strong>：${na}</li>`))
   }
 
   push(sectionRow('超自然现象分布：', 'PHENOMENA'), 'block:phenomena')
   if (report.phenomena.length) {
     report.phenomena.forEach((p, i) => {
       const name = p.name ? `${esc(p.name)}：` : ''
-      rows.push(itemRow(`<li>${i + 1}. ${name}${esc(p.desc)}</li>`))
+      rows.push(itemRow(`<li>${i + 1}. ${name}${paragraphHtml(p.desc)}</li>`))
     })
   } else {
     rows.push(itemRow(naItem()))
@@ -171,8 +174,9 @@ export function buildSpaceRows(space: SupernaturalSpace, report: SpaceReport): R
   push(sectionRow('异常实体分布：', 'ENTITY DISTRIBUTION'), 'block:entity-dist')
   if (report.entityDistribution.length) {
     report.entityDistribution.forEach((p, i) => {
-      const name = p.name ? `${esc(p.name)}：` : ''
-      rows.push(itemRow(`<li>${i + 1}. ${name}${esc(p.desc)}</li>`))
+      const label = [p.code, p.name].filter(Boolean).join(' ')
+      const head = label ? `${esc(label)}：` : ''
+      rows.push(itemRow(`<li>${i + 1}. ${head}${paragraphHtml(p.desc)}</li>`))
     })
   } else {
     rows.push(itemRow(naItem()))
@@ -180,20 +184,20 @@ export function buildSpaceRows(space: SupernaturalSpace, report: SpaceReport): R
 
   push(sectionRow('特殊控制措施：', 'SPECIAL CONTROL'), 'block:contain')
   for (const t of report.containment.length ? report.containment : ['']) {
-    rows.push(itemRow(t ? `<li>${esc(t)}</li>` : naItem()))
+    rows.push(itemRow(t ? `<li>${paragraphHtml(t)}</li>` : naItem()))
   }
 
   report.appendices.forEach((a, i) => {
     rows.push(entryRow('附录', String(i + 1), a.source))
     landmarks.set(`entry:appendix:${i + 1}`, rows.length - 1)
-    for (const t of a.body) rows.push(itemRow(`<li>${esc(t)}</li>`))
+    for (const t of a.body) rows.push(itemRow(`<li>${paragraphHtml(t)}</li>`))
   })
 
   report.files.forEach((f, i) => {
     rows.push(entryRow('文件', anomalyFileIndexLabel(i), f.source))
     landmarks.set(`entry:files:${i + 1}`, rows.length - 1)
     for (const t of f.body) {
-      const item = itemRow(`<li>${esc(t)}</li>`)
+      const item = itemRow(`<li>${paragraphHtml(t)}</li>`)
       rows.push({ ...item, group: f.quoted ? `file:${i}` : null })
     }
   })
@@ -210,7 +214,7 @@ export function buildSpaceRows(space: SupernaturalSpace, report: SpaceReport): R
   report.attachments.forEach((a, i) => {
     rows.push(entryRow('附件', String(i + 1), ''))
     landmarks.set(`entry:attachment:${i + 1}`, rows.length - 1)
-    for (const t of a.body) rows.push(itemRow(`<li>${esc(t)}</li>`))
+    for (const t of a.body) rows.push(itemRow(`<li>${paragraphHtml(t)}</li>`))
   })
 
   /* ---------- 警告线解析与插入（区间覆盖制，逻辑与实体版同构） ---------- */

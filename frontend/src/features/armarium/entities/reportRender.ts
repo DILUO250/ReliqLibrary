@@ -8,6 +8,7 @@ import {
   type AnomalyWarningAnchor,
 } from '@rtl/shared'
 import type { ReportRow } from '@/shared/paper/paginate'
+import { renderAnomalyParagraph } from './richText'
 
 function esc(s: unknown): string {
   return String(s ?? '').replace(/[&<>"']/g, (c) =>
@@ -73,6 +74,8 @@ export function buildReportRows(entity: Anomaly, report: AnomalyReport): ReportR
   const code = (entity.code || '').replace(/\D/g, '') || 'XXXX'
   const full = anomalyFullCode(entity)
   const na = '<span class="na">N/A</span>'
+  const paragraphHtml = (text: string): string =>
+    renderAnomalyParagraph(text, report, entity, anomalyLevelText(entity.level, entity.subLevel))
 
   const headRow: ReportRow = {
     kind: 'head',
@@ -155,14 +158,14 @@ export function buildReportRows(entity: Anomaly, report: AnomalyReport): ReportR
   for (const t of report.description.length
     ? report.description
     : ['']) {
-    rows.push(itemRow(t ? `<li>${esc(t)}</li>` : naItem()))
+    rows.push(itemRow(t ? `<li>${paragraphHtml(t)}</li>` : naItem()))
   }
 
   push(sectionRow('特殊收容措施：', 'SPECIAL CONTAINMENT'), 'block:contain')
   for (const t of report.containment.length
     ? report.containment
     : ['']) {
-    rows.push(itemRow(t ? `<li>${esc(t)}</li>` : naItem()))
+    rows.push(itemRow(t ? `<li>${paragraphHtml(t)}</li>` : naItem()))
   }
 
   const o = report.output
@@ -184,14 +187,14 @@ export function buildReportRows(entity: Anomaly, report: AnomalyReport): ReportR
   report.appendices.forEach((a, i) => {
     rows.push(entryRow('附录', String(i + 1), a.source, null))
     landmarks.set(`entry:appendix:${i + 1}`, rows.length - 1)
-    for (const t of a.body) rows.push(itemRow(`<li>${esc(t)}</li>`))
+    for (const t of a.body) rows.push(itemRow(`<li>${paragraphHtml(t)}</li>`))
   })
 
   report.files.forEach((f, i) => {
     rows.push(entryRow('文件', anomalyFileIndexLabel(i), f.source, null))
     landmarks.set(`entry:files:${i + 1}`, rows.length - 1)
     for (const t of f.body) {
-      const item = itemRow(`<li>${esc(t)}</li>`)
+      const item = itemRow(`<li>${paragraphHtml(t)}</li>`)
       rows.push({ ...item, group: f.quoted ? `file:${i}` : null })
     }
   })
@@ -208,7 +211,7 @@ export function buildReportRows(entity: Anomaly, report: AnomalyReport): ReportR
   report.attachments.forEach((a, i) => {
     rows.push(entryRow('附件', String(i + 1), '', null))
     landmarks.set(`entry:attachment:${i + 1}`, rows.length - 1)
-    for (const t of a.body) rows.push(itemRow(`<li>${esc(t)}</li>`))
+    for (const t of a.body) rows.push(itemRow(`<li>${paragraphHtml(t)}</li>`))
   })
 
   /* ---------- 警告线解析与插入（区间覆盖制） ---------- */

@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, watch } from 'vue'
 import type { BattleCard } from '@rtl/shared'
 import { normalizeCard, PKM_TYPES } from '@rtl/shared'
 import TermInserter from './TermInserter.vue'
-import VisualCard from '@/features/turris/card/VisualCard.vue'
-import StsCard from './StsCard.vue'
-import { loadUiVersion } from '@/app/theme'
+import { resolveCard } from '@/app/theme/resolve'
 import { ensureTermIndex } from '@/features/turris/terms/renderer'
 import { useTermsStore } from '@/features/turris/store/terms'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
@@ -33,8 +31,8 @@ const emit = defineEmits<{
   (e: 'move-down'): void
 }>()
 
-// 卡牌组件按界面版本二选一：旧版 StsCard，新版 VisualCard（props 已对齐）
-const CardComponent = computed(() => (loadUiVersion() === 'legacy' ? StsCard : VisualCard))
+// 卡牌样式叶子由解析器按当前主题注入（legacy/repentance/default 各自独立文件）。
+const CardComponent = defineAsyncComponent(resolveCard())
 
 // 表单选项统一从术语词典（SQLite 经 store 缓存）读取 —— 单一术语源。
 const termsStore = useTermsStore()
@@ -211,7 +209,7 @@ normalizeCard(props.card)
             <label>最多触发次数</label>
             <input v-model.number="card.hope.count" type="number" min="0" />
             <label>每次触发消耗</label>
-            <input v-model="card.hope.cost" placeholder="如：2点混乱抗性" />
+            <input v-model="card.hope.cost" placeholder="如：2点失衡抗性" />
             <label>每次触发效果</label>
             <input v-model="card.hope.effect" placeholder="如：卡牌造成的伤害+35%" />
           </div>
