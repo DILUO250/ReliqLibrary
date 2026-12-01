@@ -1,0 +1,657 @@
+{
+  "at": "2026-11-24T02:25:02.077Z",
+  "apply": true,
+  "areasScanned": 4104,
+  "rowsChanged": 32,
+  "blocks": 80,
+  "lines": 128,
+  "outOfScope": [
+    {
+      "table": "librarians",
+      "id": 50,
+      "name": "葛洛夫",
+      "where": "骰子效果「改刀」（combat）",
+      "snippet": "拼点失败 使该卡牌下一颗骰子威力+6，攻击类型变为‘斩击’"
+    },
+    {
+      "table": "librarians",
+      "id": 127,
+      "name": "爱丽丝·迪特莉希",
+      "where": "特殊机制「内心的恶神，里贝拉」（句内单引号，未迁移）",
+      "snippet": "- 所有远程骰子额外获得50%的暴击率与‘拼点失败 使目标无法“重复投掷”’"
+    },
+    {
+      "table": "librarians",
+      "id": 148,
+      "name": "%#时空!???异常&%$体#%&",
+      "where": "被动能力「爱爱爱爱爱爱爱爱爱爱」（句内单引号，未迁移）",
+      "snippet": "速度骰子+1 优先指定【剑之勇者 ‘老师’】为攻击目标"
+    }
+  ],
+  "rows": [
+    {
+      "table": "librarians",
+      "id": 2,
+      "name": "Alyssa",
+      "areas": [
+        {
+          "label": "被动能力「“她”的孩子」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 3,
+      "name": "Camille",
+      "areas": [
+        {
+          "label": "被动能力「“她”的孩子」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 9,
+      "name": "菲利普",
+      "areas": [
+        {
+          "label": "被动能力「触碰到顶峰的阳光-大提琴」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 14,
+      "name": "Elena",
+      "areas": [
+        {
+          "label": "被动能力「“她”的孩子」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 17,
+      "name": "雷横",
+      "areas": [
+        {
+          "label": "被动能力「猛兽本能」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「选定猎物」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 30,
+      "name": "Flan",
+      "areas": [
+        {
+          "label": "被动能力「“她”的孩子」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 34,
+      "name": "艾琳",
+      "areas": [
+        {
+          "label": "被动能力「触碰到顶峰的阳光-竖琴」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 35,
+      "name": "巴贝奇",
+      "areas": [
+        {
+          "label": "被动能力「触碰到顶峰的阳光-竖琴」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 47,
+      "name": "Basil",
+      "areas": [
+        {
+          "label": "被动能力「“她”的孩子」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 48,
+      "name": "Maritza",
+      "areas": [
+        {
+          "label": "被动能力「“她”的孩子」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 49,
+      "name": "格蕾塔",
+      "areas": [
+        {
+          "label": "被动能力「触碰到顶峰的阳光-架子鼓」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 52,
+      "name": "堂吉诃德",
+      "areas": [
+        {
+          "label": "被动能力「过去的冒险记忆」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "特殊机制「血浓于水的痛楚」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 71,
+      "name": "Heathicliff",
+      "areas": [
+        {
+          "label": "被动能力「“她”的孩子」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 72,
+      "name": "Hanna",
+      "areas": [
+        {
+          "label": "被动能力「“她”的孩子」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 73,
+      "name": "不来梅",
+      "areas": [
+        {
+          "label": "被动能力「触碰到顶峰的阳光-圆号、大号、长号」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 76,
+      "name": "卢佛",
+      "areas": [
+        {
+          "label": "被动能力「环指野兽派」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「野兽派-野性色彩」",
+          "blocks": 1,
+          "lines": 2
+        },
+        {
+          "label": "被动能力「颜料注入极限值」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「缺陷补全」",
+          "blocks": 1,
+          "lines": 2
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 78,
+      "name": "冬柏",
+      "areas": [
+        {
+          "label": "特殊机制「绽放EGO :: 山茶花」",
+          "blocks": 1,
+          "lines": 3
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 79,
+      "name": "李箱",
+      "areas": [
+        {
+          "label": "被动能力「飞吧，我的翅膀」",
+          "blocks": 1,
+          "lines": 4
+        },
+        {
+          "label": "特殊机制「绽放EGO :: 司田」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 80,
+      "name": "东郎",
+      "areas": [
+        {
+          "label": "特殊机制「扭曲的自我 :: 虚荣空壳」",
+          "blocks": 1,
+          "lines": 5
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 84,
+      "name": "凯瑟琳",
+      "areas": [
+        {
+          "label": "被动能力「穿越斑驳之紫」",
+          "blocks": 1,
+          "lines": 2
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 97,
+      "name": "奥斯瓦尔德",
+      "areas": [
+        {
+          "label": "被动能力「触碰到顶峰的阳光-单簧管」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 100,
+      "name": "贾宝玉",
+      "areas": [
+        {
+          "label": "被动能力「天天(Tian Tian)」",
+          "blocks": 1,
+          "lines": 3
+        },
+        {
+          "label": "特殊机制「喜、乐、哀、怒」",
+          "blocks": 1,
+          "lines": 2
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 147,
+      "name": "“老师”",
+      "areas": [
+        {
+          "label": "被动能力「什亭之匣」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「什亭之匣」·变体「粉碎的什亭之匣」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「什亭之匣」·变体「失职的什亭之匣」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「联结的天空」",
+          "blocks": 1,
+          "lines": 7
+        },
+        {
+          "label": "被动能力「无我之路」",
+          "blocks": 1,
+          "lines": 2
+        },
+        {
+          "label": "被动能力「三色勇者」",
+          "blocks": 1,
+          "lines": 11
+        },
+        {
+          "label": "被动能力「三色勇者」·变体「数字的价值」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「这次的选择」",
+          "blocks": 1,
+          "lines": 2
+        },
+        {
+          "label": "被动能力「这次的选择」·变体「灵魂之光」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「被千刀万剐的记忆」",
+          "blocks": 1,
+          "lines": 2
+        },
+        {
+          "label": "被动能力「被千刀万剐的记忆」·变体「熔化双目」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「被千刀万剐的记忆」·变体「失去身份的人」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「炎之刃」·变体「不要打开那扇窗……」",
+          "blocks": 1,
+          "lines": 4
+        },
+        {
+          "label": "被动能力「……还要重来吗？」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「……还要重来吗？」·变体「…杀…杀了我……」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「……还要重来吗？」·变体「…救救她们……」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "特殊机制「联结的缘分」",
+          "blocks": 1,
+          "lines": 2
+        },
+        {
+          "label": "特殊机制「【LOVE】」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "特殊机制「【VALUE】」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "特殊机制「赤色标弹」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "特殊机制「高价值目标」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "特殊机制「浸染的天空」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "卡牌效果「追忆 :: 每一天」（无我道 · combat）",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "卡牌效果「追忆 :: 每一天」（无我道 · combat）",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "卡牌效果「断缘」（无我道 · special）",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "卡牌效果「再试一次」（无我道 · special）",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "卡牌效果「接受命运」（无我道 · special）",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "卡牌效果「索求价值」（饿鬼道 · special）",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "卡牌效果「再试一次」（饿鬼道 · special）",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "卡牌效果「接受命运」（饿鬼道 · special）",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "卡牌效果「追忆 :: 恐怖 :: 梦中的电子羊」（天人道 · combat）",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "卡牌效果「再试一次」（天人道 · special）",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "卡牌效果「接受命运」（天人道 · special）",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 148,
+      "name": "%#时空!???异常&%$体#%&",
+      "areas": [
+        {
+          "label": "被动能力「错误技 :: %$##时空@*紊乱%$#」",
+          "blocks": 1,
+          "lines": 3
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 158,
+      "name": "霍恩海姆",
+      "areas": [
+        {
+          "label": "被动能力「被“她”抛弃的孩子」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 159,
+      "name": "安妮特",
+      "areas": [
+        {
+          "label": "被动能力「沐浴着刺眼的阳光」",
+          "blocks": 1,
+          "lines": 2
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 160,
+      "name": "广播员",
+      "areas": [
+        {
+          "label": "被动能力「沐浴着刺眼的阳光」",
+          "blocks": 1,
+          "lines": 2
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 161,
+      "name": "约翰吉米",
+      "areas": [
+        {
+          "label": "被动能力「被“她”抛弃的孩子」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 162,
+      "name": "不可动摇者",
+      "areas": [
+        {
+          "label": "被动能力「沐浴着刺眼的阳光」",
+          "blocks": 1,
+          "lines": 2
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 163,
+      "name": "衣冠楚楚者",
+      "areas": [
+        {
+          "label": "被动能力「沐浴着刺眼的阳光」",
+          "blocks": 1,
+          "lines": 2
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 167,
+      "name": "吱咿",
+      "areas": [
+        {
+          "label": "被动能力「沐浴着刺眼的阳光」",
+          "blocks": 1,
+          "lines": 2
+        },
+        {
+          "label": "被动能力「旅途」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「收获(la moisson)」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「童年的终结(La Fin de l'enfance)」",
+          "blocks": 1,
+          "lines": 2
+        },
+        {
+          "label": "特殊机制「永无止境的饥饿」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "特殊机制「自助餐【Buffet】」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "特殊机制「卑贱之物(l'abject)」",
+          "blocks": 1,
+          "lines": 2
+        }
+      ]
+    },
+    {
+      "table": "librarians",
+      "id": 168,
+      "name": "副主厨",
+      "areas": [
+        {
+          "label": "被动能力「沐浴着刺眼的阳光」",
+          "blocks": 1,
+          "lines": 2
+        },
+        {
+          "label": "被动能力「副主厨」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "被动能力「烹饪欲望」",
+          "blocks": 1,
+          "lines": 1
+        },
+        {
+          "label": "特殊机制「我说吃好喝好，精神百倍噢」",
+          "blocks": 1,
+          "lines": 1
+        }
+      ]
+    }
+  ]
+}

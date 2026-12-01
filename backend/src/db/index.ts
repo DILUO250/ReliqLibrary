@@ -6,10 +6,30 @@ import type { TableName } from './schema.js'
 
 let db: Database.Database | null = null
 
+/**
+ * 原生模块缺失/ABI 不匹配时的可读报错。
+ * 迁移设备后最常见的就是这条：better_sqlite3.node 编译于旧设备的 Node，
+ * 与当前 Node 的 NODE_MODULE_VERSION 不符 → dlopen 失败 → 每个读库接口 500。
+ */
+function openNativeDatabase(): Database.Database {
+  try {
+    return new Database(DB_PATH)
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : String(err)
+    if (/NODE_MODULE_VERSION|ERR_DLOPEN_FAILED|was compiled against/i.test(raw)) {
+      throw new Error(
+        `[db] better-sqlite3 原生模块与当前 Node 版本不匹配（当前 ${process.version}）。` +
+          `本项目要求 Node 22.x —— 用 start.bat 启动，或在终端执行 npm run node:check 查看修复步骤。原始错误：${raw}`,
+      )
+    }
+    throw new Error(`[db] 无法打开 SQLite 数据库 ${DB_PATH}：${raw}`)
+  }
+}
+
 export function getDb(): Database.Database {
   if (db) return db
   mkdirSync(DATA_DIR, { recursive: true })
-  db = new Database(DB_PATH)
+  db = openNativeDatabase()
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
   // 归一化 WAL：把日志落盘回收（TRUNCATE），清掉上个进程强杀残留的 -wal/-shm 状态。

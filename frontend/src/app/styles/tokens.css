@@ -51,4 +51,20 @@
 
   /* 展示字体的字距（.latin 消费；B 窄字距 / E 宽字距等设计层覆盖） */
   --font-display-spacing: 0.08em;
+
+  /* ── 词条分类图标（忏悔主题的「emoji + 词条」）· 校准唯一入口 ──────────────
+     这四个值同时驱动三处渲染：正文/卡面（TermSegs）、悬浮面板标题（TermTipCard）、
+     词典页词条名（TermsView）。改这里三处一起变，别再分别去改组件里的死数字。
+     · scale         无单位倍率：图标字号 = 所在文字字号 × 该值（0.9 → 略小于汉字）
+     · gap-left      图标与前一段文字的间距（相对图标字号）
+     · gap           图标与所属词条的间距（相对图标字号）
+     · shift         垂直补偿（正值上抬）。实测 emoji 与汉字的墨迹中心在同字号下几乎重合
+                     （0.3485 vs 0.3478 em），「下沉」完全是缩小字号造成的，补偿量 =
+                     (1 − scale) × 0.348 / scale；改 scale 请照下表同步改 shift：
+                       0.8 → 0.086em   0.85 → 0.061em   0.9 → 0.038em   0.95 → 0.018em
+     另两套主题不传 term-marker，这些值对它们不生效。 */
+  --rt-term-mark-scale: 0.9;
+  --rt-term-mark-gap-left: 0.05em;
+  --rt-term-mark-gap: 0.35em;
+  --rt-term-mark-shift: 0.038em;
 }

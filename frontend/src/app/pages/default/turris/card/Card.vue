@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { BattleCard } from '@rtl/shared'
-import { diceEffects, diceRangeLabel, pkmTypeColor } from '@rtl/shared'
+import { diceEffects, diceRangeLabel, pkmTypeColor, parseCardZones } from '@rtl/shared'
 import RenderedText from '../terms/RenderedText.vue'
-import { readableColor } from '@/features/turris/terms/format'
+import SpecialZone from '@/app/pages/utility/turris/card/SpecialZone.vue'
+import { refPalette } from '@/app/pages/utility/turris/card/refPalette'
+import { formatToCss, readableColor } from '@/features/turris/terms/format'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
 
 const props = withDefaults(defineProps<{
@@ -83,6 +85,8 @@ const PREFIX_THEME: Record<
 const prefix = computed(() => props.card.prefix?.trim() ?? '')
 const theme = computed(() => PREFIX_THEME[prefix.value] ?? null)
 const isLight = computed(() => !!theme.value?.light)
+/** 卡名染色（二级卡牌）：只作用在卡名文字，类型色不受影响；走 readableColor 保证暗底可读。 */
+const nameStyle = computed(() => formatToCss(props.card.nameFormat, isLight.value))
 
 // 属性标签颜色：命中 18 属性词典则用属性色（过暗自动提亮），否则沿用 --glow。
 const attrColor = computed(() => {
@@ -117,14 +121,21 @@ const inkVars = computed((): Record<string, string> => {
   }
 })
 
+const refVars = computed(() => refPalette(!!theme.value?.light))
+
 const fullName = computed(
   () => `${props.card.prefix ? props.card.prefix + ' ' : ''}${props.card.name}`,
 )
 
+import { extractFlavorEffects } from '@/app/pages/utility/turris/card/cardPresentation'
+
 const hasDice = computed(() => props.card.dice && props.card.dice.length > 0)
-const hasEffects = computed(
-  () => props.card.effects && props.card.effects.some((e) => e.trim()),
-)
+const zoneParse = computed(() => parseCardZones(props.card.effects ?? [], props.card.tags ?? []))
+// 整行纯风味 → 卡底脚注区；规则行留在效果列表（含行内混排行，原位渲染）
+const flavorSplit = computed(() => extractFlavorEffects(zoneParse.value.rest))
+const displayEffects = computed(() => flavorSplit.value.rules)
+const hasEffects = computed(() => displayEffects.value.some((e) => e.trim()))
+const hasFlavors = computed(() => flavorSplit.value.flavors.length > 0)
 </script>
 
 <template>
@@ -132,6 +143,7 @@ const hasEffects = computed(
     class="sts-card"
     :style="{
       ...inkVars,
+      ...refVars,
       '--acc': accent,
       '--glow': theme ? theme.glow : accent,
       '--bg-from': theme ? theme.from : 'var(--color-surface-2)',
@@ -139,6 +151,10 @@ const hasEffects = computed(
       '--card-border': theme ? theme.border : 'var(--color-line)',
       '--frame-tint': theme ? theme.tint : 'rgba(201, 165, 60, 0.08)',
       '--card-h': height ? `${height}px` : 'auto',
+      /* 卡面关闭风味底色：字号小，淡底损伤可读性（正文页不受影响） */
+      '--rt-flavor-cap-bg': 'transparent',
+      /* 本主题卡面是固定 px 版式（不做等比缩放），特殊区沿用旧版 12px 基准 */
+      '--sz-font-size': '12px',
     }"
   >
     <div class="sts-card__frame">
@@ -146,7 +162,7 @@ const hasEffects = computed(
 
       <div class="sts-card__name">
         <span v-if="card.prefix" class="sts-card__prefix">{{ card.prefix }}</span>
-        <span class="sts-card__name-text">{{ card.name || '未命名' }}</span>
+        <span class="sts-card__name-text" :style="nameStyle">{{ card.name || '未命名' }}</span>
       </div>
 
       <div class="sts-card__art">
@@ -157,9 +173,18 @@ const hasEffects = computed(
         </span>
       </div>
 
+      <SpecialZone
+        v-for="(zone, zi) in zoneParse.zones"
+        :key="zi"
+        :zone="zone"
+        :text-component="RenderedText"
+        :private-terms="privateTerms"
+        :light="isLight"
+      />
+
       <div class="sts-card__body">
         <ul v-if="hasEffects" class="sts-card__effects">
-          <li v-for="(eff, i) in card.effects" :key="i">
+          <li v-for="(eff, i) in displayEffects" :key="i">
             <RenderedText v-if="renderTerms" :text="eff" :private-terms="privateTerms" :on-light="isLight" />
             <template v-else>{{ eff }}</template>
           </li>
@@ -192,6 +217,14 @@ const hasEffects = computed(
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- 风味脚注区（2026-11）：整行纯风味从效果列表抽出后在此堆叠，footer 之上 -->
+      <div v-if="hasFlavors" class="sts-card__flavor">
+        <div v-for="(fv, i) in flavorSplit.flavors" :key="i" class="sts-card__flavor-line">
+          <RenderedText v-if="renderTerms" :text="fv" :private-terms="privateTerms" :on-light="isLight" />
+          <template v-else>{{ fv }}</template>
         </div>
       </div>
 
@@ -345,6 +378,22 @@ const hasEffects = computed(
 }
 .sts-card__effects li::marker {
   color: var(--c-marker);
+}
+.sts-card__flavor {
+  border-top: 1px dashed var(--c-line);
+  padding-top: 5px;
+  margin-top: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sts-card__flavor-line {
+  font-size: 10px;
+  font-style: italic;
+  opacity: 0.88;
+  line-height: 1.4;
+  color: var(--ref-quote, var(--rt-ref-quote));
+  white-space: pre-wrap;
 }
 .shi-hop {
   display: block;

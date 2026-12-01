@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import type { Librarian, Mechanism, BattleCard } from '@rtl/shared'
+import type { Librarian, LibrarianSheet, Mechanism, BattleCard } from '@rtl/shared'
 import {
   parseSheet,
   BATTLE_SYSTEMS,
   professionLabel,
   pkmAttributeDisplay,
   passiveForForm,
+  formMechanisms,
 } from '@rtl/shared'
 import Modal from '@/features/turris/editor/Modal.vue'
 import StsCard from '../card/Card.vue'
@@ -15,6 +16,7 @@ import { TAG_STYLES } from '@/features/turris/terms/tagStyles'
 import type { TermFormat } from '@rtl/shared'
 import { formatToCss } from '@/features/turris/terms/format'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
+import { collectPrivateTerms } from '@/features/turris/terms/privateTerms'
 
 /**
  * 司书预览（旧版 V1）：双栏（信息 + 立绘）+ StsCard 卡组 + 无词条小点渲染。
@@ -34,7 +36,12 @@ function mindNameStyle(mind: { name: string; format?: TermFormat }): Record<stri
   return mind.format ? formatToCss(mind.format) : {}
 }
 
-const props = defineProps<{ librarian: Librarian; roman: string }>()
+const props = defineProps<{
+  librarian: Librarian
+  roman: string
+  /** 宿主核心书页：附加单位继承宿主的私人词库（渲染与悬浮面板用） */
+  hostSheet?: LibrarianSheet | null
+}>()
 const emit = defineEmits<{ (e: 'close'): void }>()
 
 const sheet = computed(() => parseSheet(props.librarian.sheet))
@@ -97,13 +104,15 @@ const pkmRealAttrs = computed(() => (system.value?.id === 'pkm' ? pkmAttributeDi
 const privateTerms = computed<PrivateTerm[]>(() => {
   const s = sheet.value
   if (!s) return []
-  const list: PrivateTerm[] = []
-  for (const m of s.mechanisms) {
-    if (m.name && m.format) list.push({ name: m.name, format: m.format })
-  }
-  const mind = s.systemData?.mind
-  if (mind?.name && mind.format) list.push({ name: mind.name, format: mind.format })
-  return list
+  // 多形态 QOL #7：私人字典随形态切换（心保持共享）。
+  return collectPrivateTerms(s, props.hostSheet, activeFormIndex.value)
+})
+
+/** 当前形态的特殊机制（机制按形态独立存储）。 */
+const activeMechanisms = computed<Mechanism[]>(() => {
+  const s = sheet.value
+  if (!s) return []
+  return formMechanisms(s, activeFormIndex.value)
 })
 
 /* 大内容延迟渲染：先显示骨架占位，两帧后再挂载完整卡面，避免弹窗动画被阻塞。 */
@@ -219,10 +228,10 @@ onBeforeUnmount(() => {
             <p v-else class="empty">无被动能力</p>
           </section>
 
-          <section v-if="sheet.mechanisms.length" class="block">
+          <section v-if="activeMechanisms.length" class="block">
             <h4>特殊机制</h4>
             <div class="plist">
-              <div v-for="(m, i) in sheet.mechanisms" :key="i" class="p-line">
+              <div v-for="(m, i) in activeMechanisms" :key="i" class="p-line">
                 <span class="p-num">{{ i + 1 }}.</span>
                 <span class="p-text">
                   <b :style="mechNameStyle(m)">{{ m.name }}</b><span v-if="m.stack">&nbsp;{{ m.stack }}层</span><span v-if="m.type"> · <span :style="tagStyle(m.type)">{{ m.type }}</span></span>
@@ -262,12 +271,12 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <div v-if="sdHasEgo" class="lobrow">
-              <div class="lob-title">扭曲 &amp; EGO 展现</div>
+              <div class="lob-title">扭曲的自我 &amp; 绽放EGO</div>
               <div v-if="sd!.distortionName" class="lobtext">
-                <b>扭曲展现</b>：{{ sd!.distortionName }}
+                <b>扭曲的自我</b>：{{ sd!.distortionName }}
               </div>
               <div v-if="sd!.egoManifest" class="lobtext">
-                <b>EGO 展现</b>：{{ sd!.egoManifest }}
+                <b>绽放EGO</b>：{{ sd!.egoManifest }}
               </div>
             </div>
             <div v-if="sdHasMind" class="lobrow">

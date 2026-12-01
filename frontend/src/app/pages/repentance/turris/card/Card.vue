@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { BattleCard } from '@rtl/shared'
-import { diceEffects, diceRangeLabel, pkmTypeColor } from '@rtl/shared'
+import { diceEffects, diceRangeLabel, pkmTypeColor, parseCardZones, splitFieldName } from '@rtl/shared'
 import RenderedText from '../terms/RenderedText.vue'
-import { readableColor } from '@/features/turris/terms/format'
+import SpecialZone from '@/app/pages/utility/turris/card/SpecialZone.vue'
+import { refPalette } from '@/app/pages/utility/turris/card/refPalette'
+import { formatToCss, readableColor } from '@/features/turris/terms/format'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
+import FieldStamp from '@/features/turris/fields/FieldStamp.vue'
+import { useFieldRegistry } from '@/features/turris/fields/registry'
 import CardArtwork from './CardArtwork.vue'
 import CardIcon from '@/app/pages/utility/turris/card/CardIcon.vue'
 import { dieIcon, presentEffect, resolveCardVisual } from '@/app/pages/utility/turris/card/cardPresentation'
+import { extractFlavorEffects } from '@/app/pages/utility/turris/card/cardPresentation'
 
 const props = withDefaults(defineProps<{
   card: BattleCard
@@ -29,14 +34,31 @@ const rootStyle = computed(() => ({
   '--c-ink-dim': visual.value.light ? '#5f5547' : '#dfcde8',
   '--c-ink-faint': visual.value.light ? '#6f6557' : '#c4b6c9',
   '--c-line': visual.value.light ? 'rgba(91,78,63,.26)' : 'rgba(238,211,248,.32)',
+  ...refPalette(visual.value.light),
+  /* 卡面关闭风味底色：字号小，淡底损伤可读性（正文页不受影响） */
+  '--rt-flavor-cap-bg': 'transparent',
 }))
-const hasEffects = computed(() => props.card.effects?.some((effect) => effect.trim()))
+const zoneParse = computed(() => parseCardZones(props.card.effects ?? [], props.card.tags ?? []))
+// 整行纯风味 → 卡底脚注区；规则行留在效果列表（含行内混排行，原位渲染）
+const flavorSplit = computed(() => extractFlavorEffects(zoneParse.value.rest))
+const displayEffects = computed(() => flavorSplit.value.rules)
+const hasEffects = computed(() => displayEffects.value.some((effect) => effect.trim()))
+const hasFlavors = computed(() => flavorSplit.value.flavors.length > 0)
 const visibleDiceEffects = (index: number) => diceEffects(props.card.dice[index] ?? { baseType: '', specialType: '', effects: [] }).filter((effect) => effect.trim())
 // 属性标签颜色：命中 18 属性词典则上色（过暗自动提亮保证可读），否则沿用默认 --muted。
 const attrColor = computed(() => {
   const c = pkmTypeColor(props.card.attr ?? '')
   return c ? readableColor(c, visual.value.light) : undefined
 })
+
+// 字段：卡牌名 `绽放EGO :: 微光` → 印章横排在前缀标签后面，标题只显示名字
+const { fieldNames, ensureFields } = useFieldRegistry()
+void ensureFields()
+const fieldSplit = computed(() => splitFieldName(props.card.name || '', fieldNames.value))
+const displayName = computed(() => (fieldSplit.value.split ? fieldSplit.value.name : props.card.name || '未命名'))
+// 卡名染色（二级卡牌）：只作用在卡名文字，类型色（卡图/角标）不受影响。
+// 必须走 formatToCss —— 它内部用 readableColor 按卡面明暗提亮/压暗，暗底深色不会隐形。
+const nameStyle = computed(() => formatToCss(props.card.nameFormat, visual.value.light))
 </script>
 
 <template>
@@ -44,9 +66,20 @@ const attrColor = computed(() => {
     <header class="vc-top">
       <div class="vc-cost"><b>{{ card.cost }}</b><small>{{ costLabel }}</small></div>
       <div class="vc-title">
-        <span v-if="card.prefix" class="vc-prefix">{{ card.prefix }}</span>
-        <span v-else class="vc-kicker">常规类型 / 无前缀</span>
-        <div class="vc-name">{{ card.name || '未命名' }}</div>
+        <div class="vc-head-row">
+          <span v-if="card.prefix" class="vc-prefix">{{ card.prefix }}</span>
+          <span v-else-if="!fieldSplit.split" class="vc-kicker">常规类型 / 无前缀</span>
+          <FieldStamp
+            v-for="(f, i) in fieldSplit.fields"
+            :key="i"
+            class="vc-field"
+            :text="f.text"
+            :matched="f.key"
+            size="sm"
+            no-tip
+          />
+        </div>
+        <div class="vc-name" :style="nameStyle">{{ displayName }}</div>
       </div>
     </header>
 
@@ -57,11 +90,20 @@ const attrColor = computed(() => {
     </div>
 
     <div class="vc-art"><CardArtwork :artwork="visual.artwork" :buffs="visual.buffs" :badges="visual.badges" /></div>
+    <SpecialZone
+      v-for="(zone, zi) in zoneParse.zones"
+      :key="zi"
+      :zone="zone"
+      :text-component="RenderedText"
+      :private-terms="privateTerms"
+      :light="visual.light"
+      term-marker
+    />
 
     <template v-if="hasEffects">
       <div class="vc-label">卡牌效果</div>
       <div class="vc-effects">
-        <div v-for="(effect, index) in card.effects" :key="index" class="vc-effect" :class="presentEffect(effect).kind">
+        <div v-for="(effect, index) in displayEffects" :key="index" class="vc-effect" :class="presentEffect(effect).kind">
           <template v-if="effect.trim()">
             <span class="vc-trigger">{{ presentEffect(effect).trigger }}</span>
             <span class="vc-effect-text">
@@ -101,6 +143,13 @@ const attrColor = computed(() => {
       </div>
     </div>
 
+    <div v-if="hasFlavors" class="vc-flavor">
+      <div v-for="(flavor, flavorIndex) in flavorSplit.flavors" :key="flavorIndex" class="vc-flavor-line">
+        <RenderedText v-if="renderTerms" :text="flavor" :private-terms="privateTerms" :on-light="visual.light" />
+        <template v-else>{{ flavor }}</template>
+      </div>
+    </div>
+
     <footer class="vc-foot"><span>{{ visual.special ? card.prefix + ' · 特殊机制' : '常规分类' }}</span><span>{{ card.type || '未分类' }}</span></footer>
   </article>
 </template>
@@ -117,12 +166,18 @@ const attrColor = computed(() => {
 .visual-card::before { content:""; position:absolute; inset:.4em; border:1px solid var(--line); border-radius:.75em; pointer-events:none; z-index:5; }
 .visual-card::after { content:""; position:absolute; left:1.5em; right:1.5em; top:0; height:.33em; background:var(--accent); border-radius:0 0 .33em .33em; z-index:6; }
 .vc-top { display:flex; align-items:center; gap:.8em; position:relative; z-index:6; min-height:4.8em; padding-top:.25em; }
-.vc-cost { flex:0 0 4.6em; height:4.8em; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; background:linear-gradient(145deg,var(--accent2),var(--accent)); border:2px solid rgba(255,255,255,.55); border-radius:50%; box-shadow:0 .25em 0 var(--frame); }
+.vc-cost { flex:0 0 4.6em; height:4.8em; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; background:linear-gradient(145deg,var(--accent2),var(--accent)); border:2px solid rgba(255,255,255,.55); border-radius:50%; box-shadow:0 .25em 0 var(--frame); box-sizing:border-box; }
 .vc-cost b { font:600 2.25em Georgia,serif; line-height:1; }
 .vc-cost small { max-width:4.25em; font-size:.75em; letter-spacing:1px; margin-top:.33em; opacity:.9; overflow:hidden; white-space:nowrap; }
 .vc-title { min-width:0; flex:1; }
-.vc-prefix { display:inline-flex; padding:.17em .58em; margin-bottom:.33em; color:#f4e9ff; background:#704487; border:1px solid #b68ac8; border-radius:.25em; font:600 .83em Georgia,serif; letter-spacing:1px; }
-.vc-kicker { display:block; font-size:.75em; letter-spacing:2px; color:var(--muted); margin-bottom:.42em; }
+/* 前缀 / 类型 与字段印章同排：统一高度，印章跟在标签后面横向排，长了就折行。
+   注意 em 是相对各自字号算的：前缀字号 .83em，要跟 1.66em(root) 同高就是 2em(自身)。 */
+.vc-head-row { --vc-chip-h: 1.66em; display:flex; flex-wrap:wrap; align-items:center; gap:.36em; min-height:var(--vc-chip-h); margin-bottom:.3em; }
+.vc-prefix { display:inline-flex; align-items:center; height:2em; padding:0 .58em; color:#f4e9ff; background:#704487; border:1px solid #b68ac8; border-radius:.25em; font:600 .83em Georgia,serif; letter-spacing:1px; box-sizing:border-box; }
+.vc-kicker { font-size:.75em; letter-spacing:2px; color:var(--muted); }
+/* 字段印章：和无前缀/前缀标签同高，字距收紧一点免得横向太长 */
+.vc-field { height:var(--vc-chip-h); align-self:center; }
+.vc-field :deep(.fs) { height:100%; padding-block:0; }
 .vc-name { font-family:var(--font-serif); font-size:1.58em; font-weight:600; line-height:1.3; letter-spacing:1px; overflow-wrap:anywhere; }
 .vc-meta { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:.42em; padding:.75em .33em .58em; position:relative; z-index:4; font-size:.92em; }
 .vc-type { margin-right:auto; font-weight:600; letter-spacing:1px; }
@@ -139,7 +194,7 @@ const attrColor = computed(() => {
 .vc-effects { display:grid; gap:.5em; margin-bottom:.67em; }
 .vc-effect { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.58em; padding:.67em .75em; background:var(--panel); border-left:2px solid var(--accent); border-radius:.25em; font-size:1em; line-height:1.65; }
 .vc-effect:empty { display:none; }
-.vc-trigger { font-weight:600; color:var(--accent); white-space:nowrap; }
+.vc-trigger { font-weight:750; color:var(--accent); white-space:nowrap; }
 .vc-trigger:empty { display:none; }
 .vc-effect.threshold { border-left-style:double; border-left-width:4px; }
 .vc-effect.stack { background:color-mix(in srgb,var(--panel) 86%,var(--accent)); }
@@ -163,6 +218,8 @@ const attrColor = computed(() => {
 .vc-hope-grid > div:first-child { border-left:0; padding-left:0; }
 .vc-hope-grid small { display:block; font-size:.75em; color:#5d4310; margin-bottom:.25em; }
 .vc-hope-grid b { font-size:.92em; font-weight:600; line-height:1.45; }
+.vc-flavor { margin-top:.5em; padding:.45em .6em; background:rgba(43,39,34,.05); border-radius:.5em; display:flex; flex-direction:column; gap:.15em; }
+.vc-flavor-line { font-size:.78em; font-style:italic; line-height:1.45; color:var(--ref-quote, var(--rt-ref-quote)); white-space:pre-wrap; }
 .vc-foot { display:flex; justify-content:space-between; gap:.67em; margin-top:auto; padding:1em .33em .08em; font-size:.75em; letter-spacing:1px; color:var(--muted); }
 
 .melee { --frame:#794a40;--accent:#a84b3d;--accent2:#d18a69;--range:#9b3f35;--art-bg:#e4d4c9; }

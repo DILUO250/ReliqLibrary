@@ -1,11 +1,20 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import type { AnomalyEntity, Mechanism } from '@rtl/shared'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import type { AnomalyEntity, BattleCard, Mechanism } from '@rtl/shared'
 import { parseAnomalySheet } from '@rtl/shared'
 import RenderedText from '../terms/RenderedText.vue'
+import TermMarkIcon from '@/app/pages/utility/turris/terms/TermMarkIcon.vue'
+import FieldText from '@/features/turris/fields/FieldText.vue'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
+import { privateTermFromMind, privateTermsFromMechanisms } from '@/features/turris/terms/privateTerms'
 import { formatToCss } from '@/features/turris/terms/format'
 import ResponsiveVisualCard from '../card/ResponsiveVisualCard.vue'
+import MiniCard from '@/app/pages/utility/turris/card/MiniCard.vue'
+import CardHoverPreview from '@/app/pages/utility/turris/card/CardHoverPreview.vue'
+import CardCarousel from '@/app/pages/utility/turris/card/CardCarousel.vue'
+import CarouselNav from '@/app/pages/utility/turris/card/CarouselNav.vue'
+import { useCarousel } from '@/app/pages/utility/turris/card/useCarousel'
+import Modal from '@/features/turris/editor/Modal.vue'
 import { useSurfaceLight } from '../useSurfaceLight'
 
 const props = defineProps<{ entities: AnomalyEntity[]; floorLabel: string }>()
@@ -21,14 +30,59 @@ const filtered = computed(() => {
 const current = computed(() => props.entities.find((e) => e.id === selectedId.value) ?? props.entities[0] ?? null)
 const currentSheet = computed(() => current.value ? parseAnomalySheet(current.value.sheet) : null)
 const privateTerms = computed<PrivateTerm[]>(() => {
-  const terms: PrivateTerm[] = []
+  const list: PrivateTerm[] = []
   for (const page of currentSheet.value?.pages ?? []) {
-    for (const mechanism of page.mechanisms) {
-      if (mechanism.name && mechanism.format) terms.push({ name: mechanism.name, format: mechanism.format })
-    }
+    list.push(...privateTermsFromMechanisms(page.mechanisms))
   }
-  return terms
+  return list
 })
+
+/* ---------- EGO 档案轮播：默认第 1 张，箭头在 h3 右侧，滑轨在下方 ---------- */
+const egoCards = computed(() => currentSheet.value?.egoCards ?? [])
+const egoNav = useCarousel(() => egoCards.value.length)
+const egoCurrentName = computed(() => egoCards.value[egoNav.index.value]?.name ?? '未命名')
+/** 换实体后回到第 1 张。 */
+watch(current, () => egoNav.reset())
+
+/* ---------- 二级卡牌：悬浮预览（不挡背景）+ 点击详情（居中 Modal） ---------- */
+/** 悬浮预览：跟随指针，方便边看这张卡边对照旁边的书页条件。 */
+const hover = ref<{ card: BattleCard; x: number; y: number } | null>(null)
+/** 触屏（无 hover 能力）直接跳过悬浮，点一下就进详情。 */
+const hoverEnabled = typeof window !== 'undefined' && window.matchMedia?.('(hover: hover)').matches !== false
+let hoverTimer: number | undefined
+const HOVER_DELAY = 140
+
+const zoom = ref<{ card: BattleCard; pageName: string } | null>(null)
+function openZoom(card: BattleCard, pageName: string): void {
+  hoverEnd()
+  zoom.value = { card, pageName }
+}
+
+function hoverStart(card: BattleCard, x: number, y: number): void {
+  if (!hoverEnabled) return
+  window.clearTimeout(hoverTimer)
+  hoverTimer = window.setTimeout(() => {
+    hover.value = { card, x, y }
+  }, HOVER_DELAY)
+}
+function hoverMove(x: number, y: number): void {
+  if (hover.value) {
+    hover.value.x = x
+    hover.value.y = y
+  }
+}
+function hoverEnd(): void {
+  window.clearTimeout(hoverTimer)
+  hover.value = null
+}
+/** 键盘聚焦（Tab）时也用同一套悬浮，锚点取缩略图本身。 */
+function hoverFocus(card: BattleCard, event: FocusEvent): void {
+  const rect = (event.currentTarget as HTMLElement | null)?.getBoundingClientRect()
+  if (!rect) return
+  hoverStart(card, rect.right, rect.top + rect.height / 2)
+}
+onBeforeUnmount(() => window.clearTimeout(hoverTimer))
+
 watch(() => props.entities, (entities) => {
   if (!entities.some((e) => e.id === selectedId.value)) selectedId.value = entities[0]?.id ?? null
 }, { immediate: true })
@@ -76,26 +130,97 @@ function glyphRadius(entity: AnomalyEntity): number {
         <section class="emotion-pages">
           <div class="anomaly-section-title"><span>Ⅰ</span><h3>情感书页</h3><b>EMOTION PAGES</b></div>
           <article v-for="(page, index) in currentSheet?.pages ?? []" :key="`${current.id}-page-${index}`" class="emotion-page">
-            <header><span>{{ String(index + 1).padStart(2, '0') }}</span><h4>{{ page.name || '未命名书页' }}</h4><b :class="costClass(page.cost)">{{ page.cost || '—' }}</b></header>
+            <header><span>{{ String(index + 1).padStart(2, '0') }}</span><h4><FieldText mode="name" :text="page.name || '未命名书页'" /></h4><b :class="costClass(page.cost)">{{ page.cost || '—' }}</b></header>
             <p class="emotion-effect"><RenderedText :text="page.effect" :private-terms="privateTerms" :on-light="onLight" term-marker /></p>
             <div v-for="(mechanism, mechanismIndex) in page.mechanisms" :key="mechanismIndex" class="private-mechanism">
-              <b class="private-mechanism__head">▪ <span :style="mechNameStyle(mechanism)">{{ mechanism.name }}</span><template v-if="mechanism.stack"><i class="private-mechanism__stack">{{ mechanism.stack }}层</i></template></b>
+              <b class="private-mechanism__head"><TermMarkIcon :emoji="mechanism.emoji" dot-char="▪" /><span :style="mechNameStyle(mechanism)"><FieldText mode="name" :text="mechanism.name" :stamp-scale="0.76" /></span><template v-if="mechanism.stack"><i class="private-mechanism__stack">{{ mechanism.stack }}层</i></template></b>
               <p><RenderedText :text="mechanism.desc" :private-terms="privateTerms" :on-light="onLight" term-marker /></p>
+            </div>
+            <!-- 二级卡牌：本页效果产出的附加卡牌，小尺寸渲染；点开看原尺寸 -->
+            <div v-if="page.cards?.length" class="page-cards">
+              <b class="page-cards__label">◆ 关联卡牌</b>
+              <div class="page-cards__row">
+                <button
+                  v-for="(card, cardIndex) in page.cards"
+                  :key="cardIndex"
+                  type="button"
+                  class="page-cards__btn"
+                  :aria-label="`查看卡牌 ${card.name || '未命名'} 的原尺寸`"
+                  :title="`${card.name || '未命名'}`"
+                  @click="openZoom(card, page.name || '未命名书页')"
+                  @pointerenter="hoverStart(card, $event.clientX, $event.clientY)"
+                  @pointermove="hoverMove($event.clientX, $event.clientY)"
+                  @pointerleave="hoverEnd()"
+                  @focus="hoverFocus(card, $event)"
+                  @blur="hoverEnd()"
+                >
+                  <MiniCard :card="card" />
+                </button>
+              </div>
             </div>
           </article>
           <div v-if="!currentSheet?.pages.length" class="anomaly-empty">尚未收录情感书页</div>
         </section>
         <section class="ego-files">
-          <div class="anomaly-section-title"><span>Ⅱ</span><h3>EGO 档案</h3><b>STANDARD CARD RENDERER</b></div>
-          <article v-for="(card, index) in currentSheet?.egoCards ?? []" :key="`${current.id}-ego-${index}`" class="ego-file">
-            <ResponsiveVisualCard :card="card" :private-terms="privateTerms" />
-            <footer v-if="card.egoPassive && (card.egoPassive.name || card.egoPassive.effect)"><span>EGO 被动</span><b>{{ card.egoPassive.name }}</b><p><RenderedText :text="card.egoPassive.effect" :private-terms="privateTerms" :on-light="onLight" term-marker /></p></footer>
-          </article>
-          <div v-if="!currentSheet?.egoCards.length" class="anomaly-empty">尚未收录 EGO 卡牌</div>
+          <div class="anomaly-section-title">
+            <span>Ⅱ</span>
+            <h3>EGO 档案</h3>
+            <CarouselNav
+              :index="egoNav.index.value"
+              :count="egoCards.length"
+              @prev="egoNav.prev"
+              @next="egoNav.next"
+            />
+            <b v-if="egoCards.length <= 1">STANDARD CARD RENDERER</b>
+          </div>
+          <p class="sr-only" aria-live="polite">
+            第 {{ Math.min(egoNav.index.value + 1, egoCards.length) }} 张，共 {{ egoCards.length }} 张：{{ egoCurrentName }}
+          </p>
+          <CardCarousel
+            v-if="egoCards.length"
+            :index="egoNav.index.value"
+            :count="egoCards.length"
+            tabindex="0"
+            @keydown.left.prevent="egoNav.prev"
+            @keydown.right.prevent="egoNav.next"
+          >
+            <template #default="{ index }">
+              <article class="ego-file">
+                <ResponsiveVisualCard v-if="egoCards[index]" :card="egoCards[index]!" :private-terms="privateTerms" />
+                <footer v-if="egoCards[index]?.egoPassive && (egoCards[index]!.egoPassive!.name || egoCards[index]!.egoPassive!.effect)">
+                  <span>EGO 被动</span>
+                  <b><FieldText mode="name" :text="egoCards[index]!.egoPassive!.name" :stamp-scale="0.76" /></b>
+                  <p><RenderedText :text="egoCards[index]!.egoPassive!.effect" :private-terms="privateTerms" :on-light="onLight" term-marker /></p>
+                </footer>
+              </article>
+            </template>
+          </CardCarousel>
+          <div v-if="!egoCards.length" class="anomaly-empty">尚未收录 EGO 卡牌</div>
         </section>
       </div>
     </div>
     <div v-else class="anomaly-file anomaly-file--empty"><span>∅</span><h2>本楼层暂无异常档案</h2><p>新建异常实体后，可在这里查阅情感书页与 EGO。</p><button type="button" @click="emit('create')">＋ 新建异常档案</button></div>
+
+    <!-- 二级卡牌放大：复用统一 Modal（禁止自写 fixed 遮罩）。
+         必须 Teleport 到 body：本组件挂在 .floor-detail 里，而它带 clip-path，
+         会把 position:fixed 的后代一起裁掉（标题栏被切一半就是这个原因）。 -->
+    <Teleport to="body">
+      <Modal v-if="zoom" :title="`卡牌 · ${zoom.card.name || '未命名'}`" @close="zoom = null">
+        <div class="zoom-card">
+          <ResponsiveVisualCard :card="zoom.card" :private-terms="privateTerms" />
+        </div>
+        <p class="zoom-card__hint">所属书页：{{ zoom.pageName }}</p>
+      </Modal>
+    </Teleport>
+
+    <!-- 悬浮预览（跟随指针，不挡背景；内部已 Teleport 到 body） -->
+    <CardHoverPreview
+      v-if="hover"
+      :card="hover.card"
+      :x="hover.x"
+      :y="hover.y"
+      :private-terms="privateTerms"
+    />
   </div>
 </template>
 
@@ -117,4 +242,18 @@ function glyphRadius(entity: AnomalyEntity): number {
 @media (max-width: 78rem) { .anomaly-columns { grid-template-columns: 1fr; }.anomaly-file-head { grid-template-columns: 8.5rem minmax(0, 1fr); } }
 @media (max-width: 50rem) { .anomaly-browser { grid-template-columns: 1fr; }.anomaly-rail { border-right: 0; border-bottom: 1px solid var(--molten-line); }.anomaly-rail nav { display: flex; max-height: none; overflow: auto; padding-bottom: .35rem; }.anomaly-rail nav button { flex: 0 0 10rem; border-right: 1px solid var(--molten-line); }.entity-create { margin-top: .4rem; }.anomaly-columns { padding: .75rem; }.emotion-page:nth-child(odd) { transform: none; } }
 @media (max-width: 34rem) { .anomaly-file-head { grid-template-columns: 6.5rem minmax(0, 1fr); min-height: 9rem; }.observation-window { margin: .65rem; }.observation-window > span { display: none; }.anomaly-title { padding-right: .6rem; }.anomaly-title h2 { font-size: 1rem; }.anomaly-title > div { flex-wrap: wrap; }.anomaly-title > div > button { margin-left: 0; }.anomaly-warning p { font-size: .48rem; }.anomaly-section-title > b { display: none; }.private-mechanism { padding-right: .7rem; } }
+/* —— 二级卡牌（小卡）与放大层 —— */
+.page-cards { margin: .55rem .55rem .1rem; padding: .45rem .8rem .65rem; border-left: 3px solid var(--molten-red); background: color-mix(in srgb, var(--molten-red) 6%, transparent); }
+.page-cards__label { display: block; margin-bottom: .45rem; color: var(--molten-red-bright); font: .48rem var(--font-display); letter-spacing: .1em; }
+.page-cards__row { display: flex; flex-wrap: wrap; gap: .6rem; }
+/* 注意：<button> 默认 text-align:center / 自带 UI 字体，卡面会继承 → 文字整体居中。
+   这里必须把这两项重置掉，卡面内部的排版才是它自己的排版。 */
+.page-cards__btn { flex: 0 0 auto; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: zoom-in; transition: transform 140ms ease; }
+.page-cards__btn:hover, .page-cards__btn:focus-visible { transform: translateY(-2px); outline: 1px solid var(--molten-red); outline-offset: 2px; }
+/* 放大层：宽 20rem 时卡高 34rem，窗口矮会被 Modal 的 max-height 挤到顶。
+   高度反推宽度（卡面高 = 宽 × 1.7），保证整张卡永远装得下。 */
+.zoom-card { width: clamp(9rem, calc((100vh - 14rem) / 1.7), 20rem); margin: 0 auto; }
+.zoom-card__hint { margin: .7rem 0 0; text-align: center; color: var(--color-ink-faint); font-size: .62rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 50rem) { .page-cards { margin-inline: .35rem; } }
 </style>

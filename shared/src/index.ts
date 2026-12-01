@@ -108,6 +108,12 @@ export interface BattleCard {
   hope?: BattleHope
   /** 卡牌属性（PKM/BASE 模板开放显示）：宝可梦属性名，如「火」。 */
   attr?: string
+  /**
+   * 卡名样式（2026-12 二级卡牌引入）：与 Mechanism.format 同构，可自由取色。
+   * 只作用于**卡名文字**——类型色（卡图/角标）必须保持类型语义，不得被它覆盖。
+   * 缩略图与详情图同源；缺省 = 卡面默认墨色。
+   */
+  nameFormat?: TermFormat
 }
 
 export interface TermFormat {
@@ -133,6 +139,8 @@ export interface Mechanism {
   type: string
   desc: string
   format?: TermFormat
+  /** 私人词条前缀标记（emoji 文本，≤2 grapheme）。缺省 = 忏悔主题里回退小圆点。 */
+  emoji?: string
 }
 
 export interface CardDeck {
@@ -149,6 +157,8 @@ export interface MindBuff {
   name: string
   effect: string
   format?: TermFormat
+  /** 私人词条前缀标记（emoji 文本）；与 Mechanism.emoji 同义（LOB「心」也是私人词条）。 */
+  emoji?: string
 }
 
 /* ============================================================
@@ -164,6 +174,12 @@ export interface AnomalyPage {
   effect: string
   /** ▪️ 特殊机制（0~n 条）：与司书 Mechanism 同构，机制名纳入实体私人词典参与渲染。 */
   mechanisms: Mechanism[]
+  /**
+   * ▪️ 二级卡牌（0~n 张）：由本页效果产生的附加卡牌（如蕾蒂希娅「礼物」、沉默乐团「返始咏叹调」）。
+   * 与常规卡牌同构（同一套 BattleCard），预览按小尺寸渲染，不属于私人词典。
+   * 可缺省 —— 老数据无此字段，parse 时补 []。
+   */
+  cards?: BattleCard[]
 }
 
 /** EGO被动：每张 EGO 卡牌各带一条。 */
@@ -186,7 +202,7 @@ export const ANOMALY_ENTITY_PAGE_MAX = 9
 
 export function emptyAnomalySheet(): AnomalySheet {
   return {
-    pages: [{ name: '', cost: '', effect: '', mechanisms: [] }],
+    pages: [{ name: '', cost: '', effect: '', mechanisms: [], cards: [] }],
     egoCards: [
       {
         name: '',
@@ -202,7 +218,12 @@ export function emptyAnomalySheet(): AnomalySheet {
 }
 
 export function emptyAnomalyPage(): AnomalyPage {
-  return { name: '', cost: '', effect: '', mechanisms: [] }
+  return { name: '', cost: '', effect: '', mechanisms: [], cards: [] }
+}
+
+/** 空白二级卡牌（书页内附加卡牌，结构与常规战斗卡牌一致）。 */
+export function emptyPageCard(): BattleCard {
+  return { name: '', cost: 0, type: '', tags: [], effects: [], dice: [] }
 }
 
 export function emptyEgoCard(): EgoCard {
@@ -237,10 +258,19 @@ export function parseAnomalySheet(raw?: string | null): AnomalySheet | null {
                 type: m?.type ?? '',
                 desc: m?.desc ?? '',
                 format: m?.format,
+                emoji: m?.emoji,
               },
         ),
+        // 二级卡牌：老数据没有该字段 → []；逐卡补默认数组，避免 Card.vue 读 undefined
+        cards: (Array.isArray(p?.cards) ? p.cards : []).map((c): BattleCard => ({
+          ...c,
+          tags: Array.isArray(c?.tags) ? c.tags : [],
+          effects: Array.isArray(c?.effects) ? c.effects : [],
+          dice: Array.isArray(c?.dice) ? c.dice : [],
+        })),
       }),
     )
+    for (const p of pages) for (const c of p.cards ?? []) normalizeCard(c)
     const egoCards = (Array.isArray(s.egoCards) ? s.egoCards : []).map((c): EgoCard => ({
       ...c,
       tags: Array.isArray(c?.tags) ? c.tags : [],
@@ -320,6 +350,10 @@ export interface LibrarianForm {
   /** 重量（权重），1~10 的基础数值；与位移/破防/击飞等能力交互。 */
   weight: number
   resist: ResistSet
+  /** 元素属性（多形态 QOL #7：每形态独立；旧数据缺失时回退 systemData.attributes）。 */
+  attributes?: string[]
+  /** 特殊机制（多形态 QOL #7：每形态独立；旧数据缺失时回退 sheet.mechanisms）。 */
+  mechanisms?: Mechanism[]
   cards: CardDeck
 }
 
@@ -351,6 +385,8 @@ export function emptyForm(): LibrarianForm {
       physic: { slash: 1.0, pierce: 1.0, strike: 1.0 },
       chaos: { slash: 1.0, pierce: 1.0, strike: 1.0 },
     },
+    attributes: [ELEMENT_EMPTY, ELEMENT_EMPTY],
+    mechanisms: [],
     cards: { combat: [], special: [], ego: [], modules: [], energy: [] },
   }
 }
@@ -389,6 +425,30 @@ export function passiveForForm(p: Passive, i: number): { name: string; effect: s
   if (p.shared || i === 0) return { name: p.name, effect: p.effect }
   const v = p.variants?.[i - 1]
   return v ?? { name: p.name, effect: p.effect }
+}
+
+/** 机制深拷贝（复制到其它形态时用；副本与原机制完全独立）。 */
+export function cloneMechanism(m: Mechanism): Mechanism {
+  return {
+    name: m.name,
+    stack: m.stack,
+    type: m.type,
+    desc: m.desc,
+    ...(m.format ? { format: { ...m.format } } : {}),
+    ...(m.emoji != null ? { emoji: m.emoji } : {}),
+  }
+}
+
+/** 取第 i 个形态的特殊机制（旧数据未下沉时回退 sheet.mechanisms）。 */
+export function formMechanisms(sheet: LibrarianSheet, i = 0): Mechanism[] {
+  const f = sheet.forms?.[i] ?? sheet.forms?.[0]
+  return f?.mechanisms ?? sheet.mechanisms ?? []
+}
+
+/** 取第 i 个形态的元素属性（旧数据未下沉时回退 systemData.attributes）。 */
+export function formAttributes(sheet: LibrarianSheet, i = 0): string[] {
+  const f = sheet.forms?.[i] ?? sheet.forms?.[0]
+  return f?.attributes ?? sheet.systemData?.attributes ?? [ELEMENT_EMPTY, ELEMENT_EMPTY]
 }
 
 export function toCode(id: BattleSystemId): string {
@@ -495,6 +555,8 @@ function normalizeForm(f: {
   speedMax?: unknown
   weight?: unknown
   resist?: unknown
+  attributes?: unknown
+  mechanisms?: unknown
   cards?: Partial<CardDeck>
 }): LibrarianForm {
   return {
@@ -506,8 +568,34 @@ function normalizeForm(f: {
     speedMax: Number(f.speedMax) || 0,
     weight: normalizeWeight(f.weight),
     resist: normalizeResist(f.resist),
+    // 缺省不写：保持 undefined，交给 parseSheet 从 sheet/systemData 复制（旧数据回退）。
+    ...(Array.isArray(f.attributes) ? { attributes: normalizeAttributes(f.attributes) } : {}),
+    ...(Array.isArray(f.mechanisms) ? { mechanisms: normalizeMechanisms(f.mechanisms) } : {}),
     cards: normalizeDeck(f.cards),
   }
+}
+
+/** 元素属性归一化（旧哨兵 '无属性' → '无'；非法值回退空哨兵）。 */
+function normalizeAttributes(list: unknown[]): string[] {
+  return list.map((a) =>
+    a === '无属性' ? '无' : typeof a === 'string' && ELEMENT_TYPES.includes(a) ? a : ELEMENT_EMPTY,
+  )
+}
+
+/** 特殊机制归一化（string → 结构；保证字段齐全，避免渲染层到处判空）。 */
+function normalizeMechanisms(list: unknown): Mechanism[] {
+  return (Array.isArray(list) ? list : []).map((m) => {
+    if (typeof m === 'string') return { name: m, stack: '', type: '', desc: '' }
+    const o = m as Partial<Mechanism>
+    return {
+      name: o.name ?? '',
+      stack: o.stack ?? '',
+      type: o.type ?? '',
+      desc: o.desc ?? '',
+      ...(o.format ? { format: o.format } : {}),
+      ...(o.emoji != null ? { emoji: o.emoji } : {}),
+    }
+  })
 }
 
 /** 归一化 systemData（缺省 + 旧 mind 字符串迁移 + 元素属性旧值迁移）。 */
@@ -518,9 +606,7 @@ function normalizeSystemData(d: unknown): LibrarianSystemData {
   }
   // 元素属性：旧哨兵 '无属性' 迁移为真实属性 '无'；其余非法值/缺省回退留空哨兵。
   if (Array.isArray(o.attributes)) {
-    o.attributes = o.attributes.map((a) =>
-      a === '无属性' ? '无' : typeof a === 'string' && ELEMENT_TYPES.includes(a) ? a : ELEMENT_EMPTY,
-    )
+    o.attributes = normalizeAttributes(o.attributes)
   } else {
     o.attributes = [ELEMENT_EMPTY, ELEMENT_EMPTY]
   }
@@ -570,16 +656,25 @@ export function parseSheet(raw?: string | null): LibrarianSheet | null {
       ? rawForms.map((f) => normalizeForm(f as Parameters<typeof normalizeForm>[0]))
       : [normalizeForm({ hp: s.hp, stagger: s.stagger, sanity: s.sanity, speedMin: s.speedMin, speedMax: s.speedMax, resist: s.resist, cards: s.cards })]
 
+    const systemData = normalizeSystemData(s.systemData)
+    const legacyMechanisms = normalizeMechanisms(s.mechanisms)
+    // 多形态 QOL #7：特殊机制与元素属性下沉到「形态」。旧数据（形态未带这两个字段）
+    // 在这里各给一份**独立深拷贝**，保证渲染不缺内容；一经编辑保存即落为形态自有数据。
+    for (const f of forms) {
+      if (!f.mechanisms) f.mechanisms = legacyMechanisms.map(cloneMechanism)
+      if (!f.attributes) f.attributes = [...(systemData.attributes ?? [ELEMENT_EMPTY, ELEMENT_EMPTY])]
+    }
+
     return {
       battleSystem: s.battleSystem ?? 'base',
       romanNum: typeof s.romanNum === 'string' ? s.romanNum : 'NaN',
       name: typeof s.name === 'string' ? s.name : '',
       factions: Array.isArray(s.factions) ? s.factions : [],
       faction: typeof s.faction === 'string' ? s.faction : '',
-      mechanisms: Array.isArray(s.mechanisms) ? s.mechanisms : [],
+      mechanisms: legacyMechanisms,
       passives,
       forms,
-      systemData: normalizeSystemData(s.systemData),
+      systemData,
     }
   } catch {
     return null
@@ -790,6 +885,18 @@ export function pkmTypeColor(name: string): string | undefined {
   return PKM_TYPE_COLORS[name]
 }
 
+/** 20 个元素属性的配色：18 基础沿用 PKM_TYPE_COLORS，补充「错误」「无」。 */
+export const ELEMENT_TYPE_COLORS: Record<string, string> = {
+  ...PKM_TYPE_COLORS,
+  错误: '#6b5f8a',
+  无: '#9a938a',
+}
+
+/** 取某元素属性的配色；未知返回 undefined。 */
+export function elementTypeColor(name: string): string | undefined {
+  return ELEMENT_TYPE_COLORS[name]
+}
+
 /** 单位元素属性显示规则：过滤留空哨兵，返回真实属性（0~2 个）。 */
 export function pkmAttributeDisplay(attributes?: string[]): string[] {
   return elementAttributeDisplay(attributes)
@@ -897,6 +1004,8 @@ export interface Librarian {
   hostLibrarianId?: number | null
   /** 立绘异形适配开关：1 = 启用异形适配（默认），0 = 原版强行适配（contain）。 */
   portraitAdapt?: number
+  /** 隐藏属性显示开关：1 = 显示隐藏属性，0 = 关闭（默认）。按单位持久化。 */
+  showHiddenAttrs?: number
   coreColor: CorePageColor
   affiliation: string
   status: string
@@ -1909,3 +2018,6 @@ export function defaultSpeedPassive(sys: BattleSystemId): Passive {
 // 迎书楼战斗模拟器 v1：纯函数层（类型 / 适配器 / 引擎 / 随机源）。
 // 运行时战斗数据模型与编辑器侧的 LibrarianSheet 分离——这里只保留硬数值与五条例外效果。
 export * from './battleSim/index.js'
+export * from './marks.js'
+export * from './cardZones.js'
+export * from './fields.js'

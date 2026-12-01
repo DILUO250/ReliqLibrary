@@ -24,16 +24,20 @@
 ### 2.1 一键启动（推荐）
 
 双击 `reliqLibrary\start.bat`。它会：
-1. 检查你的 Node.js 是否 ≥ 22（必须）；
+1. 选择 **Node 22.x**（后端 `better-sqlite3` 是原生模块，只能用 22.x 的 ABI；当前 `node -v` 不是 22 时，脚本会自动去 nvm-windows 的 `v22.*` 目录里找并临时切过去，并跑一遍 `scripts/node-guard.mjs` 自检，不通过直接中止）；
 2. 第一次运行时自动安装依赖；
 3. 开两个黑色命令行窗口：一个是后端（3000 端口），一个是前端（4290 端口）；
-4. 你只需要打开浏览器访问 **http://localhost:4290**。
+4. 自动探测 `/api/health` 与一条读库接口（`/api/term_sections`），确认「后端在跑 ≠ 数据库可用」这层也通了；
+5. 你只需要打开浏览器访问 **http://localhost:4290**。
+
+> 换设备 / 重装 Node 之后如果首页显示「馆藏脉络 · 本机服务未连接」、接口回 `500 Internal Server Error`（`ERR_DLOPEN_FAILED`），基本就是这个原因——先跑 `npm run node:check` 看结论（详见 `CONVENTIONS.md` §9）。
 
 ### 2.2 手动启动
 
 ```bash
 cd reliqLibrary
 npm install          # 首次运行需要
+npm run node:check   # 先确认 Node 版本 + 原生模块 ABI（失败会给出切换命令）
 npm run dev:backend  # 开后端 http://127.0.0.1:3000
 npm run dev:frontend # 开前端 http://localhost:4290（另开一个终端）
 ```
@@ -75,7 +79,7 @@ D:\ReliqLibrary\
    │   ├─ README.md             # 就是这份文档（项目根说明）
    │   ├─ AGENTS.md             # AI 协作必读：架构速览 + 注意事项
    │   └─ CONVENTIONS.md        # 开发规范（硬性约束，违反 = 违规）
-   ├─ start.bat             # 一键启动脚本（GBK 编码 + CRLF，别乱改）
+   ├─ start.bat             # 一键启动脚本（UTF-8 + CRLF + chcp 65001，别改成 LF/GBK）
    ├─ frontend\             # 前端（Vue 3 + Vite + Pinia）
    ├─ backend\              # 后端（Fastify + better-sqlite3）
    └─ shared\               # 前后端共用的领域类型 + 战斗系统配置
@@ -335,6 +339,7 @@ frontend\src\features\armarium\
 
 ```bash
 # 开发（在 reliqLibrary\ 目录下执行）
+npm run node:check           # 环境自检：Node 22.x + better-sqlite3 原生模块可加载
 npm run dev:backend          # 开后端
 npm run dev:frontend         # 开前端
 npm start                    # 等价于双击 start.bat

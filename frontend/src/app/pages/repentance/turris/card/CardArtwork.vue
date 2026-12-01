@@ -326,12 +326,12 @@ function spokes(outer: number, inner: number): string[] {
 .badge-layers { position:absolute; inset:0; z-index:3; pointer-events:none; }
 .standard-base { position:absolute; inset:0; }
 .orbit { position:absolute; left:50%; top:50%; border:1px solid var(--accent); border-radius:50%; opacity:.35; transform:translate(-50%,-50%); }
-.orbit-a { width:7.25rem; height:7.25rem; }
-.orbit-b { width:5.625rem; height:5.625rem; border-style:dashed; }
+.orbit-a { width:9.67em; height:9.67em; }
+.orbit-b { width:7.5em; height:7.5em; border-style:dashed; }
 .axis { position:absolute; background:var(--accent); opacity:.25; }
 .axis-x { left:10%; right:10%; top:50%; height:1px; }
 .axis-y { top:8%; bottom:8%; left:50%; width:1px; }
-.type-glyph { position:absolute; width:5.75rem; height:5.75rem; left:50%; top:50%; color:var(--accent); transform:translate(-50%,-50%); }
+.type-glyph { position:absolute; width:7.67em; height:7.67em; left:50%; top:50%; color:var(--accent); transform:translate(-50%,-50%); }
 .fx-exhaust .base-art { stroke-dasharray:6 5; }
 .fx-ghost .base-art { opacity:.48; filter:blur(.35px); }
 .fx-discard .base-art { mask-image:linear-gradient(to bottom,#000 25%,rgba(0,0,0,.8) 55%,transparent 100%); -webkit-mask-image:linear-gradient(to bottom,#000 25%,rgba(0,0,0,.8) 55%,transparent 100%); }

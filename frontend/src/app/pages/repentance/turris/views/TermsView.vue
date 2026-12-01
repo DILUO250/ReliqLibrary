@@ -6,13 +6,18 @@ import { useTermsStore, type DictEntry, type DictGroup, type DictSection } from 
 import { TAG_STYLES } from '@/features/turris/terms/tagStyles'
 import { readableColor, formatToCss, mergedFormat } from '@/features/turris/terms/format'
 import { ensureTermIndex } from '@/features/turris/terms/renderer'
+import { resolveTermMark } from '@/features/turris/terms/termMarks'
 import TermEditModal from '@/features/turris/terms/TermEditModal.vue'
 import TermAdminPanel from '@/features/turris/terms/TermAdminPanel.vue'
 import RenderedText from '../terms/RenderedText.vue'
+import FieldsView from './FieldsView.vue'
 
 interface GroupView { section: DictSection; group: DictGroup; entries: DictEntry[]; id: string; sectionNumber: number; groupNumber: number }
 const termsStore = useTermsStore()
 const query = ref('')
+/** 页签：词条字典 / 字段字典（字段 = 名字里 `字段 :: 实例` 的那一段） */
+const tab = ref<'terms' | 'fields'>('terms')
+const tabLabels = [{ key: 'terms' as const, label: '词条字典', sub: 'THESAURUS' }, { key: 'fields' as const, label: '字段字典', sub: 'FIELD INDEX' }]
 const sectionFilter = ref('all')
 const indexReady = ref(false)
 const renderVersion = ref(0)
@@ -78,6 +83,11 @@ function chipStyle(e: DictEntry, i: number): Record<string, string> {
   const f = e.tagFormats?.[i]
   const color = readableColor(f?.color ?? '#8a8a8a', onLight.value)
   return { ...(f ? formatToCss(f, onLight.value) : {}), color, borderColor: color, background: `color-mix(in srgb, ${color} 12%, transparent)` }
+}
+/** 词条分类图标（与正文渲染同一套规则，见 terms/termMarks.ts）。词典页列出来方便核对对照表。 */
+function entryMark(section: string, group: string, e: DictEntry): string {
+  const mark = resolveTermMark({ section, group, tags: e.tags, name: e.name })
+  return mark?.kind === 'emoji' ? mark.value : ''
 }
 function openCreate(): void {
   if (reorderMode.value) return
@@ -270,14 +280,21 @@ onBeforeUnmount(() => { observer?.disconnect(); themeObserver?.disconnect() })
 <template>
   <div class="molten-page dictionary">
     <section class="dictionary-command molten-panel">
-      <div class="molten-heading"><div><h2>术语连续编目</h2><p>THESAURUS VERBORUM · 全部可见分区动态接入</p></div><span>{{ totalCount }} ENTRIES</span></div>
+      <div class="molten-heading"><div><h2>术语连续编目</h2><p>THESAURUS VERBORUM · 全部可见分区动态接入</p></div><span>{{ tab === 'terms' ? `${totalCount} ENTRIES` : 'FIELD INDEX' }}</span></div>
+      <nav class="dictionary-tabs" aria-label="字典类型">
+        <button v-for="t in tabLabels" :key="t.key" type="button" :class="{ 'is-active': tab === t.key }" @click="tab = t.key"><b>{{ t.label }}</b><small>{{ t.sub }}</small></button>
+      </nav>
       <div class="dictionary-tools">
-        <label class="dictionary-search"><span>检索</span><input v-model="query" type="search" :disabled="reorderMode" :placeholder="reorderMode ? '排序模式下不可检索' : '词条、属性、效果或引用术语…'" /><b>{{ visibleCount }}</b></label>
-        <button type="button" class="index-toggle molten-button" @click="indexOpen = !indexOpen">{{ indexOpen ? '收起子分区' : '子分区索引' }}</button>
+        <label class="dictionary-search"><span>检索</span><input v-model="query" type="search" :disabled="reorderMode" :placeholder="tab === 'fields' ? '字段名、简介或分组…' : reorderMode ? '排序模式下不可检索' : '词条、属性、效果或引用术语…'" /><b>{{ tab === 'fields' ? '' : visibleCount }}</b></label>
+        <button v-if="tab === 'terms'" type="button" class="index-toggle molten-button" @click="indexOpen = !indexOpen">{{ indexOpen ? '收起子分区' : '子分区索引' }}</button>
       </div>
-      <div class="dictionary-status"><span><i />{{ reorderMode ? `正在排序：${reorderSection?.title ?? ''}` : query || sectionFilter !== 'all' ? '筛选结果' : '连续编目中' }}</span><p>{{ reorderMode ? '拖拽或使用上下按钮，仅限同一子分类内' : `${sectionCount} 个分区 · ${groupViews.length} 个子分类 · ${visibleCount} 条词条` }}</p><button type="button" :disabled="reorderMode" @click="resetView">重置视图</button></div>
+      <div v-if="tab === 'terms'" class="dictionary-status"><span><i />{{ reorderMode ? `正在排序：${reorderSection?.title ?? ''}` : query || sectionFilter !== 'all' ? '筛选结果' : '连续编目中' }}</span><p>{{ reorderMode ? '拖拽或使用上下按钮，仅限同一子分类内' : `${sectionCount} 个分区 · ${groupViews.length} 个子分类 · ${visibleCount} 条词条` }}</p><button type="button" :disabled="reorderMode" @click="resetView">重置视图</button></div>
     </section>
 
+    <!-- 字段字典：13 个公共字段按 FUN / SORT / CT / KV 分卡 -->
+    <FieldsView v-if="tab === 'fields'" v-model:query="query" :on-light="onLight" />
+
+    <template v-else>
     <div v-if="reorderError" class="molten-error">{{ reorderError }}</div>
     <div v-if="termsStore.error" class="molten-error">{{ termsStore.error }}</div>
     <div v-else-if="!indexReady" class="dictionary-loading">正在建立术语渲染索引…</div>
@@ -321,7 +338,7 @@ onBeforeUnmount(() => { observer?.disconnect(); themeObserver?.disconnect() })
                 @drop.prevent="onEntryDrop(view, entry, $event)"
               >
                 <span class="term-row__id"><i v-if="isReorderView(view)" class="term-row__handle" aria-hidden="true">⋮⋮</i>{{ String(entry.id).padStart(3, '0') }}</span>
-                <div class="term-row__name"><h4 :style="formatToCss(mergedFormat(entry), onLight)">{{ entry.name }}</h4><span>{{ view.group.title || view.section.title }}</span></div>
+                <div class="term-row__name"><h4 :style="formatToCss(mergedFormat(entry), onLight)"><span v-if="entryMark(view.section.id, view.group.title, entry)" class="term-row__mark" aria-hidden="true">{{ entryMark(view.section.id, view.group.title, entry) }}</span>{{ entry.name }}</h4><span>{{ view.group.title || view.section.title }}</span></div>
                 <div class="term-row__tags"><span v-for="(tag, i) in entry.tags" :key="`${tag}-${i}`" :style="chipStyle(entry, i)">{{ tag }}</span></div>
                 <p class="term-row__desc"><RenderedText :text="entry.desc" :on-light="onLight" term-marker unknown-plain /></p>
                 <div v-if="isReorderView(view)" class="term-row__sort">
@@ -351,6 +368,7 @@ onBeforeUnmount(() => { observer?.disconnect(); themeObserver?.disconnect() })
         <footer><span>INDEX DYNAMIC</span><b>{{ visibleCount }} / {{ totalCount }}</b></footer>
       </aside>
     </div>
+    </template>
     <TermEditModal
       :open="editOpen"
       :entry="editingEntry"
@@ -364,6 +382,13 @@ onBeforeUnmount(() => { observer?.disconnect(); themeObserver?.disconnect() })
 
 <style scoped>
 .dictionary-command { padding: clamp(1rem, 2vw, 1.5rem); }
+/* 词条字典 / 字段字典 页签 */
+.dictionary-tabs { display: flex; gap: 0; margin-top: 1rem; border-bottom: 1px solid var(--molten-line); }
+.dictionary-tabs button { display: flex; align-items: baseline; gap: .5rem; margin-bottom: -1px; padding: .55rem .95rem; border: 0; border-bottom: 2px solid transparent; color: var(--color-ink-faint); background: none; cursor: pointer; }
+.dictionary-tabs button b { font: 600 .8rem var(--font-serif); }
+.dictionary-tabs button small { font: .5rem var(--font-display); letter-spacing: .12em; }
+.dictionary-tabs button:hover { color: var(--color-ink-dim); }
+.dictionary-tabs button.is-active { color: var(--color-ink); border-bottom-color: var(--molten-red); box-shadow: inset 0 -1px var(--molten-red); }
 .dictionary-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; margin-top: 1rem; }
 .dictionary-search { display: flex; align-items: center; min-width: 0; border: 1px solid var(--molten-line); background: var(--color-bg); }
 .dictionary-search > span { padding-inline: .8rem; color: var(--molten-red-bright); font-size: .65rem; white-space: nowrap; }
@@ -410,11 +435,13 @@ onBeforeUnmount(() => { observer?.disconnect(); themeObserver?.disconnect() })
 .term-row__handle { color: var(--molten-red-bright); font-style: normal; letter-spacing: -.18em; }
 .term-row__name { min-width: 0; }
 .term-row__name h4 { margin: 0; font: 600 .88rem/1.5 var(--font-serif); overflow-wrap: anywhere; }
+/* 词条分类图标：与正文同源，消费 tokens.css 的 --rt-term-mark-*（字号 = 行内字号 × scale） */
+.term-row__mark { display: inline-block; margin-right: var(--rt-term-mark-gap, .2em); font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-size: calc(1em * var(--rt-term-mark-scale, .9)); font-style: normal; line-height: 1; vertical-align: var(--rt-term-mark-shift, .038em); text-decoration: none; }
 .term-row__name > span { color: var(--color-ink-faint); font-size: .55rem; }
 .term-row__tags { display: flex; flex-wrap: wrap; gap: .3rem; }
 .term-row__tags span { padding: .12rem .35rem; border: 1px solid; font-size: .58rem; white-space: nowrap; }
 .term-row__desc { margin: 0; color: var(--color-ink-dim); font-size: .75rem; line-height: 1.8; white-space: pre-line; overflow-wrap: anywhere; }
-.term-row__desc :deep(.rt-term--marker)::before { vertical-align: .12em; }
+.term-row__desc :deep(.rt-term__mark--dot) { vertical-align: .12em; }
 .term-row__edit { padding: .2rem 0; border: 0; border-bottom: 1px solid transparent; color: var(--color-ink-faint); background: none; font-size: .6rem; cursor: pointer; }
 .term-row__edit:hover { color: var(--molten-red-bright); border-color: currentColor; }
 .term-row__sort { display: flex; flex-direction: column; gap: .25rem; }

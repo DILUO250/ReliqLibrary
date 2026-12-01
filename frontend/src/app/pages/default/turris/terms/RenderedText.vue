@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ensureTermIndex, termIndexReady, renderTermText, type PrivateTerm } from '@/features/turris/terms/renderer'
-import { formatToCss } from '@/features/turris/terms/format'
+import { useTermTip } from '@/features/turris/terms/useTermTip'
+import TermTipCard from '@/app/pages/utility/turris/terms/TermTipCard.vue'
+import TermSegs from '@/app/pages/utility/turris/terms/TermSegs.vue'
 
 /**
  * 词条渲染器（旧版 V1）：与新版 RenderedText.vue 唯一差异是「词条无小圆点标记」。
- * 词条命中后仅做颜色/粗斜/下划线格式化，不加 termMarker 前缀点。
- * 逻辑层 renderer.ts 新旧共用同一份，故此处不引入独立 rendererV1。
+ * 段渲染已统一到 `utility/turris/terms/TermSegs.vue`（正文与悬浮面板共用同一份），
+ * 本文件只负责「索引就绪双态 + 悬浮交互状态机」。
  */
 const props = defineProps<{ text: string; privateTerms?: PrivateTerm[]; onLight?: boolean; unknownPlain?: boolean }>()
+
+// 悬浮面板：命中「基础状态/通用状态/机制类状态」的词条会带 tip（见 terms/termTip.ts）
+const { tip: hoverTip, anchor: hoverAnchor, onEnter: onTermEnter, onLeave: onTermLeave } = useTermTip()
 
 const ready = ref(termIndexReady())
 
@@ -39,27 +44,13 @@ onUnmounted(() => window.clearTimeout(retryTimer))
 </script>
 
 <template>
-  <span class="rt">
-    <template v-for="(s, i) in segs" :key="i">
-      <span v-if="s.type === 'term'" class="rt-term" :style="formatToCss(s.format, onLight)">{{ s.text }}</span>
-      <span
-        v-else-if="s.type === 'unknown' && !unknownPlain"
-        class="rt-unknown"
-        :title="ready ? '未收录于词典' : ''"
-      >{{ s.text }}</span>
-      <template v-else>{{ s.text }}</template>
-    </template>
-  </span>
+  <TermSegs
+    :segs="segs"
+    :on-light="onLight"
+    :unknown-plain="unknownPlain"
+    hoverable
+    @enter="onTermEnter"
+    @leave="onTermLeave"
+  />
+  <TermTipCard :tip="hoverTip" :anchor="hoverAnchor" :private-terms="privateTerms" />
 </template>
-
-<style scoped>
-.rt-term {
-  /* 未带格式的词条兜底色：优先消费卡面本地墨色（StsCard 注入 --c-ink*），卡外回落全局 token */
-  color: var(--c-ink, var(--color-ink));
-}
-.rt-unknown {
-  color: var(--c-ink-faint, var(--color-ink-faint));
-  text-decoration: underline dotted;
-  text-underline-offset: 2px;
-}
-</style>

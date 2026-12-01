@@ -7,31 +7,61 @@ import {
   buildLookupMaps,
   matchPrivateTerm,
 } from './termKeys'
-import type { TermFormat } from '@rtl/shared'
+import { isTipSection, stackNearQuote, tipDisplayName, type TermTip } from './termTip'
+import { normalizeMark, resolveTermMark, type TermMark } from './termMarks'
+import { TAG_STYLES } from './tagStyles'
+import { tokenize, type Token } from './tokens'
+import type { TermFormat, ZoneRefKind } from '@rtl/shared'
 
 /** 司书私人词典词条：机制名 → 字体格式。渲染时优先于通用词典。 */
 export interface PrivateTerm {
   name: string
   format: TermFormat
+  /** 悬浮面板用：机制描述（「心」取 effect）。空串/缺省 = 该词条不弹面板。 */
+  desc?: string
+  /** 悬浮面板用：类型色（状态标签色；无标签时为词条自身字色）。 */
+  accent?: string
+  /** 词条前缀标记（emoji，编辑器里手选）。缺省 = 忏悔主题回退小圆点。 */
+  emoji?: string
 }
 
 export type Seg =
   | { type: 'text'; text: string }
-  | { type: 'term'; text: string; format: TermFormat }
+  | { type: 'term'; text: string; format: TermFormat; mark?: TermMark; tip?: TermTip }
   | { type: 'unknown'; text: string }
+  /** 四类引注：只识别字形，不查库、不弹面板。 */
+  | { type: 'ref'; refKind: ZoneRefKind; text: string; title?: string; short?: string }
+  /** 短风味 `'''…'''`：行内渲染，`segs` 为内部再解析结果（只着色，不弹面板、不标未收录）。
+   *  `color` = 开记号后 `{#hex}` 染色参数（可选；缺省走引注默认色）。 */
+  | { type: 'flavor'; text: string; segs: Seg[]; color?: string }
+  /** 长风味 `/* … *\/`：块级渲染（图标独占首行 + 正文块），内部同样只着色。color 同上。 */
+  | { type: 'flavorBlock'; text: string; segs: Seg[]; color?: string }
+
+/** 词典条目 + 其所属分区 slug（悬浮面板要靠分区判定是否生效）+ 预算好的前缀标记。 */
+interface IndexedEntry extends DictEntry {
+  sectionSlug: string
+  /** 建索引时算好（分区/分组/标签三级查表），渲染与面板标题共用，避免每个词条查两次。 */
+  mark?: TermMark
+}
 
 /** 两级查表：exact = 精确键（保留【】分支名），loose = 宽松键（历史 baseKey）。 */
-let EXACT_MAP: Map<string, DictEntry> = new Map()
-let LOOSE_MAP: Map<string, DictEntry> = new Map()
+let EXACT_MAP: Map<string, IndexedEntry> = new Map()
+let LOOSE_MAP: Map<string, IndexedEntry> = new Map()
 /** 仅用于 termIndexReady() 的"库里有没有词条"判定。 */
 let INDEX: unknown[] = []
 
 function rebuildIndex(): void {
   const store = useTermsStore()
-  const entries: DictEntry[] = []
+  const entries: IndexedEntry[] = []
   for (const sec of store.sections) {
     for (const g of sec.groups) {
-      for (const e of g.entries) entries.push(e)
+      for (const e of g.entries) {
+        entries.push({
+          ...e,
+          sectionSlug: sec.id,
+          mark: resolveTermMark({ section: sec.id, group: e.groupTitle, tags: e.tags, name: e.name }),
+        })
+      }
     }
   }
   const maps = buildLookupMaps(entries)
@@ -58,11 +88,19 @@ let AFFIXES: AffixCandidate[] = []
 /** 隐藏区词缀键（长词优先）；与 AFFIXES 分开，因为它的词根不受 MECH_AXES/DICE_AXES 限制。 */
 let HIDDEN_AFFIXES: string[] = []
 let ROOT_FORMAT: Map<string, TermFormat> = new Map()
-/** baseKey → 合成格式（含未命中 undefined 的负缓存）。 */
-const COMPOSED_CACHE = new Map<string, TermFormat | undefined>()
+/** 词根标记：合成词的 emoji 取词根（与格式同源，见文件头「组合词以词根为准」）。 */
+let ROOT_MARK: Map<string, TermMark> = new Map()
+/** baseKey → 合成结果（含未命中 undefined 的负缓存）。 */
+const COMPOSED_CACHE = new Map<string, { format: TermFormat; mark?: TermMark } | undefined>()
+
+interface Composed {
+  format: TermFormat
+  mark?: TermMark
+}
 
 function rebuildCompoundIndex(sections: DictSection[]): void {
   const roots = new Map<string, TermFormat>()
+  const rootMarks = new Map<string, TermMark>()
   const mech: AffixCandidate[] = []
   const dice: AffixCandidate[] = []
   const hidden: string[] = []
@@ -71,8 +109,11 @@ function rebuildCompoundIndex(sections: DictSection[]): void {
       for (const e of g.entries) {
         const key = baseKeyCached(e.name)
         if (!key) continue
-        if (sec.id === '基础状态') roots.set(key, mergedFormat(e))
-        else if (sec.id === '机制类状态') mech.push({ key, kind: 'mech' })
+        if (sec.id === '基础状态') {
+          roots.set(key, mergedFormat(e))
+          const mark = resolveTermMark({ section: sec.id, group: e.groupTitle, tags: e.tags, name: e.name })
+          if (mark) rootMarks.set(key, mark)
+        } else if (sec.id === '机制类状态') mech.push({ key, kind: 'mech' })
         else if (sec.id === '基础骰子') dice.push({ key, kind: 'dice' })
         else if (sec.id === HIDDEN_AFFIX_SECTION) hidden.push(key)
       }
@@ -86,6 +127,7 @@ function rebuildCompoundIndex(sections: DictSection[]): void {
     (a, b) => b.length - a.length || a.localeCompare(b),
   )
   ROOT_FORMAT = roots
+  ROOT_MARK = rootMarks
   COMPOSED_CACHE.clear()
 }
 
@@ -99,18 +141,25 @@ function matchHiddenCompound(key: string): string | undefined {
   return undefined
 }
 
-/** 组合解析：未收录的引号词尝试拆为「词缀 + 词根(基础状态)」，格式取词根。
+/** 组合解析：未收录的引号词尝试拆为「词缀 + 词根(基础状态)」，格式与标记都取词根。
  *  先走设定层的机制类/骰子（保留原有轴清单语义），再兜隐藏区（基础数值）词缀。 */
-function resolveCompound(q: string): TermFormat | undefined {
+function composedOf(root: string): Composed | undefined {
+  const format = ROOT_FORMAT.get(root)
+  if (!format) return undefined
+  const mark = ROOT_MARK.get(root)
+  return mark ? { format, mark } : { format }
+}
+
+function resolveCompound(q: string): Composed | undefined {
   const key = baseKeyCached(q)
   if (!key) return undefined
   if (COMPOSED_CACHE.has(key)) return COMPOSED_CACHE.get(key)
-  let result: TermFormat | undefined
+  let result: Composed | undefined
   const m = matchCompound(key, AFFIXES, (root) => ROOT_FORMAT.has(root))
-  if (m) result = ROOT_FORMAT.get(m.root)
+  if (m) result = composedOf(m.root)
   if (!result) {
     const root = matchHiddenCompound(key)
-    if (root) result = ROOT_FORMAT.get(root)
+    if (root) result = composedOf(root)
   }
   if (COMPOSED_CACHE.size > 5000) COMPOSED_CACHE.clear()
   COMPOSED_CACHE.set(key, result)
@@ -134,100 +183,166 @@ export function termIndexReady(): boolean {
 }
 
 /**
- * 解析某个被引号包裹的词条 → 字体格式。
+ * 解析某个被引号包裹的词条 → 字体格式 + 前缀标记（+ 命中来源，供悬浮面板取描述）。
  * 链：私人（全等 → exactKey → 无括号宽松兜底）→ 全局精确键 → 全局宽松键 → 组合解析。
  */
-function resolveFormat(q: string, privateTerms: PrivateTerm[], privateKey: string): TermFormat | undefined {
+function resolveTerm(
+  q: string,
+  privateTerms: PrivateTerm[],
+): { format: TermFormat; mark?: TermMark; entry?: IndexedEntry; private?: PrivateTerm } | undefined {
   const p = matchPrivateTerm(q, privateTerms)
-  if (p) return p.format
-  void privateKey
+  if (p) return { format: p.format, mark: privateMark(p), private: p }
   const e = EXACT_MAP.get(exactKeyCached(q))
-  if (e) return mergedFormat(e)
+  if (e) return { format: mergedFormat(e), mark: e.mark, entry: e }
   const g = LOOSE_MAP.get(baseKeyCached(q))
-  if (g) return mergedFormat(g)
-  return resolveCompound(q)
+  if (g) return { format: mergedFormat(g), mark: g.mark, entry: g }
+  const composed = resolveCompound(q)
+  return composed ? { format: composed.format, mark: composed.mark } : undefined
+}
+
+/** 私人词条的标记：编辑器手选的 emoji（归一化后可能为空 → 不标记）。 */
+function privateMark(term: PrivateTerm): TermMark | undefined {
+  const value = normalizeMark(term.emoji)
+  return value ? { kind: 'emoji', value } : undefined
+}
+
+/** 悬浮面板数据：只有「基础状态 / 通用状态 / 机制类状态」三个分区生效（见 termTip.ts）。
+ *  类型色取首个属性标签的颜色（正面状态淡蓝 / 负面状态血红 / 中立状态深蓝…），
+ *  条目没打标签时回落到 TAG_STYLES 的兜底色；都没有则留空，由面板回退主题 accent。 */
+function tipOf(entry: IndexedEntry, stack: string): TermTip | undefined {
+  if (!isTipSection(entry.sectionSlug)) return undefined
+  const firstTag = entry.tags?.[0]?.trim() ?? ''
+  const accent = (firstTag && (entry.tagFormats?.[0]?.color || TAG_STYLES[firstTag]?.color)) || ''
+  return {
+    name: tipDisplayName(entry.name),
+    stack,
+    desc: (entry.desc ?? '').trim(),
+    section: entry.sectionSlug,
+    accent,
+    mark: entry.mark,
+  }
+}
+
+/** 私人词条面板：司书/实体自带机制（名字 + 类型色 + 机制描述），没有分区概念。
+ *  只有携带描述时才弹出（旧版没有 desc 的调用点保持原样：只上色、不弹）。 */
+function tipOfPrivate(term: PrivateTerm, stack: string): TermTip | undefined {
+  const desc = (term.desc ?? '').trim()
+  if (!desc) return undefined
+  return {
+    name: tipDisplayName(term.name),
+    stack,
+    desc,
+    accent: term.accent ?? '',
+    mark: privateMark(term),
+  }
 }
 
 /** 渲染结果缓存：同一段文本（+同一套私人词典）只切分/查词一次。 */
 const SEG_CACHE = new Map<string, Seg[]>()
 
-/** 引号定界符：全角开/闭引号与半角双引号。方向**只用于选择配对策略**，不参与「是否算词条」判定：
- *  标准写法（“词条”）走常规配对；反向写法（”词条“，Word 转档 / 输入法把闭合键按在前面）
- *  走反向配对。旧实现 /[“"](...)[”"]/ 只认「先开后闭」，反向引号整段匹配不到，
- *  表现就是「渲染器完全没生效」——卡片、被动、机制描述全部退化成纯文本。 */
-const OPENERS = new Set(['\u201C', '"'])
-const CLOSERS = new Set(['\u201D', '"'])
-const ANY_QUOTE = new Set(['\u201C', '\u201D', '"'])
-/** 引号内容上限：超长或跨行视为普通标点，避免一个孤立引号吞掉整段正文。 */
-const QUOTE_SPAN_MAX = 60
+/**
+ * 私人词条数组 → 缓存键片段（QOL #10 性能）。
+ * 同一份 `privateTerms` 引用在一次渲染里会被几十上百个 `RenderedText` 复用，
+ * 以前每次调用都 `JSON.stringify` 一遍（几十条词条含长描述 = 每次几 KB），
+ * 老师这类文本量大的司书首屏会白算上百次。缓存到 WeakMap 后整批只算一次。
+ */
+const PRIVATE_KEY_CACHE = new WeakMap<readonly PrivateTerm[], string>()
 
-/** 反向写法的内容必须是「像词条的一小段」：不含空白与分句标点。
- *  否则 `总数” ，使…获得2点“屏障”` 这种「闭合引号 + 后续正常引号」会被误配成一对，
- *  把后面真正的 “屏障” 吞掉。 */
-const REVERSED_INNER = /^[^\s，。；、：！？,.;:!?“”"]{1,24}$/
+function privateKeyOf(privateTerms: readonly PrivateTerm[]): string {
+  if (!privateTerms.length) return ''
+  const cached = PRIVATE_KEY_CACHE.get(privateTerms)
+  if (cached !== undefined) return cached
+  const key = JSON.stringify(
+    privateTerms.map((p) => [p.name, p.format, p.desc ?? '', p.accent ?? '', p.emoji ?? '']),
+  )
+  PRIVATE_KEY_CACHE.set(privateTerms, key)
+  return key
+}
 
 /**
- * 从 i（指向一个引号）开始找配对引号，返回闭合引号下标；无法配对返回 -1。
- * - 开引号（“ / "）：内容中不允许出现其他引号（与旧的非贪婪正则同义），
- *   这样 `“共用消耗“血宴”总数”` 这类嵌套写法仍会正确命中内层 “血宴”。
- * - 闭引号（”）：视为反向写法，向后找开引号（“），且内容须像词条，避免吞掉后续正常引号对。
+ * token 流 → Seg 流。
+ * @param nested 风味块内部：不弹面板、未命中的引号词退化为纯文本（保留引号、不加虚线）。
  */
-function findQuotePair(text: string, i: number): number {
-  const ch = text[i]!
-  const limit = Math.min(text.length, i + 1 + QUOTE_SPAN_MAX)
-  const reversed = !OPENERS.has(ch)
-  for (let j = i + 1; j < limit; j++) {
-    const c = text[j]!
-    if (c === '\n' || c === '\r') return -1
-    if (!ANY_QUOTE.has(c)) continue
-    if (reversed) {
-      if (c !== '\u201C') return -1
-      return REVERSED_INNER.test(text.slice(i + 1, j)) ? j : -1
+function segsOfTokens(text: string, tokens: Token[], privateTerms: PrivateTerm[], nested: boolean): Seg[] {
+  const segs: Seg[] = []
+  for (const token of tokens) {
+    if (token.kind === 'text') {
+      segs.push({ type: 'text', text: token.text })
+      continue
     }
-    return CLOSERS.has(c) ? j : -1
+    if (token.kind === 'ref') {
+      segs.push({
+        type: 'ref',
+        refKind: token.refKind,
+        text: token.text,
+        ...(token.title !== undefined ? { title: token.title } : {}),
+        ...(token.short !== undefined ? { short: token.short } : {}),
+      })
+      continue
+    }
+    if (token.kind === 'flavor') {
+      // 内部递归一层：禁止嵌套风味（allowFlavor/allowFlavorBlock 均关闭）
+      segs.push({
+        type: 'flavor',
+        text: token.text,
+        segs: segsOfTokens(
+          token.text,
+          tokenize(token.text, { allowFlavor: false, allowFlavorBlock: false }),
+          privateTerms,
+          true,
+        ),
+        ...(token.color !== undefined ? { color: token.color } : {}),
+      })
+      continue
+    }
+    if (token.kind === 'flavorBlock') {
+      segs.push({
+        type: 'flavorBlock',
+        text: token.text,
+        segs: segsOfTokens(
+          token.text,
+          tokenize(token.text, { allowFlavor: false, allowFlavorBlock: false }),
+          privateTerms,
+          true,
+        ),
+        ...(token.color !== undefined ? { color: token.color } : {}),
+      })
+      continue
+    }
+    const hit = resolveTerm(token.text, privateTerms)
+    if (!hit) {
+      // 未收录：正文里标虚线提示；风味块内部保持素文本（长引文里出现生词不该满屏虚线）
+      if (nested) segs.push({ type: 'text', text: `“${token.text}”` })
+      else segs.push({ type: 'unknown', text: `“${token.text}”` })
+      continue
+    }
+    const tip = nested
+      ? undefined
+      : hit.entry
+        ? tipOf(hit.entry, stackNearQuote(text, token.start, token.end))
+        : hit.private
+          ? tipOfPrivate(hit.private, stackNearQuote(text, token.start, token.end))
+          : undefined
+    segs.push({ type: 'term', text: token.text, format: hit.format, mark: hit.mark, tip })
   }
-  return -1
+  return segs
 }
 
 /**
  * 渲染文本：把「被引号包裹的词条」解析为格式化片段。
  * 命中 → 去掉引号并按格式渲染；未命中 → 保留引号并标记「未收录」。
  * 引号方向不敏感（“词条” / ”词条“ / "词条" 等价），未闭合的孤立引号按普通文本处理。
+ * 风味文本 `'''…'''` 解析为块级段，内部再解析一层（只着色）。
  * 注意：依赖模块级 EXACT_MAP / LOOSE_MAP（非响应式），调用方必须配合 termIndexReady() 做双态渲染。
  */
 export function renderTermText(text: string, privateTerms: PrivateTerm[] = []): Seg[] {
-  const privateKey = privateTerms
-    .map((p) => `${p.name}\u0002${p.format ? (p.format.color ?? '') + (p.format.bold ? 'b' : '') + (p.format.italic ? 'i' : '') : '-'}`)
-    .join('\u0001')
-  const cacheKey = privateTerms.length ? `${privateKey}\u0000${text}` : text
+  // 私人词条的 desc/accent/emoji 也进缓存键：改了机制描述或换了个 emoji 后，
+  // 同名词条不能留着旧结果（emoji 不进键的话，编辑完预览还是旧图标，得刷新页面）。
+  const privateKey = privateKeyOf(privateTerms)
+  const cacheKey = privateKey ? `${privateKey}\u0000${text}` : text
   const cached = SEG_CACHE.get(cacheKey)
   if (cached) return cached
-  const segs: Seg[] = []
-  let last = 0
-  let i = 0
-  while (i < text.length) {
-    if (!ANY_QUOTE.has(text[i]!)) {
-      i++
-      continue
-    }
-    const close = findQuotePair(text, i)
-    if (close < 0) {
-      // 孤立/无法配对的引号：当普通文本，继续往后扫描（不动 last）
-      i++
-      continue
-    }
-    if (i > last) segs.push({ type: 'text', text: text.slice(last, i) })
-    const inner = text.slice(i + 1, close)
-    const format = resolveFormat(inner, privateTerms, privateKey)
-    if (format) {
-      segs.push({ type: 'term', text: inner, format })
-    } else {
-      segs.push({ type: 'unknown', text: `“${inner}”` })
-    }
-    i = close + 1
-    last = i
-  }
-  if (last < text.length) segs.push({ type: 'text', text: text.slice(last) })
+  const segs = segsOfTokens(text, tokenize(text), privateTerms, false)
   if (SEG_CACHE.size > 5000) SEG_CACHE.clear()
   SEG_CACHE.set(cacheKey, segs)
   return segs

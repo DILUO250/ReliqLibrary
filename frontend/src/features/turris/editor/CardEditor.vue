@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, watch } from 'vue'
 import type { BattleCard } from '@rtl/shared'
-import { normalizeCard, PKM_TYPES } from '@rtl/shared'
-import TermInserter from './TermInserter.vue'
+import { normalizeCard, parseCardZones, PKM_TYPES } from '@rtl/shared'
+import type { ZoneModel } from '@rtl/shared'
+import MarkInserter from './MarkInserter.vue'
+import SpecialZoneEditor from './SpecialZoneEditor.vue'
 import { resolveCard } from '@/app/theme/resolve'
 import { ensureTermIndex } from '@/features/turris/terms/renderer'
 import { useTermsStore } from '@/features/turris/store/terms'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
+import FieldNameHint from '@/features/turris/fields/FieldNameHint.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -56,6 +59,31 @@ const prefixNames = computed(() => {
 const baseDiceNames = computed(() => sectionNames('基础骰子'))
 const specialDiceNames = computed(() => sectionNames('特殊骰子'))
 const tagNames = computed(() => [...sectionNames('基础标签'), ...sectionNames('泛用标签')])
+
+const zoneParse = computed(() => parseCardZones(props.card.effects ?? [], props.card.tags ?? []))
+const zoneEditorKey = computed(() => `${props.card.name}|${props.card.prefix ?? ''}`)
+const isZoneBlock = (text: string): boolean => /^\s*(⋈|⇄)/.test(text)
+const effectRows = computed(() =>
+  props.card.effects
+    .map((text, index) => ({ text, index }))
+    .filter((row) => !isZoneBlock(row.text)),
+)
+
+/** 特殊区变化：重写区块文本 + 同步 连携-* / 二元性 标签（子类框与标签联动）。 */
+function syncZones(zones: ZoneModel[], text: string): void {
+  const kept = props.card.effects.filter((e) => !isZoneBlock(e))
+  if (text.trim()) kept.push(text)
+  props.card.effects.splice(0, props.card.effects.length, ...kept)
+
+  const wanted = zones.map((z) => (z.id === 'link' ? `连携-${z.sub || '共鸣'}` : '二元性'))
+  const tags = props.card.tags
+  const others = tags.filter((t) => !t.startsWith('连携') && t !== '二元性')
+  const firstZoneTag = tags.findIndex((t) => t.startsWith('连携') || t === '二元性')
+  const next = [...others]
+  if (firstZoneTag >= 0 && firstZoneTag <= others.length) next.splice(firstZoneTag, 0, ...wanted)
+  else next.push(...wanted)
+  tags.splice(0, tags.length, ...next)
+}
 
 const DICE_EFFECT_MAX = 3
 
@@ -144,6 +172,7 @@ normalizeCard(props.card)
         <input v-model="card.name" placeholder="卡牌名称" />
         <input v-model.number="card.cost" type="number" class="mw-sm" placeholder="费用" />
       </div>
+      <FieldNameHint :name="card.name" />
 
       <div class="row">
         <select v-model="card.type" class="mw-lg">
@@ -187,16 +216,25 @@ normalizeCard(props.card)
         </datalist>
       </div>
 
+      <div class="field">
+        <label class="field__head">🧩 特殊区</label>
+        <SpecialZoneEditor
+          :initial-zones="zoneParse.zones"
+          :card-key="zoneEditorKey"
+          @change="syncZones"
+        />
+      </div>
+
       <div class="field field--effect">
         <label class="field__head">📜 效果</label>
-        <div v-for="(e, i) in card.effects" :key="i" class="line">
-          <textarea v-model="card.effects[i]" rows="2" :placeholder="`效果 ${i + 1}`"></textarea>
-          <TermInserter @insert="(t) => insertAtEffect(i, t)" />
+        <div v-for="row in effectRows" :key="row.index" class="line">
+          <textarea v-model="card.effects[row.index]" rows="2" :placeholder="`效果 ${row.index + 1}`"></textarea>
+          <MarkInserter @insert="(t) => insertAtEffect(row.index, t)" />
           <button
-            v-if="card.effects.length > 1"
+            v-if="effectRows.length > 1"
             type="button"
             class="x"
-            @click="removeEffect(i)"
+            @click="removeEffect(row.index)"
           >
             ×
           </button>
@@ -237,7 +275,7 @@ normalizeCard(props.card)
           </div>
           <div v-for="(eff, j) in d.effects" :key="j" class="dice-eff">
             <input v-model="d.effects[j]" :placeholder="`命中时效果 ${j + 1}`" class="w-full" />
-            <TermInserter @insert="(t) => insertAtDiceEffect(i, j, t)" />
+            <MarkInserter @insert="(t) => insertAtDiceEffect(i, j, t)" />
             <button
               v-if="d.effects.length > 1"
               type="button"

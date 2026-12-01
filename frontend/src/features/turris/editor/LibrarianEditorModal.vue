@@ -57,6 +57,13 @@ const form = reactive({
   sheet: resolveSheet(props.librarian, props.librarian?.floorId ?? props.defaultFloorId),
 })
 
+/** 宿主核心书页（附加单位继承其私人词库）：随宿主选择实时变化。 */
+const hostSheet = computed<LibrarianSheet | null>(() => {
+  if (form.hostLibrarianId == null) return null
+  const host = props.librarians?.find((item) => item.id === form.hostLibrarianId)
+  return host ? parseSheet(host.sheet) : null
+})
+
 const saveError = ref<string | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 const cropOpen = ref(false)
@@ -90,6 +97,12 @@ function applyFormShape(): void {
   while (form.sheet.forms.length > count) form.sheet.forms.pop()
   for (let i = 0; i < form.sheet.forms.length; i++) {
     form.sheet.forms[i]!.name = multiForm.value ? formNames[i] ?? '' : ''
+  }
+  // 被动 variants 长度 = 形态数 - 1：截断形态时同步丢弃多余变体，
+  // 否则下次增形态会把已删形态的旧内容"复活"（QOL #7 顺带修正）。
+  for (const p of form.sheet.passives ?? []) {
+    if (!p.variants) continue
+    if (p.variants.length > count - 1) p.variants = p.variants.slice(0, count - 1)
   }
 }
 
@@ -414,7 +427,7 @@ function removePortrait(): void {
       </div>
     </div>
 
-    <LibrarianSheetEditor :sheet="form.sheet" />
+    <LibrarianSheetEditor :sheet="form.sheet" :host-sheet="hostSheet" />
 
     <PortraitCropModal
       v-if="cropOpen"

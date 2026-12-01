@@ -8,12 +8,16 @@ import { api } from '@/app/services/api'
 import { showToast } from '@/app/stores/toast'
 import cardIcon from '@/features/turris/assets/cardIcon.png'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
+import { privateTermFromMind, privateTermsFromMechanisms } from '@/features/turris/terms/privateTerms'
 import { formatToCss } from '@/features/turris/terms/format'
 import FloorEditorModal from './FloorEditorModal.vue'
 import AnomalyCodeLink from '@/app/pages/utility/shared/AnomalyCodeLink.vue'
 import LibrarianEditorModal from './LibrarianEditorModal.vue'
 import AnomalyEntityEditorModal from './AnomalyEntityEditorModal.vue'
 import { resolveCard, resolvePreview, resolveTermsText } from '@/app/theme/resolve'
+import CardCarousel from '@/app/pages/utility/turris/card/CardCarousel.vue'
+import CarouselNav from '@/app/pages/utility/turris/card/CarouselNav.vue'
+import MiniCard from '@/app/pages/utility/turris/card/MiniCard.vue'
 
 const floors = ref<Floor[]>([])
 const librarians = ref<Librarian[]>([])
@@ -168,9 +172,7 @@ function privateTermsOf(e: AnomalyEntity): PrivateTerm[] {
   return memoized(privateTermsMemo, e.id, e.sheet, () => {
     const list: PrivateTerm[] = []
     for (const p of anomalySheetOf(e)?.pages ?? []) {
-      for (const m of p.mechanisms) {
-        if (m.name && m.format) list.push({ name: m.name, format: m.format })
-      }
+      list.push(...privateTermsFromMechanisms(p.mechanisms))
     }
     return list
   })
@@ -179,6 +181,17 @@ function privateTermsOf(e: AnomalyEntity): PrivateTerm[] {
 /** 机制名的展示样式（无 format 时回退默认金色）。 */
 function mechNameStyle(m: Mechanism): Record<string, string> {
   return formatToCss(m.format ?? { color: '#e6c15a', bold: false, italic: false, underline: 'none' })
+}
+
+/* ---------- 异常实体 EGO 卡牌轮播（每个实体各自记一个下标，互不干扰） ---------- */
+const egoIndexMap = reactive(new Map<number, number>())
+function egoIndexOf(entityId: number): number {
+  return egoIndexMap.get(entityId) ?? 0
+}
+function egoGo(entityId: number, count: number, dir: 1 | -1): void {
+  if (count <= 1) return
+  const cur = egoIndexOf(entityId)
+  egoIndexMap.set(entityId, (cur + dir + count) % count)
 }
 
 function floorLabelOf(floorId: number | null): string {
@@ -362,8 +375,26 @@ async function removeLibrarian(l: Librarian): Promise<void> {
   }
 }
 
+/** 附加单位继承宿主私人词库：取宿主（正式单位）的解析后 sheet。 */
+function hostSheetOf(lib: Librarian): LibrarianSheet | null {
+  if (lib.hostLibrarianId == null) return null
+  const host = librarians.value.find((x) => x.id === lib.hostLibrarianId)
+  return host ? sheetOf(host) : null
+}
+
 function openPreview(l: Librarian): void {
   preview.value = { open: true, librarian: l }
+}
+function onPreviewClose(adapt?: number, hidden?: number): void {
+  const lib = preview.value.librarian
+  if (lib) {
+    const target = librarians.value.find((x) => x.id === lib.id)
+    if (target) {
+      if (adapt != null) target.portraitAdapt = adapt
+      if (hidden != null) target.showHiddenAttrs = hidden
+    }
+  }
+  preview.value = { open: false, librarian: null }
 }
 
 /* ---------- anomaly entity CRUD ---------- */
@@ -742,21 +773,46 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
                                 </span>
                                 <RenderedText :text="m.desc" :private-terms="privateTermsOf(e)" />
                               </p>
+                              <!-- 二级卡牌：书页效果产出的附加卡牌（小卡） -->
+                              <div v-if="p.cards?.length" class="epage-cards">
+                                <span class="epage-cards__label">关联卡牌</span>
+                                <div class="epage-cards__row">
+                                  <MiniCard v-for="(pc, pci) in p.cards" :key="pci" :card="pc" />
+                                </div>
+                              </div>
                             </div>
                           </div>
                           <div class="entity-col">
                             <p class="entity-col__title">
                               EGO卡牌
+                              <CarouselNav
+                                :index="egoIndexOf(e.id)"
+                                :count="anomalySheetOf(e)?.egoCards.length ?? 0"
+                                @prev="egoGo(e.id, anomalySheetOf(e)?.egoCards.length ?? 0, -1)"
+                                @next="egoGo(e.id, anomalySheetOf(e)?.egoCards.length ?? 0, 1)"
+                              />
                               <button class="btn btn--sm entity-edit-btn" @click="openEntityEdit(e)">✎ 编辑实体</button>
                             </p>
-                            <div v-for="(c, ci) in anomalySheetOf(e)?.egoCards ?? []" :key="ci" class="ego-wrap">
-                              <component :is="CardComponent" :card="c" cost-label="光芒" :render-terms="true" :private-terms="privateTermsOf(e)" />
-                              <div v-if="c.egoPassive && (c.egoPassive.name || c.egoPassive.effect)" class="ego-passive">
-                                <span class="ego-passive__label">EGO被动</span>
-                                <span class="ego-passive__name">{{ c.egoPassive.name }}</span>
-                                <span class="ego-passive__desc"><RenderedText :text="c.egoPassive.effect" :private-terms="privateTermsOf(e)" /></span>
-                              </div>
-                            </div>
+                            <CardCarousel
+                              v-if="(anomalySheetOf(e)?.egoCards.length ?? 0) > 0"
+                              :index="egoIndexOf(e.id)"
+                              :count="anomalySheetOf(e)?.egoCards.length ?? 0"
+                              tabindex="0"
+                              @keydown.left.prevent="egoGo(e.id, anomalySheetOf(e)?.egoCards.length ?? 0, -1)"
+                              @keydown.right.prevent="egoGo(e.id, anomalySheetOf(e)?.egoCards.length ?? 0, 1)"
+                            >
+                              <template #default="{ index }">
+                                <div v-if="anomalySheetOf(e)?.egoCards[index]" class="ego-wrap">
+                                  <component :is="CardComponent" :card="anomalySheetOf(e)!.egoCards[index]!" cost-label="光芒" :render-terms="true" :private-terms="privateTermsOf(e)" />
+                                  <div v-if="anomalySheetOf(e)!.egoCards[index]!.egoPassive && (anomalySheetOf(e)!.egoCards[index]!.egoPassive!.name || anomalySheetOf(e)!.egoCards[index]!.egoPassive!.effect)" class="ego-passive">
+                                    <span class="ego-passive__label">EGO被动</span>
+                                    <span class="ego-passive__name">{{ anomalySheetOf(e)!.egoCards[index]!.egoPassive!.name }}</span>
+                                    <span class="ego-passive__desc"><RenderedText :text="anomalySheetOf(e)!.egoCards[index]!.egoPassive!.effect" :private-terms="privateTermsOf(e)" /></span>
+                                  </div>
+                                </div>
+                              </template>
+                            </CardCarousel>
+                            <p v-else class="ego-empty">尚未收录 EGO 卡牌</p>
                           </div>
                         </div>
                       </div>
@@ -882,7 +938,8 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
       v-if="preview.open && preview.librarian"
       :librarian="preview.librarian"
       :roman="romanMap.get(preview.librarian.id) ?? ''"
-      @close="preview = { open: false, librarian: null }"
+      :host-sheet="hostSheetOf(preview.librarian)"
+      @close="onPreviewClose"
     />
   </div>
 </template>
@@ -1471,6 +1528,29 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
 }
 .epage__mech .mech-name {
   margin-right: 4px;
+}
+/* 二级卡牌（书页附加卡牌）：小卡横排，点不开放大——编辑器内以看结构为主 */
+.epage-cards {
+  margin: 6px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid rgba(230, 91, 91, 0.45);
+}
+.epage-cards__label {
+  display: block;
+  margin-bottom: 4px;
+  color: rgba(230, 91, 91, 0.9);
+  font-size: 11px;
+  font-family: var(--font-kai);
+}
+.epage-cards__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ego-empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--color-ink-faint, #8a8478);
 }
 .ego-wrap {
   /* EGO 卡牌在右侧容器内水平居中；EGO被动条保持全宽 */

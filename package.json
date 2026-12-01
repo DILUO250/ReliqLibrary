@@ -8,16 +8,25 @@
     "backend",
     "shared"
   ],
+  "engines": {
+    "node": "^22.0.0"
+  },
   "scripts": {
+    "start": "start.bat",
+    "node:check": "node scripts/node-guard.mjs --verbose",
     "dev:backend": "npm run dev --workspace backend",
     "dev:frontend": "npm run dev --workspace frontend",
     "build:frontend": "npm run build --workspace frontend",
-    "build:backend": "npm run build --workspace backend",
+    "build:backend": "node scripts/node-guard.mjs && npm run build --workspace backend",
     "preview": "npm run build --workspace frontend && npm run preview --workspace frontend",
     "type-check": "npm run type-check --workspace frontend && npm run type-check --workspace backend",
-    "seed:reset": "npm run seed:reset --workspace backend",
-    "export:snapshot": "npm run export:snapshot --workspace backend",
-    "audit:art": "npm run audit:art --workspace backend",
-    "import:terms": "npm run import:terms --workspace backend"
+    "seed:reset": "node scripts/node-guard.mjs && npm run seed:reset --workspace backend",
+    "export:snapshot": "node scripts/node-guard.mjs && npm run export:snapshot --workspace backend",
+    "audit:art": "node scripts/node-guard.mjs && npm run audit:art --workspace backend",
+    "import:terms": "node scripts/node-guard.mjs && npm run import:terms --workspace backend",
+    "migrate:flavor": "node scripts/node-guard.mjs && npm run migrate:flavor --workspace backend",
+    "migrate:flavor-block": "node scripts/node-guard.mjs && npm run migrate:flavor-block --workspace backend",
+    "migrate:forms": "node scripts/node-guard.mjs && npm run migrate:forms --workspace backend",
+    "migrate:drop-legacy-mech": "node scripts/node-guard.mjs && npm run migrate:drop-legacy-mech --workspace backend"
   }
 }

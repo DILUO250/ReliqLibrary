@@ -216,6 +216,22 @@ DELETE 钩子会在删父行前 `UPDATE <子表> SET <fk> = NULL WHERE <fk> = ?`
 
 **合成词（渲染拼接）**：未收录的引号词会尝试拆成「词缀 + 词根」，格式一律取**词根**（`基础状态` 分区）的 format。词缀有三个来源：`机制类状态`、`基础骰子`（这两类受 `terms/compound.ts` 的 `MECH_AXES`/`DICE_AXES` 轴清单约束，供插入面板「专项状态」弹窗使用），以及 **`基础数值` 隐藏区（`term_sections.id = 12`，`visible = 0`）**——隐藏区词缀**不受轴清单限制**，凡 `基础状态` 里的词根都能拼（例：“火元素伤害易损” = 受到的火元素伤害+X*10%）。隐藏区词条本身仍是显式词条（“火元素伤害”照常命中自己的 format = 属性色），组合解析只在显式查表落空时兜底。新增/改名分区时**必须**同步 `renderer.ts` 的 `HIDDEN_AFFIX_SECTION` 常量。
 
+**引注字形单一源（必须，2026-11）**：正文的 5 类引注字形只在 `shared/src/marks.ts` 定义一次——四类三重引注 `『『『』』』`/`「「「」」」`/`〈〈〈〉〉〉`/`【【【】】】`（`ZONE_REF_MARKS`）与风味文本 `'''…'''`（`FLAVOR_MARK`）。渲染器（`terms/tokens.ts`）与插入器（`editor/MarkInserter.vue`）都从这里取，**禁止**在别处写字面量。
+
+**风味文本两套语法（必须，2026-11 二次改版）**：旧的单层单引号 `‘…’` 引注**已退役**（与行内强调引号同形，正文出现一个 `’` 就误判），`‘’` 退回普通标点。现行语法按记号分流，**不靠字数或换行去猜**：
+
+| | 记号 | 形态 | 约束 |
+|---|---|---|---|
+| 短文本 | `'''…'''` | 行内，一行一句 | 必须**本行内**闭合；跨行即判为无效，退回普通文本 |
+| 长文本 | `/* … */` | 块级 | 可跨任意多行；内容 trim，内部换行原样保留 |
+
+- 字形单一源：`shared/src/marks.ts` 的 `FLAVOR_MARK` / `FLAVOR_BLOCK_MARK`；`terms/tokens.ts` 是纯切分器（不 import Pinia，可在 node 里跑全库回归），`renderer.ts` 只做 token→Seg 的查表与缓存。
+- 渲染：短文本 = `inline` + 🗨️ + `.rt-ico` 的 2px 间距 + 斜体 + `--ref-quote`（与其它引注同一套间距规则，**禁止**另造固定宽度容器）；长文本 = 图标独占首行（`display:block`）+ 正文块（`display:block; white-space:pre-wrap`），两者同块同左缘，因此第 2 行起天然与首行对齐，**不需要 padding / text-indent / 测量**。
+- 未闭合记号一律退化为可见普通文本，绝不吞后文；插入入口是 `MarkInserter` 的「风味（短）」与「风味块（长）」两项。
+- 旧数据迁移：`npm run migrate:flavor`（`‘…’` → `'''…'''`，已执行）与 `npm run migrate:flavor-block`（`'''…'''` → `/* … */`，已执行）；两者都默认 dry-run，`--apply` 才写库并自动备份 + 出人工核验清单。
+
+**段渲染单一源（必须，2026-11）**：所有段（text / term / unknown / ref / flavor）只由 `app/pages/utility/turris/terms/TermSegs.vue` 渲染一份。三套主题的 `RenderedText.vue` 是**薄壳**（只留索引就绪双态 + 悬浮交互），词条悬浮面板 `TermTipCard.vue` 的描述行也直接复用 `TermSegs`（`hoverable=false`）。**禁止**再为面板或某个视图手写第二套 mini 渲染——面板里风味/阵营/单位渲染不出来正是这么来的。主题差异只允许用 CSS 变量（`--rt-ref-*` 默认档 + `light` 浅底档；卡面 `refPalette` 的 `--ref-*` 内联变量优先级更高）。
+
 ### 4.4 展示层常量 vs 领域数据（应当区分）
 
 - 配色/布局等纯展示层常量（如 `features/turris/terms/tagStyles.ts` 的 `TAG_STYLES` 状态标签→颜色映射、`styles/tokens.css` 的全局设计 token）可保留为前端静态文件。
@@ -258,6 +274,7 @@ DELETE 钩子会在删父行前 `UPDATE <子表> SET <fk> = NULL WHERE <fk> = ?`
 
 ```bash
 # 开发（均在仓库根目录执行）
+npm run node:check           # 环境自检：Node 22.x + better-sqlite3 原生模块能否加载（换设备必跑）
 npm run dev:backend          # tsx watch backend/src/server.ts（默认 0.0.0.0:3000，局域网可访问，写操作需 token）
 npm run dev:frontend         # vite（0.0.0.0:4290，/api 代理到后端）
 npm start                    # 或双击 start.bat（自动安装依赖 + 开两个窗口）
@@ -309,3 +326,28 @@ npm run audit:art            # 只读扫描 art/ 孤儿，生成报告（不删�
 | 删除/替换 `art/turris/systems/` 下的静态表格图 | 先对照 `shared/src/battleMechanics.ts` 的 `MECHANICS_IMAGES` |
 
 每一条都曾真实出现过。别让它们复活。
+
+---
+
+## 9. 运行环境与原生模块（必须）
+
+后端的 `better-sqlite3`（SQLite）与 `sharp`（缩略图）都是**原生模块**：`node_modules` 里的 `.node` 二进制绑定编译时 Node 的 `NODE_MODULE_VERSION`。项目依赖整包拷到新设备后，只要新设备默认 `node -v` 的主版本变了，进程照样能起来、`/api/health` 也回 200，但**任何读库接口都 500 `ERR_DLOPEN_FAILED`**，前端首页显示「馆藏脉络 · 本机服务未连接」。这不是数据损坏，是 ABI 对不上。
+
+### 9.1 版本基线（必须）
+
+- 项目运行环境固定为 **Node 22.x**（仓库根 `.nvmrc` = `22.20.0`，根/后端 `package.json` 的 `engines.node` = `^22.0.0`）。原生二进制按 Node 22 编译，**禁止**在没有重建原生模块的情况下用其它主版本的 Node 启动后端。
+- 想在新 Node 上跑，只有一条合法路径：重建原生模块（`npm rebuild better-sqlite3`，需要编译环境），并同步更新 `engines`、`.nvmrc`、本规范与 `AGENTS.md` 的基线说明。
+
+### 9.2 启动路径（必须）
+
+- **`start.bat` 是唯一的推荐入口**：它检测 `node -v`，不是 22.x 就到 nvm-windows 的 `v22.*` 目录里找一份临时前置进 `PATH`，然后跑 `scripts/node-guard.mjs` 自检，不通过直接中止（不允许"带着 500 硬跑"）。脚本编码为 **UTF-8 无 BOM + CRLF + 首行 `chcp 65001`**，改它时三样都别动。
+- 手动启动前先 `npm run node:check`。判定标准不是版本号好看，而是**真的 `require('better-sqlite3')` 并 `new Database(':memory:')` 成功**。
+- `backend/src/db/index.ts` 打开数据库时会把 ABI 错误翻译成一句能看懂的报错；`server.ts` 启动即调用一次 `getDb()`，失败只记 `error` 日志但不阻断 listen（便于只查静态路由）。启动日志出现 `[db] SQLite 已就绪` 才算后端真就绪。
+
+### 9.3 新设备迁移清单（应当）
+
+1. `npm run node:check` → 不通先按提示切 Node 22，再重跑。
+2. `backend/data/library.db` 是权威数据，**必须整包连 `-wal`/`-shm` 一起搬**（或搬前先正常关停后端，让 WAL checkpoint 落盘）；只搬 `.db` 会丢最后一次会话的写入。
+3. 迁移后跑一次 `npm run export:snapshot`，让 `db-snapshot.json` 与库对齐；`library.db.bak-*` 是历史备份，别当权威源。
+4. 端口冲突（`EADDRINUSE`）先查 `netstat -ano | findstr :3000`，别靠改端口绕——前端 Vite 代理与 `FRONTEND_URL` 都写死 3000/4290。
+

@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3'
+import { FIELD_SEED } from '@rtl/shared'
 
 const DDL = `
 CREATE TABLE IF NOT EXISTS floors (
@@ -34,6 +35,7 @@ CREATE TABLE IF NOT EXISTS librarians (
   portrait TEXT DEFAULT '',
   portraitPreview TEXT DEFAULT '',
   portraitAdapt INTEGER DEFAULT 1,
+  showHiddenAttrs INTEGER DEFAULT 0,
   sortOrder INTEGER DEFAULT 0
 );
 
@@ -253,6 +255,20 @@ CREATE TABLE IF NOT EXISTS term_entries (
   sortOrder INTEGER DEFAULT 0
 );
 
+-- 字段字典：名字里「字段 :: 实例」写法用到的公共字段（13 条，启动时按 FIELD_SEED 自动补齐）。
+-- 只是「颜色 / 图标 / 简介」的资料表，不约束任何数据；私人字段不进这张表。
+CREATE TABLE IF NOT EXISTS field_entries (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  key TEXT UNIQUE NOT NULL,
+  name TEXT UNIQUE NOT NULL,
+  grp TEXT DEFAULT '',
+  summary TEXT DEFAULT '',
+  rule TEXT DEFAULT '',
+  color TEXT DEFAULT '',
+  icon TEXT DEFAULT '',
+  sortOrder INTEGER DEFAULT 0
+);
+
 -- 术语字典修改历史（48 小时滚动窗口）：词典页「管理员面板 → 修改历史」的数据源。
 -- 刻意不进 TABLES —— 它是运行时审计日志，不参与 db-snapshot.json 全表快照，
 -- 也没有通用 CRUD 路由；过期由 db/termHistory.ts 的 pruneTermHistory() 清理。
@@ -375,6 +391,8 @@ export function migrate(db: Database.Database): void {
   ensureColumn(db, 'librarians', 'stars', 'INTEGER DEFAULT 0')
   // 立绘异形适配开关：1 = 启用异形适配，0 = 原版强行适配（contain）。默认开。
   ensureColumn(db, 'librarians', 'portraitAdapt', 'INTEGER DEFAULT 1')
+  // 隐藏属性显示开关：1 = 显示隐藏属性，0 = 关闭（默认）。按单位持久化。
+  ensureColumn(db, 'librarians', 'showHiddenAttrs', 'INTEGER DEFAULT 0')
   db.exec('CREATE INDEX IF NOT EXISTS idx_librarians_host ON librarians(hostLibrarianId)')
   ensureColumn(db, 'term_entries', 'hasParam', 'INTEGER DEFAULT 0')
   ensureColumn(db, 'anomalies', 'report', "TEXT DEFAULT ''")
@@ -388,6 +406,17 @@ export function migrate(db: Database.Database): void {
   dropColumn(db, 'pvz_plants', 'family')
   dropColumn(db, 'pvz_plants', 'wikiThumb')
   dropColumn(db, 'energy_records', 'expeditionId')
+  seedFields(db)
+}
+
+/** 字段字典补种：13 个公共字段按 key 逐条 INSERT OR IGNORE（已有的行不动，可随意在后台改颜色/简介）。 */
+function seedFields(db: Database.Database): void {
+  const insert = db.prepare(
+    'INSERT OR IGNORE INTO field_entries (key, name, grp, summary, rule, color, icon, sortOrder) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  )
+  for (const f of FIELD_SEED) {
+    insert.run(f.key, f.name, f.grp, f.summary, f.rule, f.color, f.icon, f.sortOrder)
+  }
 }
 
 export const TABLES = [
@@ -413,6 +442,7 @@ export const TABLES = [
   'lore_entries',
   'term_sections',
   'term_entries',
+  'field_entries',
   'pvz_plants',
   'pvz_keywords',
   'external_projects',

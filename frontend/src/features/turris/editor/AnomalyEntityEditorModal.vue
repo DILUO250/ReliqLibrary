@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive } from 'vue'
-import type { AnomalyEntity, AnomalySheet, EgoCard, Mechanism, TermFormat } from '@rtl/shared'
+import type { AnomalyEntity, AnomalySheet, BattleCard, EgoCard, Mechanism, TermFormat } from '@rtl/shared'
 import {
   ANOMALY_ENTITY_PAGE_MAX,
   emptyEgoCard,
   emptyAnomalyPage,
   emptyAnomalySheet,
+  emptyPageCard,
   normalizeCard,
   parseAnomalySheet,
   BATTLE_SYSTEMS,
@@ -13,11 +14,15 @@ import {
 import Modal from './Modal.vue'
 import CardEditor from './CardEditor.vue'
 import FormatEditor from './FormatEditor.vue'
-import TermInserter from './TermInserter.vue'
+import MarkInserter from './MarkInserter.vue'
+import TermEmojiPicker from './TermEmojiPicker.vue'
+import TermMarkIcon from '@/app/pages/utility/turris/terms/TermMarkIcon.vue'
 import { formatToCss } from '@/features/turris/terms/format'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
+import { privateTermFromMind, privateTermsFromMechanisms } from '@/features/turris/terms/privateTerms'
 import { ensureTermIndex } from '@/features/turris/terms/renderer'
 import { useTermsStore } from '@/features/turris/store/terms'
+import FieldNameHint from '@/features/turris/fields/FieldNameHint.vue'
 
 const props = defineProps<{
   entity: AnomalyEntity | null
@@ -81,9 +86,7 @@ const mechTypes = computed(
 function editorPrivateTerms(): PrivateTerm[] {
   const list: PrivateTerm[] = []
   for (const p of form.sheet.pages) {
-    for (const m of p.mechanisms) {
-      if (m.name && m.format) list.push({ name: m.name, format: m.format })
-    }
+    list.push(...privateTermsFromMechanisms(p.mechanisms))
   }
   return list
 }
@@ -127,6 +130,64 @@ type TermFormatOf = NonNullable<Mechanism['format']>
 function insertAtPageEffect(i: number, text: string): void {
   const p = form.sheet.pages[i]
   if (p) p.effect += text
+}
+
+/* ---------- 二级卡牌（书页内附加卡牌：预览按小卡渲染，结构与常规卡牌一致） ---------- */
+// 折叠账本：只有展开的那张才挂 CardEditor —— 一页挂 3 个完整编辑器会把弹窗撑爆。
+const openCardKeys = reactive(new Set<string>())
+function cardKey(pageIndex: number, cardIndex: number): string {
+  return `${pageIndex}:${cardIndex}`
+}
+function isCardOpen(pageIndex: number, cardIndex: number): boolean {
+  return openCardKeys.has(cardKey(pageIndex, cardIndex))
+}
+function toggleCard(pageIndex: number, cardIndex: number): void {
+  const key = cardKey(pageIndex, cardIndex)
+  if (openCardKeys.has(key)) openCardKeys.delete(key)
+  else openCardKeys.add(key)
+}
+function addPageCard(pageIndex: number): void {
+  const page = form.sheet.pages[pageIndex]
+  if (!page) return
+  page.cards = page.cards ?? []
+  page.cards.push(emptyPageCard())
+  openCardKeys.add(cardKey(pageIndex, page.cards.length - 1))
+}
+function removePageCard(pageIndex: number, cardIndex: number): void {
+  const page = form.sheet.pages[pageIndex]
+  if (!page?.cards) return
+  page.cards.splice(cardIndex, 1)
+  openCardKeys.delete(cardKey(pageIndex, cardIndex))
+}
+function duplicatePageCard(pageIndex: number, cardIndex: number): void {
+  const list = form.sheet.pages[pageIndex]?.cards
+  const source = list?.[cardIndex]
+  if (!list || !source) return
+  const clone = JSON.parse(JSON.stringify(source)) as BattleCard
+  list.splice(cardIndex + 1, 0, clone)
+  openCardKeys.add(cardKey(pageIndex, cardIndex + 1))
+}
+function movePageCard(pageIndex: number, cardIndex: number, dir: -1 | 1): void {
+  const list = form.sheet.pages[pageIndex]?.cards
+  if (!list) return
+  const j = cardIndex + dir
+  if (j < 0 || j >= list.length) return
+  const [card] = list.splice(cardIndex, 1)
+  if (card) list.splice(j, 0, card)
+}
+
+/* ---------- 二级卡牌：卡名染色（自由取色，与特殊机制同构） ---------- */
+// 默认**不启用**：不写 nameFormat 就是卡面原色，避免打开编辑器就把所有卡刷成金色。
+function setCardNameFormat(card: BattleCard, on: boolean): void {
+  if (!on) {
+    card.nameFormat = undefined
+    return
+  }
+  card.nameFormat = { color: '#e6c15a', bold: false, italic: false, underline: 'none' }
+}
+function cardNameFormat(card: BattleCard): TermFormat {
+  if (!card.nameFormat) card.nameFormat = { color: '#e6c15a', bold: false, italic: false, underline: 'none' }
+  return card.nameFormat
 }
 
 /* ---------- EGO 卡牌 ---------- */
@@ -221,7 +282,7 @@ function submit(): void {
         <div class="effect-field">
           <label>效果</label>
           <textarea v-model="p.effect" rows="2" class="auto-grow" placeholder="【选择一名司书】…" @input="autoGrow"></textarea>
-          <TermInserter @insert="(t: string) => insertAtPageEffect(i, t)" />
+          <MarkInserter @insert="(t: string) => insertAtPageEffect(i, t)" />
         </div>
         <div class="mech-field">
           <div class="mech-field__head">
@@ -231,23 +292,75 @@ function submit(): void {
           <div v-for="(m, mi) in p.mechanisms" :key="mi" class="mech-item">
             <div class="mech-item__head">
               <input v-model="m.name" placeholder="机制名称" class="mech-item__name" />
+              <FieldNameHint :name="m.name" />
               <input v-model="m.stack" placeholder="层数" class="mw-sm" />
               <select v-model="m.type" class="mw-lg">
                 <option value="">分类</option>
                 <option v-for="t in mechTypes" :key="t" :value="t">{{ t }}</option>
               </select>
+              <TermEmojiPicker v-model="m.emoji" />
               <button type="button" class="mini" @click="duplicateMechanism(i, mi)">复制</button>
               <button type="button" class="x" @click="removeMechanism(i, mi)">×</button>
             </div>
             <div class="mech-item__desc">
               <textarea v-model="m.desc" rows="2" class="auto-grow" placeholder="机制描述（可用「插入术语」）" @input="autoGrow"></textarea>
-              <TermInserter @insert="(t: string) => insertAtMechanismDesc(i, mi, t)" />
+              <MarkInserter @insert="(t: string) => insertAtMechanismDesc(i, mi, t)" />
             </div>
             <div class="mech-item__format">
-              <span class="mech-preview" :style="formatToCss(mechFormat(m))">{{ m.name || '机制名' }}</span>
+              <span class="mech-preview" :style="formatToCss(mechFormat(m))"><TermMarkIcon :emoji="m.emoji" :dot="false" />{{ m.name || '机制名' }}</span>
               <FormatEditor :format="mechFormat(m)" />
             </div>
           </div>
+        </div>
+
+        <!-- 二级卡牌：书页效果产出的附加卡牌，预览里按小卡渲染 -->
+        <div class="card-field">
+          <div class="mech-field__head">
+            <label><span class="sq">🎴</span> 二级卡牌（0~n 张 · 预览按小卡渲染）</label>
+            <button type="button" class="mini" @click="addPageCard(i)">＋ 添加卡牌</button>
+          </div>
+          <div v-for="(c, ci) in p.cards ?? []" :key="ci" class="page-card-item">
+            <div class="page-card-item__head">
+              <button type="button" class="page-card-item__toggle" @click="toggleCard(i, ci)">
+                <span class="page-card-item__arrow">{{ isCardOpen(i, ci) ? '▾' : '▸' }}</span>
+                <span class="page-card-item__name">{{ c.name || '（未命名卡牌）' }}</span>
+                <span class="page-card-item__meta">{{ c.cost }} 费 · {{ c.type || '未分类' }}</span>
+              </button>
+              <button type="button" class="mini" :disabled="ci === 0" @click="movePageCard(i, ci, -1)">↑</button>
+              <button type="button" class="mini" :disabled="ci === (p.cards?.length ?? 0) - 1" @click="movePageCard(i, ci, 1)">↓</button>
+              <button type="button" class="mini" @click="duplicatePageCard(i, ci)">复制</button>
+              <button type="button" class="x" @click="removePageCard(i, ci)">×</button>
+            </div>
+            <!-- 卡名染色：与特殊机制同构的自由取色；只染卡名，类型色不变 -->
+            <div class="page-card-item__name">
+              <label class="name-toggle">
+                <input
+                  type="checkbox"
+                  :checked="!!c.nameFormat"
+                  @change="setCardNameFormat(c, ($event.target as HTMLInputElement).checked)"
+                />
+                卡名染色
+              </label>
+              <template v-if="c.nameFormat">
+                <span class="name-preview" :style="formatToCss(cardNameFormat(c), false)">{{ c.name || '卡牌名称' }}</span>
+                <FormatEditor :format="cardNameFormat(c)" />
+              </template>
+            </div>
+            <div v-if="isCardOpen(i, ci)" class="page-card-item__editor">
+              <CardEditor
+                :card="c"
+                cost-label="费用"
+                :render-terms="true"
+                :private-terms="editorPrivateTerms()"
+                :prefixes="BATTLE_SYSTEMS.lob.cardPrefixes"
+                @duplicate="duplicatePageCard(i, ci)"
+                @remove="removePageCard(i, ci)"
+              />
+            </div>
+          </div>
+          <p v-if="!(p.cards && p.cards.length)" class="hint">
+            书页效果若会发放附加卡牌（如蕾蒂希娅「礼物」），在这里建卡，并把原来那条同名机制删掉。
+          </p>
         </div>
       </div>
     </div>
@@ -272,7 +385,7 @@ function submit(): void {
             <label>EGO被动 · 描述</label>
             <input v-model="c.egoPassive!.effect" placeholder="如：卡牌降低的费用可以跨舞台继承" />
           </div>
-          <TermInserter @insert="(t: string) => insertAtEgoPassive(i, t)" />
+          <MarkInserter @insert="(t: string) => insertAtEgoPassive(i, t)" />
         </div>
       </div>
     </div>
@@ -433,6 +546,80 @@ function submit(): void {
 }
 .mech-field__head label {
   font-size: 12.5px;
+}
+/* 二级卡牌编辑块：与特殊机制同栏位、同密度；默认折叠成一行摘要 */
+.card-field {
+  margin-top: 10px;
+  border-left: 3px solid rgba(230, 91, 91, 0.5);
+  padding: 6px 10px;
+  background: rgba(230, 91, 91, 0.04);
+  border-radius: var(--radius);
+}
+.page-card-item {
+  margin-top: 8px;
+  border: var(--bd-w) var(--bd-style) var(--bd-color);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.page-card-item__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+}
+.page-card-item__toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.page-card-item__arrow {
+  color: var(--accent);
+  font-size: 11px;
+}
+.page-card-item__name {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.page-card-item__meta {
+  color: var(--color-ink-faint);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.page-card-item__editor {
+  padding: 4px 10px 10px;
+  border-top: var(--bd-w) var(--bd-style) var(--bd-color);
+}
+.page-card-item__name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 10px 8px;
+  border-top: var(--bd-w) var(--bd-style) var(--bd-color);
+}
+.name-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-ink-dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.name-preview {
+  min-width: 4em;
+  padding: 2px 8px;
+  border: var(--bd-w) var(--bd-style) var(--bd-color);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  font-size: 14px;
 }
 .sq {
   color: var(--accent);

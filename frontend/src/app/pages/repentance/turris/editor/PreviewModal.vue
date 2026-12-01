@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { Librarian, Mechanism, BattleCard } from '@rtl/shared'
+import type { Librarian, LibrarianSheet, Mechanism, BattleCard } from '@rtl/shared'
 import {
   parseSheet,
   BATTLE_SYSTEMS,
@@ -8,15 +8,22 @@ import {
   elementAttributeDisplay,
   elementIconUrl,
   passiveForForm,
+  formMechanisms,
+  formAttributes,
 } from '@rtl/shared'
 import VisualCard from '../card/Card.vue'
+import StatGlyph from '../components/StatGlyph.vue'
 import RenderedText from '../terms/RenderedText.vue'
+import TermMarkIcon from '@/app/pages/utility/turris/terms/TermMarkIcon.vue'
+import FieldText from '@/features/turris/fields/FieldText.vue'
 import { TAG_STYLES } from '@/features/turris/terms/tagStyles'
 import type { TermFormat } from '@rtl/shared'
 import { formatToCss } from '@/features/turris/terms/format'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
+import { collectPrivateTerms } from '@/features/turris/terms/privateTerms'
 import LibrarianStars from '@/app/pages/utility/turris/components/LibrarianStars.vue'
 import { api } from '@/app/services/api'
+import { renderLibrarianMarkdown, downloadMarkdown } from '@/features/turris/export/floorExport'
 
 function tagStyle(type: string): Record<string, string> {
   const f: TermFormat =
@@ -31,8 +38,32 @@ function mindNameStyle(mind: { name: string; format?: TermFormat }): Record<stri
   return mind.format ? formatToCss(mind.format) : {}
 }
 
-const props = defineProps<{ librarian: Librarian; roman: string }>()
-const emit = defineEmits<{ (e: 'close', portraitAdapt?: number): void }>()
+const props = defineProps<{
+  librarian: Librarian
+  roman: string
+  /** 宿主核心书页：附加单位继承宿主的私人词库（渲染与悬浮面板用） */
+  hostSheet?: LibrarianSheet | null
+  /** 全量司书（个人导出时解析宿主名用；可选） */
+  allLibrarians?: Librarian[]
+}>()
+const emit = defineEmits<{ (e: 'close', portraitAdapt?: number, showHiddenAttrs?: number): void }>()
+
+/** 个人导出：生成该司书的 Markdown 并下载（文件名 = 司书名）。 */
+const exporting = ref(false)
+async function exportLibrarian(): Promise<void> {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    let all = props.allLibrarians
+    if (!all) {
+      all = (await api.list<Librarian>('librarians')).filter((l) => l.department === 'turris')
+    }
+    const md = renderLibrarianMarkdown(props.librarian, all)
+    downloadMarkdown(props.librarian.name || '未命名司书', md)
+  } finally {
+    exporting.value = false
+  }
+}
 
 const sheet = computed(() => parseSheet(props.librarian.sheet))
 const system = computed(() => (sheet.value ? BATTLE_SYSTEMS[sheet.value.battleSystem] : undefined))
@@ -41,6 +72,24 @@ const activeForm = computed(() => sheet.value?.forms?.[activeFormIndex.value] ??
 const isMultiForm = computed(() => (sheet.value?.forms?.length ?? 1) >= 2)
 const FORM_ROMAN = ['I', 'II', 'III', 'IV']
 const resist = computed(() => activeForm.value?.resist)
+
+/** 当前形态的特殊机制（多形态 QOL #7：机制按形态独立存储）。 */
+const activeMechanisms = computed<Mechanism[]>(() => {
+  const s = sheet.value
+  if (!s) return []
+  return formMechanisms(s, activeFormIndex.value)
+})
+
+/** 切换形态时的整体过渡（不重建 DOM，只做淡入 + 位移）。 */
+const swapping = ref(false)
+let swapTimer: ReturnType<typeof setTimeout> | null = null
+watch(activeFormIndex, () => {
+  swapping.value = true
+  if (swapTimer) clearTimeout(swapTimer)
+  swapTimer = setTimeout(() => {
+    swapping.value = false
+  }, 230)
+})
 
 /** 草稿口径：抗性以 ×倍率 显示。 */
 function resistValue(v: number | undefined): string {
@@ -57,8 +106,8 @@ const passiveItems = computed(() => {
   })
 })
 
-/** 词条详情大窗：null = 关闭。 */
-const detail = ref<null | { kicker: string; name: string; sub: string; style: Record<string, string>; text: string }>(null)
+/** 词条详情大窗：null = 关闭。`emoji` = 私人机制选定的分类图标（标题行用）。 */
+const detail = ref<null | { kicker: string; name: string; emoji?: string; sub: string; style: Record<string, string>; text: string }>(null)
 function openPassive(p: { num: number; name: string; effect: string }) {
   detail.value = {
     kicker: `PASSIVE ${String(p.num).padStart(2, '0')} / 被动能力`,
@@ -75,6 +124,7 @@ function openMech(m: Mechanism, i: number) {
   detail.value = {
     kicker: `MECHANISM ${String(i + 1).padStart(2, '0')} / 特殊机制`,
     name: m.name,
+    emoji: m.emoji,
     sub: parts.join(' · '),
     style: mechNameStyle(m),
     text: m.desc ?? '',
@@ -102,6 +152,7 @@ onMounted(() => window.addEventListener('keydown', onKeydown))
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown)
   document.body.style.overflow = ''
+  if (swapTimer) clearTimeout(swapTimer)
 })
 
 /* ---------- 系统机制区（沿用现有逻辑：理智/EGO/心、RHD、PKM） ---------- */
@@ -131,11 +182,48 @@ const rhdMagicResist = computed(() => {
   return typeof v === 'number' && Number.isFinite(v) ? String(v) : '—'
 })
 
-/** 显示/关闭隐藏属性的开关（默认勾选）。 */
-const showHidden = ref(true)
+/** 显示/关闭隐藏属性的开关（默认关闭；从单位持久化值 showHiddenAttrs 读取）。 */
+const showHidden = ref(props.librarian.showHiddenAttrs === 1)
+
+/**
+ * 基础数值面板副项（12.1 · 方案 F）：重量 / 失衡抗性 / [RHD 法术抗性] / 速度区间。
+ * - 速度区间恒为整行（full），吸收列数余数，任何组合都不留空格；
+ * - 法术抗性为系统专属（ghost → 虚线边框），缺失时不占位，面板自动落到两列；
+ * - 副项 ≥4 时面板升三列（模板按 statChips.length 判定，新增属性只需往数组里加一项）。
+ */
+type StatChip = {
+  key: string
+  icon: string
+  label: string
+  value: string
+  valueTail?: string
+  full?: boolean
+  ghost?: boolean
+}
+const statChips = computed<StatChip[]>(() => {
+  const f = activeForm.value
+  const list: StatChip[] = [
+    { key: 'weight', icon: 'weight', label: '重量', value: String(f?.weight ?? '—') },
+    { key: 'stagger', icon: 'stagger', label: '失衡抗性', value: String(f?.stagger ?? '—') },
+  ]
+  if (rhdMagicResist.value != null) {
+    list.push({ key: 'ward', icon: 'ward', label: '法术抗性', value: rhdMagicResist.value, ghost: true })
+  }
+  list.push({
+    key: 'speed',
+    icon: 'speed',
+    label: '速度区间',
+    value: String(f?.speedMin ?? '—'),
+    valueTail: String(f?.speedMax ?? '—'),
+    full: true,
+  })
+  return list
+})
 
 /** 单位元素属性（过滤留空，返回真实属性 0~2 个）。 */
-const unitAttrs = computed(() => elementAttributeDisplay(sheet.value?.systemData?.attributes))
+const unitAttrs = computed(() =>
+  elementAttributeDisplay(sheet.value ? formAttributes(sheet.value, activeFormIndex.value) : []),
+)
 
 /** 非 BASE/PKM 单位的元素属性被归类为「隐藏属性」。 */
 const attrsAreHidden = computed(() => {
@@ -149,13 +237,8 @@ const showAttrs = computed(() => !attrsAreHidden.value || showHidden.value)
 const privateTerms = computed<PrivateTerm[]>(() => {
   const s = sheet.value
   if (!s) return []
-  const list: PrivateTerm[] = []
-  for (const m of s.mechanisms) {
-    if (m.name && m.format) list.push({ name: m.name, format: m.format })
-  }
-  const mind = s.systemData?.mind
-  if (mind?.name && mind.format) list.push({ name: mind.name, format: mind.format })
-  return list
+  // 多形态 QOL #7：私人字典随形态切换（心保持共享）。
+  return collectPrivateTerms(s, props.hostSheet, activeFormIndex.value)
 })
 
 /* ---------- 卡组区：按系统 deckZones 分区，每行固定三张，尺寸随根元素自适应 ---------- */
@@ -185,10 +268,10 @@ onBeforeUnmount(() => {
 })
 
 /* 卡组固定三列：列宽随容器自适应（1fr），卡内元素由 VisualCard 按自身宽度等比缩放。
-   观察对象为整个卡组滚动容器（各卡区同宽，一份观察即可），预留滚动条宽度。 */
+   观察对象为右栏滚动容器（G 版唯一滚动容器），卡宽锚定右栏宽度、不再锚定视口。 */
 const DECK_GAP = 14
 const SCROLLBAR_ALLOWANCE = 12
-const deckEl = ref<HTMLElement | null>(null)
+const scrollEl = ref<HTMLElement | null>(null)
 const deckWidth = ref(0)
 let deckResize: ResizeObserver | null = null
 const deckCardWidth = computed(() =>
@@ -199,13 +282,60 @@ onMounted(() => {
     deckWidth.value = Math.floor(entries[0]?.contentRect.width ?? 0)
   })
 })
-watch(deckEl, (el) => {
+watch(scrollEl, (el) => {
   if (el) deckResize?.observe(el)
 })
 onBeforeUnmount(() => {
   deckResize?.disconnect()
   deckResize = null
 })
+
+/* ---------- 右缘目录：scroll-spy + 平滑跳转（G 版长页） ----------
+   注意：跳转只滚容器，绝不重建 DOM —— 重建会让 scrollTop 归零，
+   观感就是「先弹回顶部再滑下去」。 */
+const SEC_IDS = ['sec-deck', 'sec-passive', 'sec-mech'] as const
+const activeSec = ref<string>('sec-deck')
+let spyLock = 0
+
+function sectionTop(el: HTMLElement, sec: HTMLElement): number {
+  return sec.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop
+}
+
+function onScroll(): void {
+  const el = scrollEl.value
+  if (!el) return
+  // 跳转期间锁定高亮，避免平滑滚动途中的中间位置把标记甩回去
+  if (Date.now() < spyLock) return
+  const probe = el.scrollTop + 120
+  let active: string = SEC_IDS[0]
+  for (const id of SEC_IDS) {
+    const sec = el.querySelector<HTMLElement>('#' + id)
+    if (!sec) continue
+    if (sectionTop(el, sec) - 120 <= probe) active = id
+  }
+  activeSec.value = active
+}
+
+/**
+ * 跳到指定区段。
+ * 卡面/字体是陆续渲染的，点击瞬间的 scrollHeight 往往比最终值小，
+ * 目标位置会被底部 clamp 掉 —— 所以按 260/620/1100ms 多次校准落点。
+ * 全程只滚容器、不重建 DOM（重建会让 scrollTop 归零，观感像被抽两下）。
+ */
+function scrollToSec(id: string): void {
+  const el = scrollEl.value
+  if (!el) return
+  const sec = el.querySelector<HTMLElement>('#' + id)
+  if (!sec) return
+  const aim = () => {
+    el.scrollTo({ top: Math.max(0, sectionTop(el, sec) - 8), behavior: 'smooth' })
+  }
+  spyLock = Date.now() + 1250
+  activeSec.value = id
+  aim()
+  for (const t of [260, 620, 1100]) window.setTimeout(aim, t)
+  window.setTimeout(onScroll, 1300)
+}
 
 /* ---------- 立绘取景（异形立绘响应式适配，通用规则） ----------
    只按「图片长宽比 + 是否衍生单位」分四类取景，不针对某个角色定制：
@@ -218,7 +348,7 @@ onBeforeUnmount(() => {
    contain + center bottom 的效果（不裁边、不越界、不横向）。 */
 const PORTRAIT_FRAMING = true
 const WIDE_FILL = 0.53
-const SQUARE_FILL = 0.48
+const SQUARE_FILL = 0.72
 const PORTRAIT_BASELINE = 47
 
 const portraitImg = ref<HTMLImageElement | null>(null)
@@ -283,7 +413,6 @@ function applyPortraitFrame(): void {
   const natH = img.naturalHeight
   if (!natW || !natH) return
   const rect = zone.getBoundingClientRect()
-  const zoneW = rect.width
   const zoneH = rect.height
   const availH = zoneH - PORTRAIT_BASELINE
 
@@ -295,29 +424,30 @@ function applyPortraitFrame(): void {
     const scale = (availH * SQUARE_FILL) / natH
     const w = natW * scale
     const h = natH * scale
+    // G 版：立绘整体朝右（scaleX(-1)），横向居中不越界
     portraitStyle.value = {
       top: 'auto',
       right: 'auto',
       bottom: `${PORTRAIT_BASELINE}px`,
-      left: `${(zoneW - w) / 2}px`,
+      left: '50%',
       width: `${w}px`,
       height: `${h}px`,
+      transform: 'translateX(-50%) scaleX(-1)',
     }
-    portraitClass.value = 'is-overflow'
   } else if (portraitKind.value === 'wide') {
     const scale = (availH * WIDE_FILL) / natH
     const w = natW * scale
     const h = natH * scale
     portraitStyle.value = {
       top: 'auto',
-      right: '0',
+      right: 'auto',
       bottom: `${PORTRAIT_BASELINE}px`,
-      left: 'auto',
+      left: '50%',
       width: `${w}px`,
       height: `${h}px`,
+      transform: 'translateX(-50%) scaleX(-1)',
       pointerEvents: 'none',
     }
-    portraitClass.value = 'is-overflow'
   } else if (portraitKind.value === 'beast') {
     portraitStyle.value = {
       position: 'static',
@@ -396,19 +526,25 @@ function toggleAdapt(): void {
 
 /** 关闭预览：设置若有改动，退出时落库；随后把最终值随 close 事件带出去。 */
 function close(): void {
-  const initial = props.librarian.portraitAdapt ?? 1
-  if (portraitAdapt.value !== initial) {
-    api.update('librarians', props.librarian.id, { portraitAdapt: portraitAdapt.value }).catch((e) => {
-      console.error('保存异形适配设置失败：', e)
+  const initialAdapt = props.librarian.portraitAdapt ?? 1
+  const initialHidden = props.librarian.showHiddenAttrs ?? 0
+  const patch: Record<string, number> = {}
+  if (portraitAdapt.value !== initialAdapt) patch.portraitAdapt = portraitAdapt.value
+  const hiddenVal = showHidden.value ? 1 : 0
+  if (hiddenVal !== initialHidden) patch.showHiddenAttrs = hiddenVal
+  if (Object.keys(patch).length) {
+    api.update('librarians', props.librarian.id, patch).catch((e) => {
+      console.error('保存预览设置失败：', e)
     })
   }
-  emit('close', portraitAdapt.value)
+  emit('close', portraitAdapt.value, showHidden.value ? 1 : 0)
 }
 
 watch(
   () => props.librarian.id,
   () => {
     portraitAdapt.value = props.librarian.portraitAdapt ?? 1
+    showHidden.value = props.librarian.showHiddenAttrs === 1
     resetPortrait()
   },
 )
@@ -444,19 +580,33 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
           </label>
         </div>
         <span class="crumb">司书预览 / {{ roman || '——' }} / {{ system?.zh ?? '—' }}</span>
-        <span v-if="isMultiForm" class="form-switch">
-          <button v-for="(f, fi) in sheet!.forms" :key="fi" type="button" class="fs-btn" :class="{ on: fi === activeFormIndex }" :title="f.name || `形态 ${fi + 1}`" @click="activeFormIndex = fi">{{ FORM_ROMAN[fi] }}</button>
-        </span>
         <div class="top-actions">
+          <!-- 多形态切换（QOL #7）：横排挤在退出按钮左侧，有几个形态就几个按钮 -->
+          <span v-if="isMultiForm" class="form-tabs" role="tablist" aria-label="形态切换">
+            <button
+              v-for="(f, fi) in sheet!.forms"
+              :key="fi"
+              type="button"
+              class="form-tab"
+              :class="{ on: fi === activeFormIndex }"
+              role="tab"
+              :aria-selected="fi === activeFormIndex"
+              :title="f.name || `形态 ${fi + 1}`"
+              @click="activeFormIndex = fi"
+            >
+              <b class="form-tab__roman">{{ FORM_ROMAN[fi] }}</b>
+              <span class="form-tab__name">{{ f.name || `形态 ${fi + 1}` }}</span>
+            </button>
+          </span>
           <button class="exit-btn" type="button" @click="close()">退出</button>
         </div>
       </header>
 
       <template v-if="sheet && ready">
-        <div class="workspace">
-          <!-- 中央信息区 -->
-          <section class="center-pane">
-            <div class="center-scroll">
+        <div class="workspace g-wrap">
+          <!-- 左栏：基础信息（内嵌滚动）+ 立绘（固定占比） -->
+          <aside class="g-left">
+            <div class="g-left__info">
               <div class="identity">
                 <div class="identity-head">
                   <div class="identity-copy">
@@ -464,8 +614,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
                     <h1 class="name">{{ sheet.name }}</h1>
                     <div class="title">{{ librarian.title }}</div>
                   </div>
-                  <!-- 元素属性图标组（右上角空白）：BASE/PKM 恒显示；非 BASE/PKM 受隐藏属性开关控制 -->
-                  <div v-if="showAttrs && unitAttrs.length" class="element-badges" aria-label="元素属性">
+                  <div v-if="unitAttrs.length" class="element-badges" :class="{ 'is-hidden': !showAttrs }" aria-label="元素属性">
                     <img v-for="t in unitAttrs" :key="t" class="element-badge" :src="elementIconUrl(t)" :alt="t" :title="t" />
                   </div>
                 </div>
@@ -477,16 +626,38 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
                 <div v-if="librarian.affiliation" class="affiliation">{{ librarian.affiliation }}</div>
               </div>
 
-              <div class="stats">
-                <div class="stat"><small>体力 / HP</small><b>{{ activeForm?.hp }}</b></div>
-                <div class="stat"><small>重量</small><b>{{ activeForm?.weight }}</b></div>
-                <div class="stat"><small>失衡抗性</small><b>{{ activeForm?.stagger }}</b></div>
-                <div class="stat"><small>速度区间</small><b>{{ activeForm?.speedMin }}–{{ activeForm?.speedMax }}</b></div>
-                <!-- RHD 专属：法术抗性（位置预留在基础数值面板；样式待设计） -->
-                <div v-if="rhdMagicResist != null" class="stat"><small>法术抗性</small><b>{{ rhdMagicResist }}</b></div>
+              <!-- 基础数值面板（12.1 · 方案 F：体力主位 + 带图标副项，速度区间恒占整行） -->
+              <div class="stat-block" :class="{ 'is-swapping': swapping }">
+                <div class="stat-panel">
+                  <div class="stat-hero">
+                    <div class="stat-hero-head">
+                      <StatGlyph name="hp" />
+                      <small>体力 / HP</small>
+                    </div>
+                    <b>{{ activeForm?.hp ?? '—' }}</b>
+                    <span class="stat-hero-unit">VITALITY</span>
+                  </div>
+                  <div class="stat-chips" :class="{ 'stat-chips--even': statChips.length % 2 === 0 }">
+                    <div
+                      v-for="c in statChips"
+                      :key="c.key"
+                      class="stat-chip"
+                      :class="{ 'stat-chip--full': c.full, 'stat-chip--ghost': c.ghost }"
+                    >
+                      <span class="stat-chip-label">
+                        <StatGlyph :name="c.icon" />
+                        <small>{{ c.label }}</small>
+                      </span>
+                      <b>
+                        {{ c.value
+                        }}<template v-if="c.valueTail"><i class="stat-chip-dash">–</i>{{ c.valueTail }}</template>
+                      </b>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div v-if="resist" class="resists" aria-label="伤害抗性">
+              <div v-if="resist" class="resists" :class="{ 'is-swapping': swapping }" aria-label="伤害抗性">
                 <div class="resist-row">
                   <div class="resist-label">物理抗性</div>
                   <div class="r-cell"><small>斩击</small><b>{{ resistValue(resist.physic.slash) }}</b></div>
@@ -520,15 +691,15 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
                   </div>
                 </div>
                 <div v-if="sdHasEgo" class="sysrow">
-                  <div class="sysrow-title">扭曲 &amp; EGO 展现</div>
-                  <div v-if="sd!.distortionName" class="systext"><b>扭曲展现</b>：{{ sd!.distortionName }}</div>
-                  <div v-if="sd!.egoManifest" class="systext"><b>EGO 展现</b>：{{ sd!.egoManifest }}</div>
+                  <div class="sysrow-title">扭曲的自我 &amp; 绽放EGO</div>
+                  <div v-if="sd!.distortionName" class="systext"><b>扭曲的自我</b>：{{ sd!.distortionName }}</div>
+                  <div v-if="sd!.egoManifest" class="systext"><b>绽放EGO</b>：{{ sd!.egoManifest }}</div>
                 </div>
                 <div v-if="sdHasMind" class="sysrow">
                   <div class="sysrow-title">心 &amp; 望</div>
-                  <div v-if="sd!.mind" class="systext">
-                    <b :style="mindNameStyle(sd!.mind!)">{{ sd!.mind!.name }}</b>
-                    <RenderedText v-if="sd!.mind!.effect" :text="sd!.mind!.effect ?? ''" :private-terms="privateTerms" term-marker />
+                  <div v-if="sd!.mind" class="systext systext--mind">
+                    <b class="mind-name" :style="mindNameStyle(sd!.mind!)"><TermMarkIcon :emoji="sd!.mind!.emoji" :dot="false" /><FieldText mode="name" :text="sd!.mind!.name" /></b>
+                    <span v-if="sd!.mind!.effect" class="mind-effect"><RenderedText :text="sd!.mind!.effect ?? ''" :private-terms="privateTerms" term-marker /></span>
                   </div>
                 </div>
               </section>
@@ -550,16 +721,69 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
               </section>
             </div>
 
-            <!-- 左下：被动能力与特殊机制区（新版渲染器 · 词条带小点） -->
-            <section class="ability-panel">
-              <div class="panel-head">
-                <div class="panel-title">
-                  <b>被动能力与特殊机制</b>
-                  <span>{{ passiveItems.length }} 条被动 / {{ sheet.mechanisms.length }} 条机制</span>
-                </div>
+            <!-- 立绘：固定在左栏底部，占比 49%，整体翻转为朝右 -->
+            <section class="portrait-zone" :class="portraitClass" aria-label="司书完整立绘">
+              <img
+                v-if="librarian.portrait"
+                ref="portraitImg"
+                :key="portraitAdapt"
+                :src="portraitSrc"
+                :alt="`${librarian.name} 完整立绘`"
+                :style="portraitStyle"
+                :class="{ 'is-framed': portraitReady }"
+                @load="onPortraitLoad"
+              />
+              <span v-else class="portrait-ph">暂无立绘</span>
+              <div class="portrait-note">
+                <span>{{ librarian.name }}</span>
+                <button type="button" class="portrait-export" :disabled="exporting" title="导出该司书 Markdown" @click="exportLibrarian">{{ exporting ? '导出中…' : '导出' }}</button>
               </div>
-              <div class="ability-scroll">
-                <h3 class="group-label">▲ 被动能力 / PASSIVES</h3>
+            </section>
+          </aside>
+
+          <!-- 右栏：唯一滚动容器（卡组 → 被动能力 → 特殊机制） -->
+          <main ref="scrollEl" class="g-scroll" @scroll.passive="onScroll">
+            <!-- 卡组 -->
+            <section id="sec-deck" class="g-sec">
+              <div class="g-sec-head">
+                <b>出战卡组</b>
+                <small>按卡区独立组织 / 每行固定三张</small>
+                <span class="g-sec-en">
+                  {{ totalCards }} 张
+                </span>
+              </div>
+              <div class="g-sec-body" :class="{ 'is-swapping': swapping }">
+                <p v-if="totalCards === 0" class="deck-empty">该司书尚未配置卡牌。</p>
+                <section v-for="zc in zoneCards" v-else :key="zc.zone.key" class="card-zone">
+                  <div class="zone-head">
+                    <b>▲ {{ zc.zone.label }}</b>
+                    <span>{{ zc.cards.length }} 张<template v-if="zc.zone.hint"> / {{ zc.zone.hint }}</template></span>
+                  </div>
+                  <div class="card-grid">
+                    <VisualCard
+                      v-for="(c, i) in zc.cards"
+                      v-memo="[c, privateTerms, deckCardWidth]"
+                      :key="zc.zone.key + '-c' + i"
+                      :card="c"
+                      :width="deckCardWidth"
+                      :cost-label="system?.costLabel ?? '费用'"
+                      render-terms
+                      :private-terms="privateTerms"
+                      class="card-grid__item"
+                    />
+                  </div>
+                </section>
+              </div>
+            </section>
+
+            <!-- 被动能力 -->
+            <section id="sec-passive" class="g-sec g-sec--ability">
+              <div class="g-sec-head">
+                <b>被动能力</b>
+                <small>{{ passiveItems.length }} 条</small>
+                <span class="g-sec-en">PASSIVES</span>
+              </div>
+              <div class="g-sec-body" :class="{ 'is-swapping': swapping }">
                 <button
                   v-for="p in passiveItems"
                   :key="'p' + p.num"
@@ -567,82 +791,63 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
                   class="ability-row"
                   @click="openPassive(p)"
                 >
-                  <b>{{ String(p.num).padStart(2, '0') }}　{{ p.name }}</b>
+                  <b>{{ String(p.num).padStart(2, '0') }}　<FieldText mode="name" :text="p.name" :stamp-scale="0.76" /></b>
                   <span class="ability-body"><RenderedText :text="p.effect" :private-terms="privateTerms" term-marker /></span>
                 </button>
-                <template v-if="sheet.mechanisms.length">
-                  <h3 class="group-label">▲ 特殊机制 / MECHANISMS</h3>
-                  <button
-                    v-for="(m, i) in sheet.mechanisms"
-                    :key="'m' + i"
-                    type="button"
-                    class="ability-row ability-row--mech"
-                    @click="openMech(m, i)"
-                  >
-                    <b><span :style="mechNameStyle(m)">{{ m.name }}<template v-if="m.stack">　{{ m.stack }}层</template></span><template v-if="m.type">　/ <span :style="tagStyle(m.type)">{{ m.type }}</span></template></b>
-                    <span v-if="m.desc" class="ability-body"><RenderedText :text="m.desc" :private-terms="privateTerms" term-marker /></span>
-                  </button>
-                </template>
+                <p v-if="!passiveItems.length" class="deck-empty">该形态暂无被动能力。</p>
               </div>
             </section>
-          </section>
 
-
-          <!-- 卡组区 -->
-          <section class="deck-pane">
-            <div class="deck-head">
-              <div>
-                <b>出战卡组</b>
-                <small>按卡区独立组织 / 每行固定三张</small>
+            <!-- 特殊机制 -->
+            <section id="sec-mech" class="g-sec g-sec--ability">
+              <div class="g-sec-head">
+                <b>特殊机制</b>
+                <small>{{ activeMechanisms.length }} 条</small>
+                <span class="g-sec-en">MECHANISMS</span>
               </div>
-              <div class="deck-total">
-                <span v-if="isMultiForm" class="deck-total__form">{{ activeForm?.name || '未命名形态' }}</span>
-                {{ totalCards }} <small>张卡牌</small>
+              <div class="g-sec-body" :class="{ 'is-swapping': swapping }">
+                <button
+                  v-for="(m, i) in activeMechanisms"
+                  :key="'m' + i"
+                  type="button"
+                  class="ability-row ability-row--mech"
+                  @click="openMech(m, i)"
+                >
+                  <b><TermMarkIcon :emoji="m.emoji" :dot="false" :gap="0.75" /><span :style="mechNameStyle(m)"><FieldText mode="name" :text="m.name" :stamp-scale="0.76" /><template v-if="m.stack">　{{ m.stack }}层</template></span><template v-if="m.type">　/ <span :style="tagStyle(m.type)">{{ m.type }}</span></template></b>
+                  <span v-if="m.desc" class="ability-body"><RenderedText :text="m.desc" :private-terms="privateTerms" term-marker /></span>
+                </button>
+                <p v-if="!activeMechanisms.length" class="deck-empty">该形态暂无特殊机制。</p>
               </div>
-            </div>
-            <div ref="deckEl" class="deck-scroll">
-              <p v-if="totalCards === 0" class="deck-empty">该司书尚未配置卡牌。</p>
-              <section v-for="zc in zoneCards" v-else :key="zc.zone.key" class="card-zone">
-                <div class="zone-head">
-                  <b>▲ {{ zc.zone.label }}</b>
-                  <span>{{ zc.cards.length }} 张<template v-if="zc.zone.hint"> / {{ zc.zone.hint }}</template></span>
-                </div>
-                <div ref="deckEl" class="card-grid">
-                  <VisualCard
-                    v-for="(c, i) in zc.cards"
-                    :key="zc.zone.key + '-c' + i"
-                    :card="c"
-                    :width="deckCardWidth"
-                    :cost-label="system?.costLabel ?? '费用'"
-                    render-terms
-                    :private-terms="privateTerms"
-                    class="card-grid__item"
-                  />
-                </div>
-              </section>
-            </div>
-          </section>
+            </section>
+          </main>
 
-          <!-- 立绘区 -->
-          <section class="portrait-zone" :class="portraitClass" aria-label="司书完整立绘">
-            <img
-              v-if="librarian.portrait"
-              ref="portraitImg"
-              :key="portraitAdapt"
-              :src="portraitSrc"
-              :alt="`${librarian.name} 完整立绘`"
-              :style="portraitStyle"
-              :class="{ 'is-framed': portraitReady }"
-              @load="onPortraitLoad"
-            />
-            <span v-else class="portrait-ph">暂无立绘</span>
-            <div class="portrait-note">
-              <span>{{ librarian.name }}</span>
-              <span>{{ system?.code ?? '' }}</span>
-            </div>
-          </section>
-
-
+          <!-- 右缘目录：scroll-spy + 平滑跳转 -->
+          <nav class="g-toc" aria-label="页面目录">
+            <button
+              class="toc-item"
+              :class="{ on: activeSec === 'sec-deck' }"
+              type="button"
+              @click="scrollToSec('sec-deck')"
+            >
+              出战卡组 <small>{{ totalCards }}</small>
+            </button>
+            <button
+              class="toc-item"
+              :class="{ on: activeSec === 'sec-passive' }"
+              type="button"
+              @click="scrollToSec('sec-passive')"
+            >
+              被动能力 <small>{{ passiveItems.length }}</small>
+            </button>
+            <button
+              class="toc-item"
+              :class="{ on: activeSec === 'sec-mech' }"
+              type="button"
+              @click="scrollToSec('sec-mech')"
+            >
+              特殊机制 <small>{{ activeMechanisms.length }}</small>
+            </button>
+          </nav>
         </div>
 
         <!-- 页脚 -->
@@ -675,7 +880,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
           <span class="detail-kicker">{{ detail.kicker }}</span>
           <button class="detail-close" type="button" @click="closeDetail">× 返回列表</button>
         </div>
-        <h2 :style="detail.style">{{ detail.name }}</h2>
+        <h2 :style="detail.style"><TermMarkIcon v-if="detail.emoji" :emoji="detail.emoji" :dot="false" :gap="0.7" /><FieldText mode="name" :text="detail.name" :stamp-scale="0.66" /></h2>
         <p v-if="detail.sub" class="detail-subtitle">{{ detail.sub }}</p>
         <div class="detail-full">
           <RenderedText :text="detail.text" :private-terms="privateTerms" term-marker />
@@ -807,33 +1012,87 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
 .op-toggle .adapt-switch--on .adapt-switch__knob {
   transform: translateX(18px);
 }
-.form-switch {
-  display: inline-flex;
-  gap: 4px;
-  margin-left: 8px;
+/* —— 多形态切换（QOL #7）：页头内横排，紧贴「退出」左侧，有几个形态就几个按钮 —— */
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   flex-shrink: 0;
 }
-.fs-btn {
-  min-width: 24px;
-  padding: 2px 7px;
-  font-size: 12px;
-  font-family: var(--font-display);
+.form-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 4px;
+  margin: 0;
+}
+.form-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--pv-redchip-ink);
   border: 1px solid var(--pv-redchip-bd);
   border-radius: 2px;
   background: var(--pv-redchip-bg);
-  color: var(--pv-redchip-ink);
   cursor: pointer;
-  letter-spacing: 1px;
+  flex-shrink: 0;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
 }
-.fs-btn:hover {
+.form-tab:hover {
   border-color: var(--turris);
+  color: var(--turris);
 }
-.fs-btn.on {
+.form-tab__roman {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+.form-tab__name {
+  max-width: 76px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.form-tab.on {
   background: var(--turris);
-  color: #1b1408;
   border-color: var(--turris);
+  color: #1b1408;
   font-weight: 700;
 }
+/* 窄屏只留罗马数字，保证页头不换行 */
+@media (max-width: 1280px) {
+  .form-tab__name {
+    display: none;
+  }
+}
+
+/* —— 形态切换的轻量过渡：不重建 DOM，只做淡入 + 位移 —— */
+.is-swapping {
+  animation: formSwap 0.23s ease;
+}
+@keyframes formSwap {
+  from {
+    opacity: 0.35;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-swapping {
+    animation: none;
+  }
+}
+
 .exit-btn {
   padding: 7px 18px;
   border: 1px solid var(--pv-redchip-bd);
@@ -848,12 +1107,244 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
   background: color-mix(in srgb, var(--turris) 80%, #fff 20%);
 }
 
-/* ---------- 三栏工作区 ---------- */
+/* ---------- G 版两栏工作区：左栏固定 / 右栏唯一滚动 / 右缘目录 ---------- */
 .workspace {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: clamp(320px, 26vw, 400px) minmax(560px, 1fr) clamp(240px, 22vw, 340px);
+  grid-template-columns: minmax(280px, 28%) minmax(0, 1fr) auto;
+}
+
+/* 左栏：基础信息（内嵌滚动）+ 立绘（固定 49%） */
+.g-left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--pv-line);
+  background: var(--pv-panel);
+}
+.g-left__info {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 13px 16px 18px;
+}
+.g-left__info::-webkit-scrollbar {
+  width: 6px;
+}
+.g-left__info::-webkit-scrollbar-thumb {
+  background: rgba(233, 221, 198, 0.16);
+  border-radius: 3px;
+}
+.g-left .portrait-zone {
+  flex: 0 0 49%;
+  min-height: 120px;
+  border-top: 1px solid var(--pv-line);
+  border-left: 0;
+}
+
+/* 左栏（窄栏）尺寸重标：旧组件的 clamp 是按 320~400px 三栏栏宽调的，
+   放进 280~430px 的左栏会顶边、挤压、比例失衡，这里统一收一档。 */
+.g-left .identity-head {
+  gap: 10px;
+}
+.g-left .element-badge {
+  width: 68px;
+  height: 68px;
+}
+.g-left .name {
+  margin-top: 4px;
+  font-size: clamp(25px, 2.05vw, 36px);
+  line-height: 1.18;
+}
+.g-left .title {
+  font-size: 13px;
+}
+.g-left .eyebrow {
+  letter-spacing: 1.5px;
+}
+.g-left .identity {
+  padding-bottom: 12px;
+}
+.g-left .stat-block {
+  margin-top: 11px;
+}
+.g-left .stat-panel {
+  gap: 8px;
+}
+.g-left .stat-hero {
+  flex: 0 0 92px;
+  padding: 8px 10px;
+}
+.g-left .stat-hero > b {
+  font-size: clamp(20px, 1.5vw, 26px);
+}
+.g-left .stat-hero-head {
+  gap: 5px;
+}
+.g-left .stat-chips {
+  gap: 6px;
+}
+.g-left .stat-chip {
+  padding: 6px 8px;
+  gap: 2px;
+}
+.g-left .stat-chip > b {
+  font-size: 13px;
+}
+.g-left .resists {
+  margin-top: 10px;
+}
+.g-left .resist-row {
+  grid-template-columns: 46px repeat(3, 1fr);
+  gap: 4px;
+  font-size: 10px;
+}
+.g-left .sysblock {
+  padding-bottom: 2px;
+}
+/* 容器兜底：左栏再窄（<340px 可用宽）时，体力块与副项改竖排，避免挤压 */
+@container (max-width: 340px) {
+  .stat-panel {
+    flex-direction: column;
+  }
+  .stat-hero {
+    flex: 0 0 auto;
+  }
+}
+
+/* 右栏：唯一滚动容器（卡组 → 被动 → 机制连续滚） */
+.g-scroll {
+  position: relative;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(233, 221, 198, 0.2) transparent;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+  scroll-padding-top: 8px;
+  padding-bottom: 64px;
+}
+
+/* 两个滚动区统一细滚动条（WebKit）：8px、深色、圆角，滑轨透明 */
+.g-scroll::-webkit-scrollbar,
+.g-left__info::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.g-scroll::-webkit-scrollbar-track,
+.g-left__info::-webkit-scrollbar-track {
+  background: transparent;
+}
+.g-scroll::-webkit-scrollbar-thumb,
+.g-left__info::-webkit-scrollbar-thumb {
+  background: rgba(233, 221, 198, 0.16);
+  border-radius: 4px;
+}
+.g-scroll::-webkit-scrollbar-thumb:hover,
+.g-left__info::-webkit-scrollbar-thumb:hover {
+  background: rgba(233, 221, 198, 0.3);
+}
+
+/* 区段与吸顶标题 */
+.g-sec {
+  position: relative;
+}
+.g-sec-head {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 20px;
+  background: color-mix(in srgb, var(--pv-panel) 96%, transparent);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--pv-line);
+}
+.g-sec-head b {
+  font: 600 12px var(--font-serif);
+  letter-spacing: 2.5px;
+}
+.g-sec-head small {
+  font-size: 9.5px;
+  color: var(--pv-faint);
+  letter-spacing: 0.5px;
+}
+.g-sec-en {
+  margin-left: auto;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--pv-faint);
+  opacity: 0.8;
+}
+.g-sec-body {
+  padding: 12px 20px 26px;
+}
+
+/* 风味文本降级（G 版「低级文本」）：字号 -1~2px、更淡、灰框收住。
+   类名来自共用渲染件 TermSegs.vue（.rt-flavor 短文本 / .rt-flavor-block 长文本）。 */
+.g-sec-body :deep(.rt-flavor),
+.g-sec-body :deep(.rt-flavor-block) {
+  font-size: 0.98em;
+  opacity: 0.84;
+}
+.g-sec-body :deep(.rt-flavor__pill),
+.g-sec-body :deep(.rt-flavor-block) {
+  --rt-flavor-cap-bg: color-mix(in srgb, var(--pv-faint) 9%, transparent);
+}
+
+/* 右缘目录（竖向，不占栏宽） */
+.g-toc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  /* 右侧让出 9px：.app::after 的装饰边框画在 inset 6px 处，
+     目录直接贴边会被那条竖线从按钮中间切过去 */
+  padding: 10px 9px 10px 3px;
+  border-left: 1px solid var(--pv-line);
+  background: var(--pv-panel);
+}
+.toc-item {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: var(--pv-faint);
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  padding: 10px 4px;
+  cursor: pointer;
+  transition: 0.15s;
+  border-left: 2px solid transparent;
+}
+.toc-item small {
+  font-size: 8px;
+  letter-spacing: 1px;
+  opacity: 0.7;
+}
+.toc-item:hover {
+  color: var(--pv-cream);
+}
+.toc-item.on {
+  color: var(--pv-gold);
+  background: rgba(224, 181, 100, 0.08);
+}
+.toc-item.on::before {
+  content: '◆';
+  font-size: 7px;
+  writing-mode: horizontal-tb;
 }
 
 /* ---------- 立绘区 ---------- */
@@ -897,6 +1388,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
   height: calc(100% - 47px);
   object-fit: contain;
   object-position: center bottom;
+  /* G 版：所有立绘统一翻转为朝右（原图画法朝左，右侧留白构图别扭） */
+  transform: scaleX(-1);
   filter: drop-shadow(0 15px 20px rgba(0, 0, 0, 0.5));
   opacity: 0;
   transition: opacity 0.18s ease;
@@ -974,10 +1467,29 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
   bottom: 17px;
   display: flex;
   justify-content: space-between;
+  align-items: center;
   color: var(--pv-faint);
   font-size: 8px;
   letter-spacing: 1px;
   z-index: 3;
+}
+.portrait-export {
+  border: 1px solid color-mix(in srgb, var(--pv-faint) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--molten-dark) 55%, transparent);
+  color: var(--pv-faint);
+  font-size: 8px;
+  letter-spacing: 1px;
+  padding: 1px 8px;
+  cursor: pointer;
+}
+.portrait-export:hover {
+  color: var(--molten-light);
+  border-color: var(--molten-red-bright);
+}
+.portrait-export:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 /* ---------- 中央信息区 ---------- */
@@ -1014,6 +1526,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
   flex-shrink: 0;
   align-items: flex-start;
 }
+/* 隐藏属性时仅隐藏图标本身（保留占位），避免名字换行位置因开关而突变 */
+.element-badges.is-hidden .element-badge {
+  visibility: hidden;
+}
 .element-badge {
   width: 64px;
   height: 64px;
@@ -1038,7 +1554,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
 }
 .identity-chips {
   margin-top: 10px;
-  display: flex;
+  display: none;
   flex-wrap: wrap;
   gap: 6px;
 }
@@ -1062,28 +1578,121 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
   letter-spacing: 1px;
 }
 
-.stats {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+/* ---------- 基础数值面板（12.1 · 方案 F：体力主位 + 带图标副项） ---------- */
+/* 关键前提：本面板住在预览弹窗的 info 栏里，三栏布局下该栏只有 320~400px（1440 视窗实测 374，
+   面板 333）。所有系统统一「主位块 120 + 副项两列两行、格内标签上行数值下行」，
+   靠竖排格 + 两列把 4 项压成 2 行，与主位块高度相仿，不再出现左侧高条右侧碎块。
+   .stat-block 是容器查询的基准：面板可用宽度与工作区列宽/单列塌陷都无关，只跟它自己有关。 */
+.stat-block {
   margin-top: 14px;
+  container-type: inline-size;
 }
-.stat {
-  border: 1px solid var(--pv-line);
-  background: var(--pv-panel2);
-  padding: 10px 12px;
+.stat-panel {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
 }
-.stat small {
-  display: block;
-  font-size: 9px;
+.stat-hero {
+  flex: 0 0 120px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px 14px;
+  /* 草稿的 rgba(192,74,50,…) 即 --turris，改用 color-mix 跟色板走 */
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--turris) 28%, transparent),
+    color-mix(in srgb, var(--turris) 8%, transparent) 65%
+  );
+  border: 1px solid color-mix(in srgb, var(--turris) 75%, #fff 25%);
+}
+.stat-hero-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  /* 图标走 currentColor 继承（子组件 SVG 不写死颜色） */
+  color: var(--pv-gold);
+}
+.stat-hero-head small {
+  font-size: 12px;
+  letter-spacing: 1.5px;
   color: var(--pv-muted);
-  letter-spacing: 1px;
+  white-space: nowrap;
 }
-.stat b {
-  display: block;
+.stat-hero > b {
   margin-top: 4px;
-  font-size: clamp(18px, 1.6vw, 24px);
+  /* 主位块宽度固定 120（内容 90），字号上限压到 34px：4 位体力仍有余量，不挤爆边框 */
+  font: 600 clamp(26px, 2.1vw, 34px) var(--font-serif);
   color: var(--pv-cream);
+  line-height: 1.05;
+}
+.stat-hero-unit {
+  margin-top: 2px;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--pv-faint);
+}
+.stat-chips {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+/* 恒两列；副项数为奇数时最后一项（速度区间）整行兜底，偶数时它回填第二列 —— 任何组合都不留半格 */
+.stat-chips--even .stat-chip--full {
+  grid-column: auto;
+}
+.stat-chip {
+  /* 竖排：图标 + 名称一行，数值另起一行；两列铺开，2 行副项条与 120px 主位块高度相仿 */
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 8px 10px;
+  background: var(--pv-panel2);
+  border: 1px solid var(--pv-line);
+}
+.stat-chip--full {
+  grid-column: 1 / -1;
+}
+/* 系统专属（法术抗性）：虚线边框 + 金色图标，明示非全员持有 */
+.stat-chip--ghost {
+  border-style: dashed;
+}
+.stat-chip--ghost .stat-chip-label {
+  color: var(--pv-gold);
+}
+.stat-chip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pv-muted);
+}
+.stat-chip-label small {
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stat-chip > b {
+  max-width: 100%;
+  font: 600 18px var(--font-serif);
+  color: var(--pv-cream);
+  line-height: 1.15;
+}
+.stat-chip-dash {
+  margin: 0 1px;
+  font-style: normal;
+  font-size: 13px;
+  color: var(--pv-faint);
 }
 
 .resists {
@@ -1112,7 +1721,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
   justify-content: space-between;
 }
 .r-cell small {
-  font-size: 9px;
+  font-size: 11px;
   color: var(--pv-faint);
 }
 .r-cell b {
@@ -1169,7 +1778,12 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
   font-size: 12px;
   line-height: 1.7;
   color: var(--pv-cream);
+  margin-bottom: 10px;
 }
+/* 心：标题独占一行，描述独占一块并保留原文换行（- 起条目） */
+.systext--mind { display: grid; gap: 3px; }
+.systext--mind > .mind-name { display: block; }
+.systext--mind .mind-effect { display: block; white-space: pre-wrap; }
 .systext + .systext {
   margin-top: 4px;
 }
@@ -1232,6 +1846,9 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
   transition: background 0.12s ease, border-color 0.12s ease;
   font: inherit;
   color: inherit;
+  /* QOL #10：能力行多为长文本，屏外跳过布局绘制；auto 记住真实高度防跳动 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
 }
 .ability-row:hover {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
@@ -1242,7 +1859,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
 }
 .ability-row b {
   display: block;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--pv-cream);
   white-space: nowrap;
 }
@@ -1252,7 +1869,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
 .ability-body {
   display: block;
   margin-top: 3px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.75;
   color: var(--pv-muted);
   /* 保留效果原文中的换行符：缩略行也按草稿做多行排版渲染 */
@@ -1340,6 +1957,10 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
 }
 .card-grid__item {
   min-width: 0;
+  /* QOL #10：屏外卡面跳过布局/绘制（老师 20 张卡大多在可视区外）。
+     auto 关键字让浏览器记住渲染过的真实尺寸，避免滚动条跳动。 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px 520px;
 }
 
 /* ---------- 页脚 ---------- */
@@ -1522,6 +2143,42 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
   .ability-panel {
     flex: 0 0 auto;
     max-height: 50vh;
+  }
+}
+
+/* 基础数值面板宽度降级（基准 = .stat-block 自身宽度，不是视口）：
+   列数恒定两列（所有系统一致，绝不为塞下而退列），主位块始终 120px。
+   空间不足时先收紧内距，再让标签换行——宁可格子变高，也不截断名称。 */
+@container (max-width: 400px) {
+  .stat-chip {
+    padding: 7px 8px;
+    gap: 2px;
+  }
+  .stat-chip-label {
+    gap: 4px;
+  }
+}
+@container (max-width: 340px) {
+  .stat-chip {
+    padding: 6px 8px;
+  }
+  /* 格子窄到 4 字名称放不下一行时换行显示（失衡/抗性），不用省略号 */
+  .stat-chip-label {
+    align-items: flex-start;
+  }
+  .stat-chip-label small {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+    text-overflow: clip;
+  }
+}
+@container (max-width: 239px) {
+  .stat-chips {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stat-chip--full {
+    grid-column: 1 / -1;
   }
 }
 </style>

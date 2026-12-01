@@ -2,13 +2,14 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { AnomalyEntity, BattleSystemId, Floor, Librarian } from '@rtl/shared'
-import { BATTLE_SYSTEMS, toRoman, parseFloorAttributes, elementAttributeDisplay, elementIconUrl } from '@rtl/shared'
+import { BATTLE_SYSTEMS, toRoman, parseSheet, parseFloorAttributes, elementAttributeDisplay, elementIconUrl } from '@rtl/shared'
 import { api } from '@/app/services/api'
 import { showToast } from '@/app/stores/toast'
 import FloorEditorModal from '@/features/turris/editor/FloorEditorModal.vue'
 import LibrarianEditorModal from '@/features/turris/editor/LibrarianEditorModal.vue'
 import AnomalyEntityEditorModal from '@/features/turris/editor/AnomalyEntityEditorModal.vue'
 import DeckPreviewModal from '../editor/PreviewModal.vue'
+import FloorManageModal from './FloorManageModal.vue'
 import LibrarianGrid from '../components/LibrarianGrid.vue'
 import Attachments from '../components/Attachments.vue'
 import Anomalies from '../components/Anomalies.vue'
@@ -21,6 +22,7 @@ const librarians = ref<Librarian[]>([])
 const entities = ref<AnomalyEntity[]>([])
 const loading = ref(false)
 const saving = ref(false)
+const manageOpen = ref(false)
 const error = ref<string | null>(null)
 const selectedFloorId = ref<number | null>(null)
 const activeTab = ref<FloorTab>('librarians')
@@ -139,12 +141,21 @@ async function removeLibrarian(lib: Librarian): Promise<void> {
   if (!window.confirm(`确定删除「${lib.name}」吗？其附属单位会保留并解除宿主关系。`)) return
   try { await api.remove('librarians', lib.id); showToast('单位已删除'); await load() } catch (reason) { error.value = reason instanceof Error ? reason.message : String(reason) }
 }
+/** 附加单位继承宿主私人词库：取宿主（正式单位）的解析后 sheet。 */
+function hostSheetOf(lib: Librarian): ReturnType<typeof parseSheet> {
+  if (lib.hostLibrarianId == null) return null
+  const host = librarians.value.find((x) => x.id === lib.hostLibrarianId)
+  return host ? parseSheet(host.sheet) : null
+}
 function openPreview(lib: Librarian): void { preview.value = { open: true, librarian: lib } }
-function onPreviewClose(adapt?: number): void {
+function onPreviewClose(adapt?: number, hidden?: number): void {
   const lib = preview.value.librarian
-  if (lib && adapt != null) {
+  if (lib) {
     const target = librarians.value.find((l) => l.id === lib.id)
-    if (target) target.portraitAdapt = adapt
+    if (target) {
+      if (adapt != null) target.portraitAdapt = adapt
+      if (hidden != null) target.showHiddenAttrs = hidden
+    }
   }
   preview.value = { open: false, librarian: null }
 }
@@ -249,7 +260,7 @@ onMounted(load)
           <img v-if="currentFloor.artwork" :src="currentFloor.artwork" :alt="floorName(currentFloor)" /><div class="detail-shade"></div>
           <div class="detail-copy"><span>ACTIVE RECEPTION FLOOR / {{ currentFloor.code }}</span><h2>{{ floorName(currentFloor) }}</h2><p>{{ currentFloor.theme || '未填写楼层风格' }}</p></div>
           <div class="detail-tags"><span v-if="floorAttrs(currentFloor).length" class="floor-badges"><img v-for="t in floorAttrs(currentFloor)" :key="t" class="floor-badge" :src="elementIconUrl(t)" :alt="t" :title="t" /></span><b>{{ currentFloor.code }}</b><b>{{ systemCode }}</b></div>
-          <div class="floor-actions"><button type="button" @click="openFloorEdit(currentFloor)">编辑楼层</button><button type="button" class="danger" @click="removeFloor(currentFloor)">删除</button></div>
+          <div class="floor-actions"><button type="button" @click="openFloorEdit(currentFloor)">编辑楼层</button><button type="button" @click="manageOpen = true">管理</button><button type="button" class="danger" @click="removeFloor(currentFloor)">删除</button></div>
         </header>
         <div class="detail-status">
           <div class="detail-tabs" role="tablist" aria-label="楼层编制类型">
@@ -275,9 +286,10 @@ onMounted(load)
     </section>
 
     <FloorEditorModal v-if="floorModal.open" :floor="floorModal.floor" :saving="saving" @save="saveFloor" @close="floorModal = { open: false, floor: null }" />
+    <FloorManageModal v-if="manageOpen && currentFloor" :floor="currentFloor" :librarians="librarians" :anomalies="entities" @close="manageOpen = false" />
     <LibrarianEditorModal v-if="libModal.open" :librarian="libModal.librarian" :librarians="librarians" :floors="floorsSorted" :default-floor-id="libModal.floorId" :default-system="(libModal.floorId != null ? floors.find((f) => f.id === libModal.floorId)?.battleSystem : 'base') as BattleSystemId" :default-rarity="libModal.rarity" :roman="libModal.librarian ? romanMap.get(libModal.librarian.id) ?? '' : nextRoman" :saving="saving" @save="saveLibrarian" @close="libModal = { open: false, librarian: null, floorId: null, rarity: '' }" />
     <AnomalyEntityEditorModal v-if="entityModal.open" :entity="entityModal.entity" :floor-id="entityModal.floorId" :floor-label="currentFloorLabel" :saving="saving" @save="saveEntity" @close="entityModal = { open: false, entity: null, floorId: null }" />
-    <DeckPreviewModal v-if="preview.open && preview.librarian" :librarian="preview.librarian" :roman="romanMap.get(preview.librarian.id) ?? ''" @close="onPreviewClose" />
+    <DeckPreviewModal v-if="preview.open && preview.librarian" :librarian="preview.librarian" :roman="romanMap.get(preview.librarian.id) ?? ''" :host-sheet="hostSheetOf(preview.librarian)" :all-librarians="librarians" @close="onPreviewClose" />
   </div>
 </template>
 

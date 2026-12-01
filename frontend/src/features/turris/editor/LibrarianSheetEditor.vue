@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { LibrarianSheet, LibrarianForm, Passive, Mechanism, ResistValue, BattleCard, TermFormat, DeckZoneId } from '@rtl/shared'
 import {
   BATTLE_SYSTEMS,
   speedPassiveTemplates,
   defaultSpeedPassive,
   passiveForForm,
+  cloneMechanism,
   RHD_CLASSES,
   PKM_TYPES,
   professionLabel,
@@ -13,15 +14,19 @@ import {
 } from '@rtl/shared'
 import { resolveCard, resolveTermsText } from '@/app/theme/resolve'
 import CardEditor from './CardEditor.vue'
-import TermInserter from './TermInserter.vue'
+import MarkInserter from './MarkInserter.vue'
 import FormatEditor from './FormatEditor.vue'
 import ElementPicker from './ElementPicker.vue'
+import TermEmojiPicker from './TermEmojiPicker.vue'
+import TermMarkIcon from '@/app/pages/utility/turris/terms/TermMarkIcon.vue'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
 import { ensureTermIndex } from '@/features/turris/terms/renderer'
 import { useTermsStore } from '@/features/turris/store/terms'
+import { collectPrivateTerms } from '@/features/turris/terms/privateTerms'
 import { formatToCss } from '@/features/turris/terms/format'
+import FieldNameHint from '@/features/turris/fields/FieldNameHint.vue'
 
-const props = defineProps<{ sheet: LibrarianSheet; readonly?: boolean }>()
+const props = defineProps<{ sheet: LibrarianSheet; readonly?: boolean; /** 宿主核心书页：附加单位继承其私人词库 */ hostSheet?: LibrarianSheet | null }>()
 
 const RESIST_VALUES: Array<{ v: ResistValue; label: string }> = [
   { v: 0.5, label: '耐性' },
@@ -46,6 +51,17 @@ watch(
     if (activeFormIndex.value >= n) activeFormIndex.value = Math.max(0, n - 1)
   },
 )
+
+/** 切换形态的轻量过渡：只让各分区块淡入位移，顶部形态条本身不动。 */
+const swapping = ref(false)
+let swapTimer: ReturnType<typeof setTimeout> | null = null
+watch(activeFormIndex, () => {
+  swapping.value = true
+  if (swapTimer) clearTimeout(swapTimer)
+  swapTimer = setTimeout(() => {
+    swapping.value = false
+  }, 210)
+})
 
 /** 把有序被动列表投影为「当前形态可编辑」的扁平行（共享/形态0 用本体，否则用 variants[formIdx-1]）。
  *  返回的是真实可变对象引用，v-model 直接落回源数据。 */
@@ -153,20 +169,78 @@ function removePassive(i: number): void {
   if (i === 0) return
   props.sheet.passives.splice(i, 1)
 }
+/** 被动排序：第 1 条是系统固定被动「速战速决」（与 sheet.passives[0] 绑定，编辑/预览都读它），
+ *  因此固定在第 1 位不参与移动，其余被动可在 1..n 区间内上下调序。 */
+function canMovePassive(i: number, dir: -1 | 1): boolean {
+  const j = i + dir
+  return i > 0 && j > 0 && j < props.sheet.passives.length
+}
+function movePassive(i: number, dir: -1 | 1): void {
+  if (!canMovePassive(i, dir)) return
+  const list = props.sheet.passives
+  const j = i + dir
+  const tmp = list[i]!
+  list[i] = list[j]!
+  list[j] = tmp
+}
 function insertAtPassive(i: number, text: string): void {
   const p = activePassives.value[i]
   if (p) p.effect += text
 }
 
+/** 当前形态的特殊机制（多形态 QOL #7：机制按形态独立存储）。 */
+const activeMechanisms = computed<Mechanism[]>(() => activeForm.value.mechanisms ?? [])
+
+/** 取（必要时创建）当前形态的机制数组——写入路径专用，避免在 computed getter 里改状态。 */
+function mechList(): Mechanism[] {
+  const f = activeForm.value
+  if (!Array.isArray(f.mechanisms)) f.mechanisms = []
+  return f.mechanisms
+}
+
+const FORM_ROMAN = ['I', 'II', 'III', 'IV']
+
 function addMechanism(): void {
-  props.sheet.mechanisms.push({ name: '', stack: '', type: '', desc: '' })
+  mechList().push({ name: '', stack: '', type: '', desc: '' })
 }
 function removeMechanism(i: number): void {
-  props.sheet.mechanisms.splice(i, 1)
+  mechList().splice(i, 1)
+}
+/** 特殊机制排序：整表顺序即预览/导出顺序，首尾禁用对应箭头。 */
+function canMoveMechanism(i: number, dir: -1 | 1): boolean {
+  const j = i + dir
+  return j >= 0 && j < activeMechanisms.value.length
+}
+function moveMechanism(i: number, dir: -1 | 1): void {
+  if (!canMoveMechanism(i, dir)) return
+  const list = mechList()
+  const j = i + dir
+  const tmp = list[i]!
+  list[i] = list[j]!
+  list[j] = tmp
 }
 function insertAtMechanism(i: number, text: string): void {
-  const m = props.sheet.mechanisms[i]
+  const m = mechList()[i]
   if (m) m.desc += text
+}
+
+/** 目标形态是否已有同名机制（复制按钮据此置灰，避免重复堆叠）。 */
+function hasMechanismNamed(targetForm: number, name: string): boolean {
+  const key = name.trim()
+  if (!key) return false
+  return (props.sheet.forms[targetForm]?.mechanisms ?? []).some((m) => m.name.trim() === key)
+}
+
+/**
+ * 把当前形态的第 i 条机制**深拷贝**到目标形态（QOL #7 反馈 6）。
+ * 这是复制不是共享：副本与原机制此后互不影响；要同步只能删掉旧的再复制一次。
+ */
+function copyMechanismTo(i: number, targetForm: number): void {
+  const src = activeMechanisms.value[i]
+  const form = props.sheet.forms[targetForm]
+  if (!src || !form) return
+  if (!Array.isArray(form.mechanisms)) form.mechanisms = []
+  form.mechanisms.push(cloneMechanism(src))
 }
 
 function cardsFor(key: DeckZoneId): BattleCard[] {
@@ -307,15 +381,15 @@ const professionLine = computed(() => {
 
 /** 单位元素属性槽（第一/第二属性，依次推进：第一为空则第二禁用）。 */
 const attr1 = computed<string>({
-  get: () => sysData().attributes?.[0] ?? ELEMENT_EMPTY,
+  get: () => activeForm.value.attributes?.[0] ?? ELEMENT_EMPTY,
   set: (v) => {
-    sysData().attributes = [v, sysData().attributes?.[1] ?? ELEMENT_EMPTY]
+    activeForm.value.attributes = [v, activeForm.value.attributes?.[1] ?? ELEMENT_EMPTY]
   },
 })
 const attr2 = computed<string>({
-  get: () => sysData().attributes?.[1] ?? ELEMENT_EMPTY,
+  get: () => activeForm.value.attributes?.[1] ?? ELEMENT_EMPTY,
   set: (v) => {
-    sysData().attributes = [sysData().attributes?.[0] ?? ELEMENT_EMPTY, v]
+    activeForm.value.attributes = [activeForm.value.attributes?.[0] ?? ELEMENT_EMPTY, v]
   },
 })
 
@@ -358,26 +432,41 @@ function mechFormat(m: Mechanism): TermFormat {
   return m.format
 }
 
-const privateTerms = computed<PrivateTerm[]>(() => {
-  const list: PrivateTerm[] = []
-  for (const m of props.sheet.mechanisms) {
-    if (m.name && m.format) list.push({ name: m.name, format: m.format })
-  }
-  const mind = props.sheet.systemData?.mind
-  if (mind?.name && mind.format) list.push({ name: mind.name, format: mind.format })
-  return list
+const privateTerms = computed<PrivateTerm[]>(() =>
+  collectPrivateTerms(props.sheet, props.hostSheet, activeFormIndex.value),
+)
+
+onBeforeUnmount(() => {
+  if (swapTimer) clearTimeout(swapTimer)
 })
 </script>
 
 <template>
-  <div class="sheet-editor">
+  <div class="sheet-editor" :class="{ 'is-swapping': swapping }">
+    <!-- 形态切换条（多形态 QOL #7）：全局唯一、吸顶可见，不随各分区重复出现 -->
+    <div v-if="isMultiForm" class="form-bar" role="tablist" aria-label="形态切换">
+      <span class="form-bar__label">形态</span>
+      <button
+        v-for="(f, fi) in sheet.forms"
+        :key="fi"
+        type="button"
+        class="form-bar__tab"
+        :class="{ on: fi === activeFormIndex }"
+        role="tab"
+        :aria-selected="fi === activeFormIndex"
+        :title="f.name || `形态 ${fi + 1}`"
+        @click="activeFormIndex = fi"
+      >
+        <b>{{ FORM_ROMAN[fi] }}</b>
+        <span class="form-bar__name">{{ f.name || `形态 ${fi + 1}` }}</span>
+      </button>
+    </div>
+
     <!-- 基础数值 -->
     <section class="sec">
       <h3>
         核心书页 · 基础数值
-        <span v-if="isMultiForm" class="form-switch">
-          <button v-for="(f, fi) in sheet.forms" :key="fi" type="button" class="fs-btn" :class="{ on: fi === activeFormIndex }" :title="f.name || `形态 ${fi + 1}`" @click="activeFormIndex = fi">{{ fi + 1 }}</button>
-        </span>
+        <span v-if="isMultiForm" class="form-hint">· 形态 {{ FORM_ROMAN[activeFormIndex] }}</span>
       </h3>
       <div class="grid">
         <label>体力</label>
@@ -408,9 +497,6 @@ const privateTerms = computed<PrivateTerm[]>(() => {
     <section class="sec">
       <h3>
         抗性
-        <span v-if="isMultiForm" class="form-switch">
-          <button v-for="(f, fi) in sheet.forms" :key="fi" type="button" class="fs-btn" :class="{ on: fi === activeFormIndex }" :title="f.name || `形态 ${fi + 1}`" @click="activeFormIndex = fi">{{ fi + 1 }}</button>
-        </span>
       </h3>
       <div class="resist-block">
         <div class="resist-col">
@@ -454,9 +540,6 @@ const privateTerms = computed<PrivateTerm[]>(() => {
     <section class="sec">
       <h3>
         被动能力
-        <span v-if="isMultiForm" class="form-switch">
-          <button v-for="(f, fi) in sheet.forms" :key="fi" type="button" class="fs-btn" :class="{ on: fi === activeFormIndex }" :title="f.name || `形态 ${fi + 1}`" @click="activeFormIndex = fi">{{ fi + 1 }}</button>
-        </span>
       </h3>
       <p class="hint">第 1 条为系统固定被动「速战速决」，从模板下拉中选取（效果由模板决定，不可编辑）；也可选「自定义」手动输入名称与效果。其余被动可自由增删。<template v-if="isMultiForm">多形态下，点某条被动的「共享」后该条在所有形态间保持同位置同内容；不共享的被动切换形态后各自独立编辑。</template></p>
       <div v-for="(p, i) in activePassives" :key="i" class="passive-item">
@@ -480,7 +563,7 @@ const privateTerms = computed<PrivateTerm[]>(() => {
                   placeholder="自定义效果（自动换行，可用「插入术语」，如 “情感等级”…）"
                   @input="autoGrow"
                 ></textarea>
-                <TermInserter @insert="(t) => insertAtPassive(0, t)" />
+                <MarkInserter @insert="(t) => insertAtPassive(0, t)" />
               </div>
             </template>
             <div v-else class="p-effect p-effect--readonly">
@@ -490,6 +573,7 @@ const privateTerms = computed<PrivateTerm[]>(() => {
           <template v-else>
             <div class="p-name-row">
               <input v-model="p.name" placeholder="被动名称" class="p-name" />
+              <FieldNameHint :name="p.name" />
               <button v-if="isMultiForm" type="button" class="mini" :class="{ 'shared-on': sheet.passives[i]!.shared }" @click="toggleShared(i)">{{ sheet.passives[i]!.shared ? '已共享' : '共享' }}</button>
               <div v-if="passivePrefixes.length" class="p-prefixes">
                 <button
@@ -513,11 +597,34 @@ const privateTerms = computed<PrivateTerm[]>(() => {
                 placeholder="被动效果（自动换行，可用「插入术语」）"
                 @input="autoGrow"
               ></textarea>
-              <TermInserter @insert="(t) => insertAtPassive(i, t)" />
+              <MarkInserter @insert="(t) => insertAtPassive(i, t)" />
             </div>
           </template>
         </div>
         <div class="p-ops">
+          <!-- 被动排序：第 1 条为系统固定被动，不提供箭头。 -->
+          <span v-if="i > 0" class="move-pair">
+            <button
+              type="button"
+              class="move-btn"
+              :disabled="!canMovePassive(i, -1)"
+              title="上移此被动"
+              aria-label="上移此被动"
+              @click="movePassive(i, -1)"
+            >
+              ▲
+            </button>
+            <button
+              type="button"
+              class="move-btn"
+              :disabled="!canMovePassive(i, 1)"
+              title="下移此被动"
+              aria-label="下移此被动"
+              @click="movePassive(i, 1)"
+            >
+              ▼
+            </button>
+          </span>
           <button
             v-if="i === 0"
             type="button"
@@ -532,18 +639,65 @@ const privateTerms = computed<PrivateTerm[]>(() => {
       <button type="button" class="mini" @click="addPassive">+ 添加被动</button>
     </section>
 
-    <!-- 特殊机制 -->
+    <!-- 特殊机制（多形态 QOL #7：每形态独立一套机制；右侧按钮可把当前机制复制到其它形态） -->
     <section class="sec">
-      <h3>特殊机制</h3>
-      <div v-for="(m, i) in sheet.mechanisms" :key="i" class="mech">
+      <h3>
+        特殊机制
+        <span v-if="isMultiForm" class="form-hint">· 形态 {{ FORM_ROMAN[activeFormIndex] }}「{{ activeForm.name || '未命名' }}」{{ activeMechanisms.length }} 条</span>
+      </h3>
+      <p v-if="isMultiForm" class="hint">
+        机制按形态独立存储，切到哪个形态就只显示/生效那套。右侧「→ II」「→ III」会把本条**复制一份**到目标形态：复制是独立的，之后改本体不会影响副本。
+      </p>
+      <div v-for="(m, i) in activeMechanisms" :key="activeFormIndex + '-m' + i" class="mech">
         <div class="mech-head">
           <span class="idx">{{ i + 1 }}.</span>
           <input v-model="m.name" placeholder="机制名称" />
+          <FieldNameHint :name="m.name" />
           <input v-model="m.stack" placeholder="层数" class="mw-sm" />
           <select v-model="m.type" class="mw-lg">
             <option value="">分类</option>
             <option v-for="t in mechTypes" :key="t" :value="t">{{ t }}</option>
           </select>
+          <!-- 私人词条图标：渲染时以「图标 + 机制名」出现；不选则回退小圆点 -->
+          <TermEmojiPicker v-model="m.emoji" />
+          <!-- 复制到其它形态（独立副本，不是共享） -->
+          <span v-if="isMultiForm" class="mech-copy">
+            <button
+              v-for="(f2, ti) in sheet.forms"
+              :key="'cp' + ti"
+              v-show="ti !== activeFormIndex"
+              type="button"
+              class="mini mech-copy__btn"
+              :disabled="hasMechanismNamed(ti, m.name)"
+              :title="hasMechanismNamed(ti, m.name) ? `形态 ${ti + 1} 已有同名机制` : `复制一份到形态 ${ti + 1}（独立副本，之后互不影响）`"
+              @click="copyMechanismTo(i, ti)"
+            >
+              → {{ FORM_ROMAN[ti] }}
+            </button>
+          </span>
+          <!-- 机制排序：整表顺序即预览顺序，首尾禁用对应箭头。 -->
+          <span class="move-pair">
+            <button
+              type="button"
+              class="move-btn"
+              :disabled="!canMoveMechanism(i, -1)"
+              title="上移此机制"
+              aria-label="上移此机制"
+              @click="moveMechanism(i, -1)"
+            >
+              ▲
+            </button>
+            <button
+              type="button"
+              class="move-btn"
+              :disabled="!canMoveMechanism(i, 1)"
+              title="下移此机制"
+              aria-label="下移此机制"
+              @click="moveMechanism(i, 1)"
+            >
+              ▼
+            </button>
+          </span>
           <button type="button" class="x" @click="removeMechanism(i)">×</button>
         </div>
         <div class="mech-desc">
@@ -555,10 +709,10 @@ const privateTerms = computed<PrivateTerm[]>(() => {
             placeholder="机制描述"
             @input="autoGrow"
           ></textarea>
-          <TermInserter @insert="(t) => insertAtMechanism(i, t)" />
+          <MarkInserter @insert="(t) => insertAtMechanism(i, t)" />
         </div>
         <div class="mech-format">
-          <span class="mech-preview" :style="formatToCss(mechFormat(m))">{{ m.name || '机制名' }}</span>
+          <span class="mech-preview" :style="formatToCss(mechFormat(m))"><TermMarkIcon :emoji="m.emoji" :dot="false" />{{ m.name || '机制名' }}</span>
           <FormatEditor :format="mechFormat(m)" />
         </div>
       </div>
@@ -570,7 +724,7 @@ const privateTerms = computed<PrivateTerm[]>(() => {
       <h3>系统信息 · {{ system.zh }}（{{ system.code }}）</h3>
       <p class="hint">{{ system.desc }}</p>
 
-      <!-- LOB系统 - 理智值 | EGO展现&扭曲展现 | 心&望 -->
+      <!-- LOB系统 - 理智值 | 绽放EGO&扭曲的自我 | 心&望 -->
       <div v-if="system.id === 'lob'" class="lob">
         <div class="sys-toggle">
           <label class="toggle-label">
@@ -592,7 +746,7 @@ const privateTerms = computed<PrivateTerm[]>(() => {
               placeholder="理智值增加的条件描述（可用「插入术语」，如 “理智值”…）"
               @input="autoGrow"
             ></textarea>
-            <TermInserter @insert="(t) => (sheet.systemData!.sanityGainCond = (sheet.systemData!.sanityGainCond ?? '') + t)" />
+            <MarkInserter @insert="(t) => (sheet.systemData!.sanityGainCond = (sheet.systemData!.sanityGainCond ?? '') + t)" />
             <div class="lob-label" style="margin-top: 6px">理智值减少</div>
             <textarea
               v-model="sheet.systemData!.sanityLossCond"
@@ -601,7 +755,7 @@ const privateTerms = computed<PrivateTerm[]>(() => {
               placeholder="理智值减少的条件描述（可用「插入术语」，如 “理智值”…）"
               @input="autoGrow"
             ></textarea>
-            <TermInserter @insert="(t) => (sheet.systemData!.sanityLossCond = (sheet.systemData!.sanityLossCond ?? '') + t)" />
+            <MarkInserter @insert="(t) => (sheet.systemData!.sanityLossCond = (sheet.systemData!.sanityLossCond ?? '') + t)" />
           </div>
           <div v-if="hasSanity()" class="lob-block">
             <div class="lob-label">恐慌类型</div>
@@ -615,7 +769,7 @@ const privateTerms = computed<PrivateTerm[]>(() => {
                 placeholder="士气低落阶段的负面效果描述"
                 @input="autoGrow"
               ></textarea>
-              <TermInserter @insert="(t) => (sheet.systemData!.panicLow = (sheet.systemData!.panicLow ?? '') + t)" />
+              <MarkInserter @insert="(t) => (sheet.systemData!.panicLow = (sheet.systemData!.panicLow ?? '') + t)" />
             </div>
             <div class="panic-stage">
               <label>陷入恐慌 - [{{ sheet.systemData!.panicType || '恐慌类型' }}]</label>
@@ -626,16 +780,16 @@ const privateTerms = computed<PrivateTerm[]>(() => {
                 placeholder="陷入恐慌阶段的负面效果描述"
                 @input="autoGrow"
               ></textarea>
-              <TermInserter @insert="(t) => (sheet.systemData!.panicPanic = (sheet.systemData!.panicPanic ?? '') + t)" />
+              <MarkInserter @insert="(t) => (sheet.systemData!.panicPanic = (sheet.systemData!.panicPanic ?? '') + t)" />
             </div>
           </div>
         </div>
 
         <div class="sys-toggle">
           <label class="toggle-label">
-            <input type="checkbox" :checked="hasEgo()" @change="toggleEgo" /> 扭曲 &amp; EGO 展现机制
+            <input type="checkbox" :checked="hasEgo()" @change="toggleEgo" /> 扭曲的自我 &amp; 绽放EGO机制
           </label>
-          <p class="hint">情感等级到达上限后触发；EGO 展现与扭曲展现是对立状态。</p>
+          <p class="hint">情感等级到达上限后触发；绽放EGO与扭曲的自我是对立状态。</p>
           <div v-if="hasEgo()" class="lob-block">
             <div class="seg">
               <button
@@ -644,7 +798,7 @@ const privateTerms = computed<PrivateTerm[]>(() => {
                 :class="{ 'is-on': egoMode === 'distortion' }"
                 @click="setEgoMode('distortion')"
               >
-                扭曲展现
+                扭曲的自我
               </button>
               <button
                 type="button"
@@ -652,15 +806,15 @@ const privateTerms = computed<PrivateTerm[]>(() => {
                 :class="{ 'is-on': egoMode === 'ego' }"
                 @click="setEgoMode('ego')"
               >
-                EGO 展现
+                绽放EGO
               </button>
             </div>
             <div v-if="egoMode === 'distortion'" class="grid lob-grid">
-              <label>扭曲展现</label>
+              <label>扭曲的自我</label>
               <input v-model="sheet.systemData!.distortionName" placeholder="扭曲形态名" />
             </div>
             <div v-else class="grid lob-grid">
-              <label>EGO 展现</label>
+              <label>绽放EGO</label>
               <input v-model="sheet.systemData!.egoManifest" placeholder="觉醒形态名" />
             </div>
           </div>
@@ -678,6 +832,7 @@ const privateTerms = computed<PrivateTerm[]>(() => {
               <label>Buff 名称</label>
               <input v-model="sheet.systemData!.mind!.name" placeholder="心 :: xxx" />
             </div>
+            <FieldNameHint :name="sheet.systemData!.mind!.name" />
             <div class="panic-stage">
               <label>效果</label>
               <textarea
@@ -687,13 +842,21 @@ const privateTerms = computed<PrivateTerm[]>(() => {
                 placeholder="Buff 效果描述"
                 @input="autoGrow"
               ></textarea>
-              <TermInserter @insert="(t) => (sheet.systemData!.mind!.effect = (sheet.systemData!.mind!.effect ?? '') + t)" />
+              <MarkInserter @insert="(t) => (sheet.systemData!.mind!.effect = (sheet.systemData!.mind!.effect ?? '') + t)" />
             </div>
             <div class="panic-stage">
               <label>字体格式</label>
               <div class="mech-format">
-                <span class="mech-preview" :style="formatToCss(mindFormat())">{{ sheet.systemData!.mind!.name || '心 :: xxx' }}</span>
+                <span class="mech-preview" :style="formatToCss(mindFormat())"><TermMarkIcon :emoji="sheet.systemData!.mind!.emoji" :dot="false" />{{ sheet.systemData!.mind!.name || '心 :: xxx' }}</span>
                 <FormatEditor :format="mindFormat()" />
+              </div>
+            </div>
+            <!-- 「心」同样是私人词条（引擎里走 privateTermFromMind），图标同样可选 -->
+            <div class="panic-stage">
+              <label>词条图标</label>
+              <div class="mind-mark">
+                <TermEmojiPicker v-model="sheet.systemData!.mind!.emoji" />
+                <span class="hint">渲染为「图标 + 心 :: xxx」；不选则回退小圆点。</span>
               </div>
             </div>
           </div>
@@ -747,9 +910,6 @@ const privateTerms = computed<PrivateTerm[]>(() => {
     <section v-for="z in zones" :key="z.key" class="sec">
       <h3>
         {{ z.label }}（{{ cardsFor(z.key).length }}）
-        <span v-if="isMultiForm" class="form-switch">
-          <button v-for="(f, fi) in sheet.forms" :key="fi" type="button" class="fs-btn" :class="{ on: fi === activeFormIndex }" :title="f.name || `形态 ${fi + 1}`" @click="activeFormIndex = fi">{{ fi + 1 }}</button>
-        </span>
       </h3>
       <p v-if="z.hint" class="hint">{{ z.hint }}</p>
       <CardEditor
@@ -913,6 +1073,39 @@ textarea:focus {
 }
 .p-ops {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* 排序箭头：与卡牌编辑器 CardEditor 的 .move-pair/.move-btn 同款；
+   那两个类的样式在 CardEditor 里是 scoped，此处重复一份供被动/机制复用。 */
+.move-pair {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.move-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--bd-w) var(--bd-style) var(--bd-color);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+  color: var(--color-ink-dim);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+.move-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.move-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 .mech-head,
 .mech-desc {
@@ -952,6 +1145,12 @@ textarea:focus {
 .mech-preview {
   font-size: 15px;
   font-weight: 700;
+}
+/* 「心」的图标行：触发按钮与说明文字同排 */
+.mind-mark {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .sys-reserve {
   padding: 14px;
@@ -1000,32 +1199,102 @@ textarea:focus {
   display: flex;
   gap: 4px;
 }
-/* 多形态：分区标题上的形态切换 + 被动共享按钮 */
-.form-switch {
-  display: inline-flex;
-  gap: 4px;
-  margin-left: 8px;
-  vertical-align: middle;
+/* 多形态（QOL #7）：顶部吸顶形态条 + 分区标题提示 + 机制复制按钮 */
+.form-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: var(--bd-w) var(--bd-style) var(--bd-color);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-bg) 92%, var(--accent) 8%);
+  backdrop-filter: blur(6px);
 }
-.fs-btn {
-  min-width: 22px;
-  padding: 1px 6px;
+.form-bar__label {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: var(--color-ink-dim);
+  margin-right: 2px;
+}
+.form-bar__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1;
   border: var(--bd-w) var(--bd-style) var(--bd-color);
   border-radius: var(--radius);
   background: var(--color-bg);
   color: var(--color-ink-dim);
   cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.16s ease, border-color 0.16s ease, background 0.16s ease;
 }
-.fs-btn:hover {
+.form-bar__tab b {
+  font-family: var(--font-display);
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  flex-shrink: 0;
+}
+.form-bar__name {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.form-bar__tab:hover {
   border-color: var(--accent);
+  color: var(--accent);
 }
-.fs-btn.on {
+.form-bar__tab.on {
   background: var(--accent);
   color: #1b1408;
   border-color: var(--accent);
   font-weight: 600;
+}
+.form-hint {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--color-ink-dim);
+}
+.mech-copy {
+  display: inline-flex;
+  gap: 4px;
+}
+.mech-copy__btn {
+  font-variant-numeric: tabular-nums;
+}
+.mech-copy__btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+/* 切换形态的轻量过渡：只动各分区块，形态条保持稳定 */
+.sheet-editor.is-swapping .sec {
+  animation: formSwap 0.21s ease;
+}
+@keyframes formSwap {
+  from {
+    opacity: 0.4;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-editor.is-swapping .sec {
+    animation: none;
+  }
 }
 .shared-on {
   border-color: var(--accent);

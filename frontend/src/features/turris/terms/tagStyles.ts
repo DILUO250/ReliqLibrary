@@ -36,3 +36,61 @@ export const TAG_STYLES: Record<string, TermFormat> = {
 }
 
 export const DEFAULT_TAG_COLOR = '#8a8a8a'
+
+/**
+ * 预设属性标签（编辑器一键套用）。
+ *
+ * 与 TAG_STYLES 的关系：TAG_STYLES 是「标签名 → 字体格式」的展示层兜底色表（词典页/预览共用），
+ * 本表在同一套色值上再补两项编辑器需要的信息：分组（面板里成组展示）与出场优先级。
+ * 顺序 = 现网实测使用频率（2026-11 统计：负面状态 116 / 正面状态 65 / 中立状态 24 / 反应 24 /
+ * 场地 18 / 单向 12 / 能力 10 / 叠加 10 / 天气 9 / 气场 6 / 常驻 5 / 空间 4 / 标记 2）。
+ *
+ * 这是展示层常量，不是词条数据：词条本体仍只落 SQLite（CONVENTIONS §4.3）。
+ */
+export type TagPresetGroup = '状态' | '机制'
+
+export interface TagPreset {
+  name: string
+  group: TagPresetGroup
+  format: TermFormat
+}
+
+function preset(name: string, group: TagPresetGroup, fallbackColor = DEFAULT_TAG_COLOR): TagPreset {
+  const base = TAG_STYLES[name]
+  return {
+    name,
+    group,
+    format: {
+      color: base?.color ?? fallbackColor,
+      bold: base?.bold ?? false,
+      italic: base?.italic ?? false,
+      underline: base?.underline ?? 'none',
+    },
+  }
+}
+
+/** 常用标签预设（按实测频率降序；同频按语义分组）。 */
+export const TAG_PRESETS: TagPreset[] = [
+  preset('负面状态', '状态'),
+  preset('正面状态', '状态'),
+  preset('中立状态', '状态'),
+  preset('能力', '状态'),
+  preset('标记', '状态'),
+  preset('反应', '机制'),
+  preset('唯一生效', '机制'),
+  preset('场地', '机制'),
+  preset('天气', '机制'),
+  preset('气场', '机制'),
+  preset('空间', '机制'),
+  preset('召唤物', '机制'),
+  preset('撤退', '机制'),
+  preset('单向', '机制'),
+  preset('叠加', '机制'),
+  preset('常驻', '机制'),
+]
+
+/** 预设名 → 格式（编辑器补齐历史词条时用）。 */
+export function tagPresetFormat(name: string): TermFormat | undefined {
+  const hit = TAG_PRESETS.find((p) => p.name === name.trim())
+  return hit ? { ...hit.format } : undefined
+}

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { ELEMENT_TYPES, ELEMENT_EMPTY } from '@rtl/shared'
+import { ELEMENT_TYPES, ELEMENT_EMPTY, elementTypeColor } from '@rtl/shared'
 
 /**
  * 元素属性选择器：点击触发器弹出小窗口，罗列「留空 + 20 个元素属性」点选。
@@ -38,6 +38,11 @@ function pick(v: string): void {
   emit('update:modelValue', v)
   open.value = false
 }
+/** 属性选项的淡背景色（12% 不透明度），给字形接近的属性加区分度。 */
+function optionBg(name: string): string {
+  const c = elementTypeColor(name)
+  return c ? `${c}1f` : 'transparent'
+}
 function onDocClick(e: MouseEvent): void {
   if (!open.value) return
   const t = e.target as Node
@@ -67,6 +72,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick, true))
         type="button"
         class="ep-opt"
         :class="{ 'is-on': modelValue === t }"
+        :style="{ backgroundColor: optionBg(t) }"
         @click="pick(t)"
       >{{ t }}</button>
     </div>
