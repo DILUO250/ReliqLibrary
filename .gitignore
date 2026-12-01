@@ -5,10 +5,27 @@ dist/
 .idea/
 .workbuddy/
 *.local
+
+# ---- backend/data：只留需要的东西（QOL #13 数据优化，2026-12）----
+# 权威库与自动快照进 git；其余全是运行时产物或一次性脚本副产物。
 backend/data/*.db-shm
 backend/data/*.db-wal
 backend/data/export-cache/
 backend/data/thumb-cache/
+# 素材审计报告（npm run audit:art 的只读输出，可随时重跑）
+backend/data/art-audit/
+
+# ---- 回收站：不进 git（文件留在磁盘上，需要时人工清理）----
+frontend/public/art/_trash/
+frontend/public/art/**/_trash/
+# 代码归档区：只保留索引 README（说明历史事故与归档内容），归档文件本体不跟踪
+_trash/*
+!_trash/README.txt
+
+# ---- Python 一次性脚本的字节码缓存 ----
+__pycache__/
+*.pyc
+
 references/
 
 *.log

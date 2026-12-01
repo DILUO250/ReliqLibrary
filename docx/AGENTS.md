@@ -24,7 +24,7 @@ npm run export:snapshot # backend: full-DB JSON snapshot + regenerate termSeed.g
 
 Per-package (see each `package.json`):
 - frontend: `build` = `vue-tsc --noEmit && vite build`; `lint` = `oxlint .`; `format` = `prettier --write src/`. Aliases `@/` → `./src/`, `@pvzwiki/` → `./src/features/armarium/projects/pvzwiki/`. Entry: `index.html` → `/src/app/main.ts`.
-- backend: `build` = `tsc -p tsconfig.json`; `start` = `node dist/server.js`. Scripts also expose `seed:reset` (snapshot-restore) / `export:snapshot` / `audit:art` / `import:terms` (merge-only recovery tool).
+- backend: `build` = `tsc -p tsconfig.json`; `start` = `node dist/server.js`. Scripts also expose `seed:reset` (snapshot-restore) / `export:snapshot` / `audit:art`（+ `audit:art:turris` / `audit:art:armarium` 分模块，只读，报告落 `backend/data/art-audit/`；规则在内核 `scripts/artAudit/{core,turris,armarium}.ts`）/ `import:terms` (merge-only recovery tool).
 - `start.bat` (repo root) checks Node 22+, installs deps if needed, opens backend + frontend in separate cmd windows.
 
 No test runner is configured in any package.

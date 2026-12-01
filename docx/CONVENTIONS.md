@@ -155,7 +155,21 @@ art/
 
 ### 3.2 现存孤儿处置（人工，禁止自动删）
 
-`npm run audit:art` 生成只读清单 `backend/data/art-audit-<ts>.md`（被引用 vs 孤儿）。脚本**绝不**自动移动或删除现有孤儿——由维护者照清单逐个决定。新模块产生的孤儿**禁止**再回头扫历史，只靠 §3.1 的钩子从源头止住。
+`npm run audit:art` 生成只读清单 `backend/data/art-audit/art-audit-<ts>.md`（`--json` 另出机器可读版）。脚本**绝不**自动移动或删除现有孤儿——由维护者照清单逐个决定。新模块产生的孤儿**禁止**再回头扫历史，只靠 §3.1 的钩子从源头止住。
+
+**审计按模块分家（2026-12 重写）**：`audit:art` 全扫，`audit:art:turris`（迎书楼）/ `audit:art:armarium`（藏书阁）只扫各自那棵树。
+
+- 内核 `backend/src/scripts/artAudit/core.ts`：引用收集与判定，与模块无关；
+- 模块 `artAudit/turris.ts`、`artAudit/armarium.ts`：只声明自己那半边的代码常量引用、项目结构约定与处置建议，**禁止跨模块写规则**（旧版把 PVZ 研究项目的约定硬编进通用审计，正是"与藏书阁纠缠"的由来）；
+- 入口 `auditArt.ts`：命令行与报告输出。
+
+**判定顺序（宁判"在用"不判"孤儿"）**：DB 引用 → 项目结构约定 → 代码常量 → 孤儿。
+
+- **DB 引用**走全表全文本列扫描（含 JSON 内的 `figures[].url`），不再依赖 `IMAGE_COLUMNS` 白名单，新表/新列自动覆盖（旧版漏掉 `supernatural_spaces.report`，10 张空间报告插图被误判）；
+- **代码常量引用**必须在该模块的 `codeRefs` 登记（`turris/deck_icons`、`turris/element`、`turris/rarity`、`turris/stars`、`armarium/report/bg.png|bg2.png` 等）。**新增"代码里拼路径"的贴图目录必须登记，否则必然误报孤儿**；
+- **项目结构约定**（地址由代号推算、有意不入库）写在对应模块的 `structuralRules`，如 PVZ 的 `plants/<codename>` 通道。
+
+报告目录 `backend/data/art-audit/` 已 gitignore（只读产物，可随时重跑）。
 
 ### 3.3 删除上级记录的级联策略（应当）
 

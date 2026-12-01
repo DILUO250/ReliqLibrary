@@ -23,6 +23,8 @@
     "seed:reset": "node scripts/node-guard.mjs && npm run seed:reset --workspace backend",
     "export:snapshot": "node scripts/node-guard.mjs && npm run export:snapshot --workspace backend",
     "audit:art": "node scripts/node-guard.mjs && npm run audit:art --workspace backend",
+    "audit:art:turris": "node scripts/node-guard.mjs && npm run audit:art:turris --workspace backend",
+    "audit:art:armarium": "node scripts/node-guard.mjs && npm run audit:art:armarium --workspace backend",
     "import:terms": "node scripts/node-guard.mjs && npm run import:terms --workspace backend",
     "migrate:flavor": "node scripts/node-guard.mjs && npm run migrate:flavor --workspace backend",
     "migrate:flavor-block": "node scripts/node-guard.mjs && npm run migrate:flavor-block --workspace backend",

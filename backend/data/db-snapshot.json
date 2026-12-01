@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-01T08:39:19.656Z",
-  "version": 1796114359656,
+  "generatedAt": "2026-12-01T09:20:17.747Z",
+  "version": 1796116817747,
   "tables": {
     "floors": [
       {
@@ -70,7 +70,7 @@
         "description": "自然层的主体为被称作”大观园“的巨大园林，园林结构复杂，分为上、中、下三层，结构模块如同移动迷宫般会自行改变位置，因此在自然层，狭窄空间内的作战技巧是必备技能。\n自然层有2名助理司书，TiperethA是明面上的领袖，她性格活泼开朗，就是脾气有点不太好。\n每隔一段时间，整个自然层都会进入”虚无“状态，此时的大观园会停止改变结构，并将色调变为纯粹的黑白色。一些平常不在大观园内活动的危险司书也会现身，另一名助理司书TiperethB正是他们的领袖。",
         "sortOrder": 7,
         "artwork": "/art/turris/floors/1789377364836-CT-5_1.png",
-        "updatedAt": "2026-12-01T08:32:11.051Z",
+        "updatedAt": "2026-12-01T09:20:15.677Z",
         "attributes": "[\"草\",\"\",\"\"]"
       },
       {
@@ -4272,8 +4272,8 @@
         "id": 90,
         "floorId": 5,
         "code": "",
-        "name": "寄生树",
-        "sheet": "{\"pages\":[{\"name\":\"\",\"cost\":\"\",\"effect\":\"\",\"mechanisms\":[],\"cards\":[]}],\"egoCards\":[{\"name\":\"\",\"cost\":0,\"type\":\"\",\"tags\":[],\"effects\":[],\"dice\":[],\"egoPassive\":{\"name\":\"\",\"effect\":\"\"}}]}",
+        "name": "突齿",
+        "sheet": "{\"pages\":[{\"name\":\"微笑的颅骨\",\"cost\":\"\",\"effect\":\"\",\"mechanisms\":[],\"cards\":[]}],\"egoCards\":[{\"name\":\"\",\"cost\":0,\"type\":\"\",\"tags\":[],\"effects\":[],\"dice\":[],\"egoPassive\":{\"name\":\"\",\"effect\":\"\"}}]}",
         "sortOrder": 10
       }
     ],

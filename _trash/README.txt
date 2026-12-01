@@ -43,3 +43,19 @@ pvz-assets-2026-09/（2026-09 资产迁家，直接删除，本条目仅作记�
     迁家后的家：frontend/public/art/armarium/projects/pvz/（plants/card·full·icon、
     backgrounds、fonts、pvzg_nav.webp；DB URL 已全部改写为 /art/... 最终路径，零翻译层）。
     文件在 git 历史中，需要时可考古。
+
+data-2026-12/（2026-12-01 QOL #13 数据优化，归档不删除）
+    backend/data/ 一次性产物搬家：7 个 library.db.bak-*（最新一份仍留在 data/ 作快速回退点）、
+    migrate-flavor-* / migrate-marks-report.json / term-audit-uncollected.json 等迁移核验清单、
+    export_md/（export_floors.py 的 8 个楼层导出产物）。
+    背景：backend/data/ 曾堆了 27 个一次性脚本副产物，连 __pycache__ 都被 git 跟踪，
+    "哪些是权威数据"已经看不出来。现 data/ 只留：library.db(+wal/shm)、db-snapshot.json、
+    最新一份 .bak、export-cache/、thumb-cache/、art-audit/（后三者 gitignore）。
+    export_floors.py 本体是 CLI 工具而非数据，已移到仓库根 scripts/。
+    明细与恢复方法见本目录 data-2026-12/README.md。
+
+    同批处理：
+    - frontend/public/art/{,_trash,/turris/_trash,/armarium/_trash} → 取消 git 追踪（.gitignore 接管），
+      回收站里本就是废弃素材，不该占仓库体积；
+    - frontend/public/art/turris/_trash/ 新增 232 张立绘/缩略图孤儿（audit:art 判定的
+      "上传后被替换或取消保存"残留，137.3MB），人工复核后可整批删除。

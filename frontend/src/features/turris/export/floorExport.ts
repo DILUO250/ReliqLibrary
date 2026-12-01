@@ -1,7 +1,8 @@
 /**
- * 司书/楼层 Markdown 导出引擎（TS 移植自 backend/data/export_floors.py，2026-11）。
+ * 司书/楼层 Markdown 导出引擎（TS 移植自 `scripts/export_floors.py`，2026-11）。
  *
- * 前端本地生成 + Blob 下载，不依赖 Python 环境；Python 脚本保留为 CLI 工具。
+ * 前端本地生成 + Blob 下载，不依赖 Python 环境；Python 脚本保留为 CLI 工具
+ * （已从 `backend/data/` 移到仓库根 `scripts/`，2026-12 数据整理）。
  * 与 Python 版的口径对齐点：
  * - 风味记号剥除（marks.ts 的 FLAVOR_MARK / FLAVOR_BLOCK_OPEN/CLOSE）+ {#hex} → 【色名】；
  * - 多形态被动 shared/variants 投影（口径同 shared/src/index.ts 的 passiveForForm）；

@@ -120,7 +120,8 @@ backend\src\
 │  ├─ exportSeed.ts      # 手动触发一次全表快照 + 术语种子重生成（npm run export:snapshot）
 │  ├─ seed.ts            # seed:reset = 清库后从自动快照无损恢复（无旗标运行会拒绝）
 │  ├─ importTerms.ts     # 术语恢复/新机引导（合并模式，npm run import:terms）
-│  └─ auditArt.ts        # 只读扫描孤儿图片（npm run audit:art）
+│  └─ auditArt.ts        # 素材审计入口（npm run audit:art）；--module 分模块，
+│                        #   规则在 artAudit/{core,turris,armarium}.ts，报告落 backend/data/art-audit/
 └─ （无种子文件——备份即种子：db-snapshot.json 随每次写操作自动更新）
 ```
 
@@ -352,7 +353,9 @@ npm run lint --workspace frontend   # 风格检查，零告警
 # 数据运维
 npm run export:snapshot       # 手动取一份新鲜全表快照（平时写操作后 2 秒自动生成）
 npm run import:terms          # 术语恢复/新机引导（合并模式，绝不覆盖库内修改）
-npm run audit:art             # 只读扫描孤儿图片（不删任何文件）
+npm run audit:art             # 只读扫描 art/ 孤儿，报告落 backend/data/art-audit/（不删任何文件）
+npm run audit:art:turris      # 只扫迎书楼（立绘/楼层/系统图）
+npm run audit:art:armarium    # 只扫藏书阁（报告插图/研究项目）
 npm run seed:reset            # 清库后从自动快照无损恢复（= 回到最后一次保存的状态；无旗标会拒绝）
 ```
 

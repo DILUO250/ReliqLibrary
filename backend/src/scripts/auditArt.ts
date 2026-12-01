@@ -1,261 +1,225 @@
-import { closeDb, getDb } from '../db/index.js'
-import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
+/**
+ * 素材审计入口（只读）——`npm run audit:art [-- 参数]`
+ *
+ * ```bash
+ * npm run audit:art                 # 迎书楼 + 藏书阁全扫
+ * npm run audit:art:turris          # 只看迎书楼（立绘/楼层/系统图）
+ * npm run audit:art:armarium        # 只看藏书阁（报告插图/研究项目）
+ * npm run audit:art -- --json       # 额外产出一份机器可读清单
+ * npm run audit:art -- --out=/tmp   # 改报告目录（默认 backend/data/art-audit/）
+ * ```
+ *
+ * 本脚本**只读**：不移动、不删除任何文件，孤儿由维护者照清单人工处置（CONVENTIONS §3.2）。
+ * 引用判定与模块规则见 `artAudit/core.ts`、`artAudit/turris.ts`、`artAudit/armarium.ts`。
+ */
+
+import { closeDb } from '../db/index.js'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { ART_DIR, DATA_DIR } from '../config/index.js'
-import { IMAGE_COLUMNS } from '../routes/index.js'
+import {
+  classify,
+  collectDbArtRefs,
+  collectDiskImages,
+  countByStatus,
+  findUnregisteredImageColumns,
+  fmtSize,
+  fmtTime,
+  refsLabel,
+  type ArtModule,
+  type Verdict,
+} from './artAudit/core.js'
+import { turrisModule } from './artAudit/turris.js'
+import { armariumModule } from './artAudit/armarium.js'
 
-const ART_PREFIX = '/art/'
-const PVZ_PROJECT_REL = 'armarium/projects/pvz'
+const ALL_MODULES: ArtModule[] = [turrisModule, armariumModule]
 
-// 审计专用引用列：值计入"被引用"，但**不**进 routes 的删除回收钩子。
-// 用于"DB 里存了地址、但删除时不能回收"的共享资源——
-// 家族图标一个最多被 22 株植物共用，回收会让删一株株连整族图标。
-// 与 IMAGE_COLUMNS（routes/index.ts）严格区分：那边管回收，这边只管户口。
-const REFERENCE_ONLY_COLUMNS: Record<string, string[]> = {
-  pvz_plants: ['familyIcon'],
+interface Options {
+  modules: ArtModule[]
+  json: boolean
+  outDir: string
 }
 
-// PVZ 用户素材通道的"结构引用"：立绘/卡面/自定义背景每株植物至多一份，
-// 文件名恒等于植物代号（地址由代号推算，不入库——消灭双写，见
-// features/armarium/artRoutes.ts 的 registerPvzImageRoutes）。审计按此约定
-// 对照库内 codename 反推引用者。
-function structuralMatch(rel: string, codenames: Set<string>): boolean {
-  if (!rel.startsWith(`${PVZ_PROJECT_REL}/`)) return false
-  const rest = rel.slice(PVZ_PROJECT_REL.length + 1)
-  const parts = rest.split('/')
-  // 允许：plants/<code>.<ext>（用户立绘）、plants/full/<code>.*、plants/card/<code>.*
-  // （云端卡图）、cards/<code>.*（卡面生成）、backgrounds/custom/<code>.*（自定义背景）
-  let stem: string | null = null
-  if (parts.length === 2 && parts[0] === 'plants') stem = parts[1]
-  else if (parts.length === 3 && (parts[0] === 'plants' && (parts[1] === 'full' || parts[1] === 'card'))) stem = parts[2]
-  else if (parts.length === 2 && parts[0] === 'cards') stem = parts[1]
-  else if (parts.length === 3 && parts[0] === 'backgrounds' && parts[1] === 'custom') stem = parts[2]
-  if (!stem) return false
-  const code = stem.replace(/\.[^.]+$/, '').toLowerCase()
-  return codenames.has(code)
-}
+function parseArgs(argv: string[]): Options {
+  let modules = ALL_MODULES
+  let json = false
+  let outDir = join(DATA_DIR, 'art-audit')
 
-// 代码常量引用的静态资源豁免清单（同 art/turris/systems 待遇，CONVENTIONS §4.5）。
-// 每项必须写明引用位置与理由；只收窄到具体目录/文件名，禁止整树一豁了之。
-const EXEMPT_RULES: Array<{ match: (rel: string) => boolean; reason: string }> = [
-  {
-    match: (rel) => rel.startsWith('turris/systems/'),
-    reason: '战斗系统页机制说明表格图——由 shared/src/battleMechanics.ts 的 MECHANICS_IMAGES 代码引用（§4.5），不回收',
-  },
-  {
-    match: (rel) => rel.startsWith(`${PVZ_PROJECT_REL}/backgrounds/`) && rel.split('/').length === 5,
-    reason: '内置背景库——由 pvzwiki WORLD_BG_MAP 等代码常量引用，不回收',
-  },
-  {
-    match: (rel) =>
-      rel.startsWith(`${PVZ_PROJECT_REL}/plants/icon/`) &&
-      ['All.webp', 'Damage2I.webp', 'Family2I.webp', 'Range2I.webp', 'Recharge2I.webp', 'Sun_Cost2I.webp', 'Toughness2I.webp'].includes(
-        rel.split('/').pop() ?? '',
-      ),
-    reason: '详情页属性条目小图标——PlantDetailPage stats 代码常量引用（icon()），不回收',
-  },
-]
-
-// 真孤儿的处置建议（只出建议，脚本绝不移动/删除文件——§3.2 人工处置）。
-function suggestDisposition(rel: string): { action: string; reason: string } {
-  if (rel.startsWith(`${PVZ_PROJECT_REL}/plants/card/`) || rel.startsWith(`${PVZ_PROJECT_REL}/cards/`)) {
-    return { action: '建议入回收站', reason: '云端同步遗留的变体/未入库实体卡图，前端与数据库均无引用' }
-  }
-  if (rel.startsWith('turris/librarian-portraits/') || rel.startsWith('turris/librarian-previews/')) {
-    return { action: '建议入回收站', reason: '司书立绘/缩略图替换遗留（回收站机制建立前的旧文件）' }
-  }
-  if (rel.startsWith('armarium/entities/')) {
-    return { action: '人工核对', reason: '报告插图目录：DB 引用以 anomalies.report JSON 为准（若确无引用则为替换/导入遗留）' }
-  }
-  return { action: '人工核对', reason: '无自动识别规则' }
-}
-
-function isImageFile(name: string): boolean {
-  return /\.(?:png|jpe?g|webp|gif|avif)$/i.test(name)
-}
-
-function collectReferencedUrls(): Map<string, Array<{ table: string; id: number | string; refOnly: boolean }>> {
-  const db = getDb()
-  const map = new Map<string, Array<{ table: string; id: number | string; refOnly: boolean }>>()
-  const registries: Array<{ cols: Record<string, string[]>; refOnly: boolean }> = [
-    { cols: IMAGE_COLUMNS, refOnly: false },
-    { cols: REFERENCE_ONLY_COLUMNS, refOnly: true },
-  ]
-  for (const { cols, refOnly } of registries) {
-    for (const [table, colList] of Object.entries(cols)) {
-      const rows = db.prepare(`SELECT id, ${colList.join(', ')} FROM ${table}`).all() as Array<
-        Record<string, unknown>
-      >
-      for (const row of rows) {
-        for (const col of colList) {
-          const url = row[col]
-          if (typeof url === 'string' && url.startsWith(ART_PREFIX)) {
-            const rel = url.slice(ART_PREFIX.length).replace(/\\/g, '/')
-            const arr = map.get(rel) ?? []
-            arr.push({ table, id: row.id as number | string, refOnly })
-            map.set(rel, arr)
-          }
-        }
+  for (const arg of argv) {
+    if (arg.startsWith('--module=')) {
+      const id = arg.slice('--module='.length)
+      if (id === 'all') {
+        modules = ALL_MODULES
+        continue
       }
-    }
-  }
-  // anomalies.report JSON 内的插图（figures[].url）：不走 IMAGE_COLUMNS 列级机制
-  //（CONVENTIONS §7），由 collectReportArt / anomalyArtRoutes 集中回收，但审计必须
-  // 认账——否则全部报告插图会被误报为孤儿。
-  const anomalyRows = db.prepare('SELECT id, report FROM anomalies').all() as Array<{
-    id: number
-    report: string
-  }>
-  for (const row of anomalyRows) {
-    if (!row.report) continue
-    try {
-      const r = JSON.parse(row.report) as { figures?: Array<{ url?: unknown }> }
-      for (const fig of r.figures ?? []) {
-        if (typeof fig?.url !== 'string' || !fig.url.startsWith(ART_PREFIX)) continue
-        const rel = fig.url.slice(ART_PREFIX.length).replace(/\\/g, '/')
-        const arr = map.get(rel) ?? []
-        arr.push({ table: 'anomalies', id: row.id, refOnly: false })
-        map.set(rel, arr)
+      const picked = ALL_MODULES.filter((m) => m.id === id)
+      if (picked.length === 0) {
+        throw new Error(`未知模块 "${id}"，可选：${ALL_MODULES.map((m) => m.id).join(' / ')} / all`)
       }
-    } catch {
-      // 坏 JSON 行：跳过（与 routes 的容错语义一致）
+      modules = picked
+    } else if (arg === '--json') {
+      json = true
+    } else if (arg.startsWith('--out=')) {
+      outDir = arg.slice('--out='.length)
     }
   }
-  return map
+  return { modules, json, outDir }
 }
 
-function collectDiskFiles(dir: string, base = dir): Array<{ rel: string; size: number; mtimeMs: number }> {
-  const out: Array<{ rel: string; size: number; mtimeMs: number }> = []
-  if (!existsSync(dir)) return out
-  for (const name of readdirSync(dir)) {
-    if (name === '_trash') continue
-    const abs = join(dir, name)
-    const st = statSync(abs)
-    if (st.isDirectory()) {
-      out.push(...collectDiskFiles(abs, base))
-    } else if (isImageFile(name)) {
-      out.push({ rel: relative(base, abs).replace(/\\/g, '/'), size: st.size, mtimeMs: st.mtimeMs })
-    }
-  }
-  return out
-}
-
-function fmtSize(n: number): string {
-  if (n < 1024) return `${n}B`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)}KB`
-  return `${(n / 1024 / 1024).toFixed(2)}MB`
-}
-
-interface Bucket {
-  rel: string
-  size: number
-  mtimeMs: number
-  refs?: Array<{ table: string; id: number | string; refOnly: boolean }>
-  reason?: string
-  suggestion?: { action: string; reason: string }
-}
-
-function main(): void {
-  const referenced = collectReferencedUrls()
-  const codenames = new Set(
-    (getDb().prepare('SELECT codename FROM pvz_plants').all() as Array<{ codename: string }>).map(
-      (r) => r.codename.toLowerCase(),
-    ),
-  )
-  const files = collectDiskFiles(ART_DIR)
-
-  const dbUsed: Bucket[] = []
-  const structural: Bucket[] = []
-  const exempt: Bucket[] = []
-  const orphans: Bucket[] = []
-
-  for (const f of files) {
-    const refs = referenced.get(f.rel)
-    if (refs) {
-      dbUsed.push({ ...f, refs })
-      continue
-    }
-    if (structuralMatch(f.rel, codenames)) {
-      structural.push({ ...f, reason: '用户素材通道：地址由植物代号推算（文件名 = codename），不入库' })
-      continue
-    }
-    const rule = EXEMPT_RULES.find((r) => r.match(f.rel))
-    if (rule) {
-      exempt.push({ ...f, reason: rule.reason })
-      continue
-    }
-    orphans.push({ ...f, suggestion: suggestDisposition(f.rel) })
-  }
-
-  const ts = new Date().toISOString().replace(/[:.]/g, '-')
-  const outFile = join(DATA_DIR, `art-audit-${ts}.md`)
-
+function moduleSection(mod: ArtModule, verdicts: Verdict[]): string[] {
   const lines: string[] = []
-  lines.push(`# 素材审计报告 · ${new Date().toLocaleString()}`)
-  lines.push('')
-  lines.push(`目录：\`${ART_DIR}\`（已跳过 \`_trash\` 回收站）`)
+  const counts = countByStatus(verdicts)
+  lines.push(`## ${mod.zh} · \`${mod.prefix}\``)
   lines.push('')
   lines.push(
-    `总计 ${files.length} = DB 引用 ${dbUsed.length} + 结构引用 ${structural.length} + 豁免 ${exempt.length} + 真孤儿 ${orphans.length}`,
+    `文件 ${verdicts.length} = DB 引用 ${counts.db} + 结构引用 ${counts.structural} + 代码常量 ${counts.code} + **孤儿 ${counts.orphan}**`,
   )
   lines.push('')
-  lines.push('> 分类语义：DB 引用 = 图片列登记表（含 familyIcon 这类只查户口不回收的列）；')
-  lines.push('> 结构引用 = 用户素材通道按植物代号推算（地址有意不入库，防双写）；')
-  lines.push('> 豁免 = 代码常量引用的静态资源（每项附理由）；真孤儿 = 无任何引用，人工处置。')
-  lines.push('')
 
-  const usedSection = (title: string, list: Bucket[], note?: string): void => {
-    lines.push(`## ${title}（${list.length}）`)
+  for (const block of mod.extraSection?.(verdicts) ?? []) lines.push(block)
+
+  const used = verdicts.filter((v) => v.status !== 'orphan')
+  if (used.length) {
+    lines.push(`### 在用文件明细（${used.length}）`)
     lines.push('')
-    if (note) lines.push(`> ${note}`)
-    lines.push('')
-    lines.push('| 文件 | 引用者 |')
+    lines.push('| 文件 | 依据 |')
     lines.push('|---|---|')
-    for (const f of list.sort((a, b) => a.rel.localeCompare(b.rel))) {
-      const refs = f.refs ?? []
+    for (const v of used.slice().sort((a, b) => a.file.rel.localeCompare(b.file.rel))) {
+      const basis =
+        v.status === 'db'
+          ? refsLabel(v.refs)
+          : v.status === 'structural'
+            ? `结构引用：${v.reason ?? ''}`
+            : `代码常量：${v.reason ?? ''}`
+      lines.push(`| \`${v.file.rel}\` | ${basis} |`)
+    }
+    lines.push('')
+  }
+
+  const orphans = verdicts.filter((v) => v.status === 'orphan')
+  lines.push(`### 孤儿（${orphans.length}）`)
+  lines.push('')
+  if (orphans.length === 0) {
+    lines.push('无。')
+    lines.push('')
+  } else {
+    lines.push('> 只读清单：本脚本未移动或删除任何文件。按「建议」逐个人工处置（保留 / 移入 `_trash`）。')
+    lines.push('')
+    lines.push('| 文件 | 大小 | 上传日 | 建议 | 理由 |')
+    lines.push('|---|---|---|---|---|')
+    for (const v of orphans.slice().sort((a, b) => a.file.rel.localeCompare(b.file.rel))) {
       lines.push(
-        `| \`${f.rel}\` | ${refs
-          .map((r) => `${r.table}#${r.id}${r.refOnly ? '（仅引用·不回收）' : ''}`)
-          .join(', ')} |`,
+        `| \`${v.file.rel}\` | ${fmtSize(v.file.size)} | ${fmtTime(v.file.mtimeMs)} | ${
+          v.suggestion?.action ?? '人工核对'
+        } | ${v.suggestion?.reason ?? ''} |`,
       )
     }
     lines.push('')
   }
+  return lines
+}
 
-  usedSection('被引用文件（DB 图片列）', dbUsed)
-
-  lines.push(`## 结构引用 · 按植物代号推算（${structural.length}）`)
+function buildReport(opts: Options, results: Array<{ mod: ArtModule; verdicts: Verdict[] }>, warnings: string[]): string[] {
+  const ts = new Date().toLocaleString('zh-CN')
+  const lines: string[] = []
+  lines.push(`# 素材审计报告 · ${ts}`)
   lines.push('')
-  for (const f of structural.sort((a, b) => a.rel.localeCompare(b.rel))) {
-    lines.push(`- \`${f.rel}\` — ${f.reason}`)
-  }
+  lines.push(`目录：\`${ART_DIR}\`（` + '`_trash` 整棵跳过）')
   lines.push('')
-
-  lines.push(`## 豁免文件 · 代码引用（${exempt.length}）`)
-  lines.push('')
-  for (const f of exempt.sort((a, b) => a.rel.localeCompare(b.rel))) {
-    lines.push(`- \`${f.rel}\` — ${f.reason}`)
-  }
+  lines.push('> 判定顺序：DB 引用 → 项目结构约定 → 代码常量 → 孤儿。宁判「在用」不判「孤儿」。')
+  lines.push('> DB 引用走全表文本列扫描（含 JSON 内 `figures[].url`），不再依赖白名单，新表/新列自动覆盖。')
   lines.push('')
 
-  lines.push(`## 真孤儿 · 无任何引用（${orphans.length}）`)
+  lines.push('## 总览')
   lines.push('')
-  lines.push('> 本报告仅为只读清单，未移动或删除任何文件。按下表建议逐个人工处置（保留 / 移入 `_trash`）。')
-  lines.push('')
-  lines.push('| 文件 | 大小 | 修改时间 | 建议 | 理由 |')
-  lines.push('|---|---|---|---|---|')
-  for (const f of orphans.sort((a, b) => b.mtimeMs - a.mtimeMs)) {
+  lines.push('| 模块 | 文件 | DB 引用 | 结构引用 | 代码常量 | 孤儿 |')
+  lines.push('|---|---|---|---|---|---|')
+  let total = 0
+  let totalBytes = 0
+  let totalOrphan = 0
+  for (const { mod, verdicts } of results) {
+    const c = countByStatus(verdicts)
+    total += verdicts.length
+    totalBytes += verdicts.reduce((n, v) => n + v.file.size, 0)
+    totalOrphan += c.orphan
     lines.push(
-      `| \`${f.rel}\` | ${fmtSize(f.size)} | ${new Date(f.mtimeMs).toLocaleString()} | ${f.suggestion?.action ?? '人工核对'} | ${f.suggestion?.reason ?? ''} |`,
+      `| ${mod.zh} | ${verdicts.length} | ${c.db} | ${c.structural} | ${c.code} | **${c.orphan}** |`,
     )
   }
+  lines.push(`| **合计** | **${total}** | — | — | — | **${totalOrphan}** |`)
+  lines.push('')
+  lines.push(`总体积：${(totalBytes / 1024 / 1024).toFixed(2)}MB`)
   lines.push('')
 
-  writeFileSync(outFile, lines.join('\n'), 'utf8')
+  if (warnings.length) {
+    lines.push('## ⚠ 图片列漏登记告警')
+    lines.push('')
+    lines.push('> 库里存了 `/art/` 地址、但没有登记进 `IMAGE_COLUMNS`（routes/index.ts）的列。')
+    lines.push('> 这些列在替换/删行时不会回收旧文件 —— 迟早攒孤儿，请补登记或确认属于报告 JSON 内嵌。')
+    lines.push('')
+    for (const w of warnings) lines.push(`- \`${w}\``)
+    lines.push('')
+  }
+
+  for (const { mod, verdicts } of results) lines.push(...moduleSection(mod, verdicts))
+  return lines
+}
+
+function main(): void {
+  const opts = parseArgs(process.argv.slice(2))
+  const refs = collectDbArtRefs()
+  const warnings = findUnregisteredImageColumns(refs)
+
+  const results: Array<{ mod: ArtModule; verdicts: Verdict[] }> = []
+  for (const mod of opts.modules) {
+    const files = collectDiskImages(ART_DIR, mod.prefix)
+    results.push({ mod, verdicts: classify(files, refs, mod) })
+  }
+
+  mkdirSync(opts.outDir, { recursive: true })
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const base = join(opts.outDir, `art-audit-${stamp}`)
+
+  const lines = buildReport(opts, results, warnings)
+  writeFileSync(`${base}.md`, lines.join('\n'), 'utf8')
+
+  if (opts.json) {
+    const payload = {
+      generatedAt: new Date().toISOString(),
+      artDir: ART_DIR,
+      warnings,
+      modules: results.map(({ mod, verdicts }) => {
+        const c = countByStatus(verdicts)
+        return {
+          id: mod.id,
+          zh: mod.zh,
+          prefix: mod.prefix,
+          counts: { files: verdicts.length, ...c },
+          items: verdicts.map((v) => ({
+            rel: v.file.rel,
+            size: v.file.size,
+            mtime: new Date(v.file.mtimeMs).toISOString(),
+            status: v.status,
+            refs: v.refs.map((r) => `${r.table}#${r.id}.${r.column}`),
+            reason: v.reason,
+            suggestion: v.suggestion,
+          })),
+        }
+      }),
+    }
+    writeFileSync(`${base}.json`, JSON.stringify(payload, null, 2), 'utf8')
+  }
+
   closeDb()
 
-  console.log(`审计完成：DB 引用 ${dbUsed.length} · 结构引用 ${structural.length} · 豁免 ${exempt.length} · 真孤儿 ${orphans.length}`)
-  console.log(`报告已写入：${outFile}`)
+  for (const { mod, verdicts } of results) {
+    const c = countByStatus(verdicts)
+    console.log(
+      `${mod.zh}：文件 ${verdicts.length} · DB ${c.db} · 结构 ${c.structural} · 代码常量 ${c.code} · 孤儿 ${c.orphan}`,
+    )
+  }
+  if (warnings.length) console.log(`⚠ 未登记图片列 ${warnings.length} 个：${warnings.join(', ')}`)
+  console.log(`报告已写入：${base}.md${opts.json ? ` / ${base}.json` : ''}`)
 }
 
 main()
