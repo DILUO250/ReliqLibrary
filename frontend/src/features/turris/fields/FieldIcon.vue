@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 字段图标：13 枚手绘线性图标（24×24，stroke 继承 currentColor），路径来自字段规范化 v5 草稿。
+ * 字段图标：15 枚手绘线性图标（24×24，stroke 继承 currentColor），路径来自字段规范化草稿。
  * 未知 icon 代号用通用菱形兜底（私人字段）。
  */
 const PATHS: Record<string, string> = {
@@ -22,6 +22,12 @@ const PATHS: Record<string, string> = {
     '<path d="M6 4h12v7c0 5-2.7 8-6 9-3.3-1-6-4-6-9V4Z"/><circle cx="9.5" cy="10" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="10" r="1.1" fill="currentColor" stroke="none"/><path d="M9 13.6c1 1.5 5 1.5 6 0"/>',
   // 异格 · 战车（国际象棋）
   rook: '<path d="M6.5 21h11v-3h-11Z"/><path d="M8.2 18v-7.5h7.6V18"/><path d="M7.2 10.5V6h2.4v1.6h2V6h1.8v1.6h2V6h1.4v4.5"/>',
+  // 歧变 · 士兵（国际象棋）
+  pawn:
+    '<circle cx="12" cy="6.2" r="2.8"/><path d="M8.8 11h6.4M10.2 11 8.6 16.8h6.8L13.8 11"/><path d="M7.4 18.8h9.2M6.2 21h11.6"/>',
+  // 升变 · 皇后（国际象棋）
+  queen:
+    '<circle cx="12" cy="3.3" r="1.15"/><circle cx="9" cy="4.7" r=".85"/><circle cx="15" cy="4.7" r=".85"/><circle cx="6.3" cy="6.7" r=".95"/><circle cx="17.7" cy="6.7" r=".95"/><path d="M8 7.8 6.5 11.4c1.7 1 3.5 1.5 5.5 1.5s3.8-.5 5.5-1.5L16 7.8"/><path d="M10 14.6c.6.2 1.3.3 2 .3s1.4-.1 2-.3"/><path d="M8.2 16.6h7.6M7 19h10M6.2 21h11.6"/>',
   // 绽放EGO · 钥匙
   key: '<circle cx="7.5" cy="7.5" r="3.8"/><path d="M10.5 10.5 20 20"/><path d="M16.8 16.8l2.6-2.6"/><path d="M19.3 19.3l1.7-1.7"/>',
   // 扭曲的自我 · 锁

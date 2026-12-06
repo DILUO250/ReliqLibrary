@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { serializeZones, type LinkZone, type ZoneModel } from '@rtl/shared'
+import { serializeZones, type LinkZone, type SwitchZone, type ZoneModel } from '@rtl/shared'
 import MarkInserter from './MarkInserter.vue'
 import FieldNameHint from '@/features/turris/fields/FieldNameHint.vue'
 
@@ -52,6 +52,27 @@ function addDuality(): void {
   zones.value.push({ id: 'duality', tag: '二元性', lines: [''] })
 }
 
+/** 编号是导出契约的一部分：任何增删后立即重排成 0..n-1，避免 lint 报不连续。 */
+function renumberSwitch(zone: SwitchZone): void {
+  zone.rows.forEach((row, i) => (row.index = i))
+}
+
+function addSwitch(): void {
+  if (zones.value.length >= 3) return
+  const zone: SwitchZone = { id: 'switch', tag: '切换', rows: [{ index: 0, text: '' }] }
+  zones.value.push(zone)
+}
+
+function addSwitchRow(zone: SwitchZone): void {
+  zone.rows.push({ index: zone.rows.length, text: '' })
+  renumberSwitch(zone)
+}
+
+function removeSwitchRow(zone: SwitchZone, index: number): void {
+  zone.rows.splice(index, 1)
+  renumberSwitch(zone)
+}
+
 function addRow(zone: LinkZone): void {
   zone.rows.push({ partners: [{ kind: 'unit', name: '' }], card: { kind: 'card', name: '' }, payoff: '', mode: 'use' })
 }
@@ -70,6 +91,7 @@ function toggleMode(zone: LinkZone, index: number): void {
       <span class="zs-cap">最多 3 个</span>
       <button type="button" class="mini" :disabled="zones.length >= 3" @click="addLink">+ 连携</button>
       <button type="button" class="mini" :disabled="zones.length >= 3" @click="addDuality">+ 二元性</button>
+      <button type="button" class="mini" :disabled="zones.length >= 3" @click="addSwitch">+ 切换</button>
       <span class="zs-count">{{ zones.length }} / 3</span>
     </div>
 
@@ -79,8 +101,8 @@ function toggleMode(zone: LinkZone, index: number): void {
 
     <div v-for="(zone, zi) in zones" :key="zi" class="zs-zone" :class="`zs-zone--${zone.id}`">
       <header class="zs-zone-head">
-        <span class="zs-rune">{{ zone.id === 'link' ? '⋈' : '⇄' }}</span>
-        <b>{{ zone.id === 'link' ? '连携' : '二元性' }}</b>
+        <span class="zs-rune">{{ zone.id === 'link' ? '⋈' : zone.id === 'switch' ? '⟳' : '⇄' }}</span>
+        <b>{{ zone.id === 'link' ? '连携' : zone.id === 'switch' ? '切换' : '二元性' }}</b>
         <input
           v-if="zone.id === 'link'"
           v-model="zone.sub"
@@ -89,7 +111,7 @@ function toggleMode(zone: LinkZone, index: number): void {
           placeholder="子类"
         />
         <span class="zs-zone-right">
-          {{ zone.id === 'link' ? `${zone.rows.length} 行` : `增益 ${zone.lines.length}` }}
+          {{ zone.id === 'link' ? `${zone.rows.length} 行` : zone.id === 'switch' ? `${zone.rows.length} 形态` : `增益 ${zone.lines.length}` }}
         </span>
         <button type="button" class="x" @click="zones.splice(zi, 1)">删除</button>
       </header>
@@ -134,6 +156,18 @@ function toggleMode(zone: LinkZone, index: number): void {
           <button type="button" class="x" @click="zone.rows.splice(ri, 1)">×</button>
         </div>
         <button type="button" class="mini" @click="addRow(zone)">+ 连携行</button>
+      </template>
+
+      <template v-else-if="zone.id === 'switch'">
+        <div v-for="(row, ri) in zone.rows" :key="`s${ri}`" class="zs-row">
+          <span class="zs-switch-tab"><span class="zs-switch-kw">CASE</span><span class="zs-switch-num">{{ row.index }}</span></span>
+          <input v-model="row.text" class="zs-switch-text" placeholder="该形态的效果（0 号 = 默认形态）" />
+          <MarkInserter @insert="(t) => (row.text += t)" />
+          <button type="button" class="x" @click="removeSwitchRow(zone, ri)">×</button>
+        </div>
+        <div class="zs-addrow">
+          <button type="button" class="mini" @click="addSwitchRow(zone)">+ 形态行</button>
+        </div>
       </template>
 
       <template v-else>
@@ -188,6 +222,37 @@ function toggleMode(zone: LinkZone, index: number): void {
 }
 .zs-zone--duality {
   border-left-color: #a8749b;
+}
+.zs-zone--switch {
+  border-left-color: #3f7f96;
+}
+/* 切换形态题签：与卡面同构（小号 CASE + 阿拉伯数字，同一基线） */
+.zs-switch-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 0 4px 4px 0;
+  background: #9cc9dc;
+  color: #0d2a36;
+  white-space: nowrap;
+}
+.zs-switch-kw {
+  font: 700 9px var(--font-display, serif);
+  letter-spacing: 0.12em;
+  opacity: 0.82;
+}
+.zs-switch-num {
+  font: 700 12px var(--font-display, serif);
+  /* 与卡面同规则：固定 2 位宽，增删形态时题签不伸缩 */
+  min-width: 2ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.zs-switch-text {
+  flex: 1;
+  min-width: 0;
 }
 .zs-zone-head {
   display: flex;

@@ -6,7 +6,12 @@ const props = withDefaults(defineProps<{
   stars?: number | null
   rarity?: string | null
   size?: 'card' | 'preview'
-}>(), { stars: 0, rarity: '', size: 'card' })
+  /**
+   * 召唤物容量（QOL #15，二级单位专属）：稀有度贴图后面那枚绿色圆里的数字。
+   * 传入 null / undefined 即不渲染 —— 一级单位与「尚未填写」都是这种情况。
+   */
+  capacity?: number | null
+}>(), { stars: 0, rarity: '', size: 'card', capacity: null })
 
 /** 稀有度档位（'' = 常规司书，走星级分支）。 */
 const rarityKey = computed(() => {
@@ -19,18 +24,27 @@ const value = computed(() => {
   return Math.min(LIBRARIAN_STAR_MAX, Math.max(0, Math.trunc(raw)))
 })
 const isRarity = computed(() => !!rarityKey.value)
+/** 召唤物容量：只有有效数字才显示（未填写 = 不显示，避免绿圈满屏问号）。 */
+const capacityValue = computed<number | null>(() => {
+  const raw = props.capacity
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return null
+  return Math.trunc(raw)
+})
+const capacityText = computed(() => (capacityValue.value == null ? '' : String(capacityValue.value)))
+const capacityTitle = computed(() => `召唤物容量：${capacityText.value}`)
 const source = computed(() =>
   isRarity.value
     ? `/art/turris/rarity/${rarityKey.value}.png`
     : `/art/turris/stars/trim/star${value.value || LIBRARIAN_STAR_MAX}.png`,
 )
-const ariaLabel = computed(() =>
-  isRarity.value
+const ariaLabel = computed(() => {
+  const base = isRarity.value
     ? `稀有度：${rarityKey.value}`
     : value.value
       ? `星级：${value.value} 星`
-      : '星级：未评级',
-)
+      : '星级：未评级'
+  return capacityValue.value == null ? base : `${base} · ${capacityTitle.value}`
+})
 
 /*
  * 稀有度贴图遮罩：徽章本身是浅色/彩色，浅色主题下对比不足。
@@ -121,19 +135,28 @@ onBeforeUnmount(() => observer?.disconnect())
     :aria-label="ariaLabel"
     :title="ariaLabel"
   >
-    <span v-if="isRarity" class="librarian-rarity" :style="{ '--rarity-backdrop': backdrop }">
-      <img class="librarian-rarity__image" :src="source" alt="" draggable="false" />
+    <span class="librarian-mark">
+      <span v-if="isRarity" class="librarian-rarity" :style="{ '--rarity-backdrop': backdrop }">
+        <img class="librarian-rarity__image" :src="source" alt="" draggable="false" />
+      </span>
+      <template v-else>
+        <img class="librarian-stars__image" :src="source" alt="" draggable="false" />
+        <span v-if="!value" class="librarian-stars__label">未评级</span>
+      </template>
+
+      <!-- 召唤物容量（QOL #15）：紧贴稀有度贴图的绿色圆，数字 = 该单位自身占用的容量 -->
+      <span v-if="capacityValue != null" class="librarian-capacity" :title="capacityTitle" aria-hidden="true">
+        {{ capacityText }}
+      </span>
     </span>
-    <template v-else>
-      <img class="librarian-stars__image" :src="source" alt="" draggable="false" />
-      <span v-if="!value" class="librarian-stars__label">未评级</span>
-    </template>
   </div>
 </template>
 
 <style scoped>
 .librarian-stars {
   --librarian-stars-height: .8125rem;
+  --librarian-cap-size: 1rem;
+  --librarian-cap-font: .5625rem;
   display: flex;
   align-items: center;
   gap: .5rem;
@@ -143,13 +166,48 @@ onBeforeUnmount(() => observer?.disconnect())
 }
 .librarian-stars--preview {
   --librarian-stars-height: 1.375rem;
+  --librarian-cap-size: 1.375rem;
+  --librarian-cap-font: .75rem;
   gap: .625rem;
   margin-top: .5625rem;
+}
+/* 记号组：稀有度贴图 + 容量圆紧挨着（.3rem），与外层 .librarian-stars 的 gap 解耦——
+   以后外层再加别的记号，也不会把容量圆推远。
+   注意 height 必须显式给：贴图是 height:100%，父级高度 auto 时百分比失效、退回图片固有尺寸
+   （2026-12 事故：卡片上的星级图直接撑成原始尺寸）。 */
+.librarian-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  height: var(--librarian-stars-height);
+  min-width: 0;
+}
+/* 召唤物容量圆：直径 = 稀有度贴图高度；1~2 位数字保持正圆，3 位起自动变胶囊。 */
+.librarian-capacity {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: var(--librarian-cap-size);
+  min-width: var(--librarian-cap-size);
+  padding: 0 .18rem;
+  border-radius: 999px;
+  background: var(--color-capacity, #3f8a4d);
+  color: var(--on-capacity, #f2f6ef);
+  font-family: var(--font-sans);
+  font-size: var(--librarian-cap-font);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: .01em;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18);
 }
 .librarian-stars__image {
   display: block;
   width: auto;
-  height: 100%;
+  /* 直接吃变量，不用 100%：百分比高度依赖父级有确定高度，外层多包一层就会退回固有尺寸 */
+  height: var(--librarian-stars-height);
   max-width: 100%;
   object-fit: contain;
   object-position: left center;

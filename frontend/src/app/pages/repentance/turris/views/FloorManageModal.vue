@@ -11,7 +11,8 @@ import type { AnomalyEntity, Floor, Librarian } from '@rtl/shared'
 import Modal from '@/features/turris/editor/Modal.vue'
 import { api } from '@/app/services/api'
 import { showToast } from '@/app/stores/toast'
-import { renderFloorMarkdown, downloadMarkdown, type AnomalyLike } from '@/features/turris/export/floorExport'
+import { downloadBoth, renderFloorHtml, renderFloorMarkdown, stampText, type ExportFormat } from '@/features/turris/export'
+import ExportMenu from '@/features/turris/export/ExportMenu.vue'
 
 const props = defineProps<{
   floor: Floor
@@ -52,10 +53,10 @@ async function setAllHidden(hidden: 0 | 1): Promise<void> {
   }
 }
 
-/** 导出本楼层 Markdown（含本楼层司书 + 异常实体小节）。 */
-function exportFloor(): void {
+/** 导出本楼层（HTML / Markdown / 两份都要）。 */
+function exportFloor(format: ExportFormat = 'both'): void {
   if (busy.value) return
-  const md = renderFloorMarkdown({
+  const input = {
     code: props.floor.code || `F${props.floor.id}`,
     name: props.floor.name || '未命名楼层',
     latinName: props.floor.latinName,
@@ -64,10 +65,19 @@ function exportFloor(): void {
     attributes: props.floor.attributes,
     description: props.floor.description,
     librarians: floorLibs.value,
-    anomalies: floorAnoms.value.map((a) => ({ id: a.id, code: a.code, name: a.name, sheet: a.sheet }) as AnomalyLike),
-  })
-  downloadMarkdown(`${props.floor.code || `F${props.floor.id}`}_${props.floor.name || '未命名楼层'}`, md)
-  showToast('楼层数据已导出')
+    // 楼层里的「异常实体」= 情感书页（anomaly_entities.sheet：书页 + EGO 卡牌）
+    anomalies: [],
+    emotionalPages: floorAnoms.value,
+  }
+  downloadBoth(
+    `${props.floor.code || `F${props.floor.id}`}_${props.floor.name || '未命名楼层'}`,
+    {
+      md: renderFloorMarkdown(input),
+      html: renderFloorHtml(input, { stamp: stampText(new Date()) }),
+    },
+    format,
+  )
+  showToast(format === 'both' ? '楼层数据已导出（HTML + Markdown）' : format === 'md' ? '楼层数据已导出（Markdown）' : '楼层数据已导出（HTML）')
 }
 </script>
 
@@ -84,9 +94,12 @@ function exportFloor(): void {
       </section>
       <section class="fm-sec">
         <h4>数据导出</h4>
-        <p class="fm-hint">导出本楼层的完整 Markdown（{{ floorLibs.length }} 个单位{{ floorAnoms.length ? ` + ${floorAnoms.length} 个异常实体` : '' }}），含卡组 / 被动 / 机制 / 面板与扩展字段。</p>
+        <p class="fm-hint">
+          导出本楼层完整 Markdown（{{ floorLibs.length }} 个单位{{ floorAnoms.length ? ` + ${floorAnoms.length} 个异常实体清单` : '' }}）。
+          体例：<code>## I 书页名</code> 一级单位、<code>### 分区：</code>、<code>①条目</code>；附加单位单列在「附加单位」下；异常实体只出清单与摘要，完整报告见 SCL 报告单。
+        </p>
         <div class="fm-actions">
-          <button type="button" :disabled="busy" @click="exportFloor">导出楼层数据</button>
+          <ExportMenu :disabled="busy" label="导出楼层数据" @pick="exportFloor" />
         </div>
       </section>
       <p v-if="progress" class="fm-progress">{{ progress }}</p>

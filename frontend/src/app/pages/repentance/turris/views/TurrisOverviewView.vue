@@ -1,9 +1,25 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { Floor, Librarian, AnomalyEntity } from '@rtl/shared'
+import type { Floor, Librarian, AnomalyEntity, FieldSeed, TermEntry, TermSection } from '@rtl/shared'
 import { api } from '@/app/services/api'
 import { useTermsStore } from '@/features/turris/store/terms'
+import { showToast } from '@/app/stores/toast'
+import {
+  buildFloorEntries,
+  buildFullEntries,
+  buildLibrarianEntries,
+  downloadBoth,
+  downloadZip,
+  fieldMarkdown,
+  fieldHtml,
+  stampSlug,
+  stampText,
+  termMarkdown,
+  termHtml,
+  type AnomalyLike,
+  type ExportDataset,
+} from '@/features/turris/export'
 
 const router = useRouter()
 const terms = useTermsStore()
@@ -37,6 +53,96 @@ const towerFloors = computed(() => [
 ].slice(0, 5))
 const restCount = computed(() => floors.value.length - towerFloors.value.length)
 function enterFloor(f: Floor): void { void router.push({ path: '/turris/floors', query: { floor: String(f.id) } }) }
+
+// ---------------------------------------------------------------------------
+// 导出终端（2026-12 导出功能大更新）
+// 粒度与局部按钮一致：楼层 / 司书 / 术语 / 字段 / 全量。词典数据在点击时按需拉原始表，
+// 不在首页加载里加负担；anomaly_entities 只用于楼层导出的清单摘要。
+// ---------------------------------------------------------------------------
+type ExportKind = 'all' | 'floors' | 'librarians' | 'terms' | 'fields'
+
+const exporting = ref<ExportKind | null>(null)
+
+const exportStats = computed(() => ({
+  floors: floors.value.length,
+  librarians: librarians.value.filter((l) => l.department === 'turris').length,
+  anomalies: anomalyEntities.value.length,
+  terms: termCount.value,
+}))
+
+async function buildDataset(): Promise<ExportDataset> {
+  const [termSections, termEntries, fieldRows] = await Promise.all([
+    api.list<TermSection>('term_sections'),
+    api.list<TermEntry>('term_entries'),
+    api.list<FieldSeed>('field_entries'),
+  ])
+  return {
+    floors: floors.value,
+    librarians: librarians.value.filter((l) => l.department === 'turris'),
+    // 楼层里的「异常实体」= 情感书页（anomaly_entities 的 sheet：书页 + EGO 卡牌）；
+    // SCL 报告单（anomalies 表）属于异常实体库，不随楼层导出。
+    anomalies: [],
+    emotionalPages: anomalyEntities.value,
+    termSections,
+    termEntries,
+    fields: fieldRows,
+  }
+}
+
+async function runExport(kind: ExportKind): Promise<void> {
+  if (exporting.value) return
+  exporting.value = kind
+  try {
+    const stamp = stampText(new Date())
+    const slug = stampSlug(new Date())
+    const dataset = await buildDataset()
+
+    if (kind === 'terms') {
+      downloadBoth(
+        '术语词典-全部',
+        { md: termMarkdown(dataset, { stamp }), html: termHtml(dataset, { stamp }) },
+        'both',
+      )
+      showToast('术语词典已导出（HTML + Markdown）')
+      return
+    }
+    if (kind === 'fields') {
+      downloadBoth(
+        '字段词典-全部',
+        { md: fieldMarkdown(dataset, { stamp }), html: fieldHtml(dataset, { stamp }) },
+        'both',
+      )
+      showToast('字段词典已导出（HTML + Markdown）')
+      return
+    }
+    if (kind === 'floors') {
+      downloadZip(`迎书楼楼层_${slug}`, buildFloorEntries(dataset, stamp))
+      showToast(`已导出 ${dataset.floors.length} 个楼层（HTML + Markdown）`)
+      return
+    }
+    if (kind === 'librarians') {
+      const files = buildLibrarianEntries(dataset, stamp)
+      downloadZip(`迎书楼司书_${slug}`, files)
+      showToast(`已导出 ${files.length / 2} 份司书档案（HTML + Markdown）`)
+      return
+    }
+    const files = buildFullEntries(dataset, stamp)
+    downloadZip(`迎书楼全量_${slug}`, files, new Date())
+    showToast(`全量导出完成（${files.length} 个文件，HTML + Markdown 双格式）`)
+  } catch (e) {
+    showToast(`导出失败：${e instanceof Error ? e.message : String(e)}`, 3500)
+  } finally {
+    exporting.value = null
+  }
+}
+
+const exportItems: ReadonlyArray<{ kind: ExportKind; title: string; sub: string; cta: string }> = [
+  { kind: 'all', title: '全量导出', sub: '楼层 + 司书 + 术语 + 字段，一个 zip', cta: 'ZIP' },
+  { kind: 'floors', title: '全部楼层', sub: '每层一份（含本层单位与异常清单）', cta: 'ZIP' },
+  { kind: 'librarians', title: '全部司书', sub: '按楼层分目录，每位单位一份', cta: 'ZIP' },
+  { kind: 'terms', title: '术语词典', sub: '可见分区 + 逐分区', cta: 'HTML+MD' },
+  { kind: 'fields', title: '字段词典', sub: '五组公共字段', cta: 'HTML+MD' },
+]
 </script>
 
 <template>
@@ -94,6 +200,28 @@ function enterFloor(f: Floor): void { void router.push({ path: '/turris/floors',
         <RouterLink class="archive-row" to="/turris/systems"><strong>04</strong><span>战斗系统档案<small>数值 · 机制 · 六维属性</small></span><b>↗</b></RouterLink>
       </section>
     </div>
+
+    <section class="molten-panel export-panel">
+      <div class="molten-heading">
+        <div><h2>导出终端</h2><p>EXPORT TERMINAL · MARKDOWN</p></div>
+        <span>{{ exportStats.floors }}F · {{ exportStats.librarians }}U · {{ exportStats.terms }}T</span>
+      </div>
+      <p class="export-intro">前端即时生成，不写库、不改数。文件体例与 Word 传阅版对齐（一级单位 / 二级分区 / ①条目），可直接进 OneDrive 归档或发给其他人。</p>
+      <div class="export-grid">
+        <button
+          v-for="item in exportItems"
+          :key="item.kind"
+          type="button"
+          class="export-card"
+          :disabled="!!exporting"
+          @click="runExport(item.kind)"
+        >
+          <strong>{{ item.title }}</strong>
+          <span>{{ item.sub }}</span>
+          <b>{{ exporting === item.kind ? '导出中…' : item.cta }}</b>
+        </button>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -145,5 +273,21 @@ text { text-anchor: middle; fill: var(--color-ink); }
 .archive-row b { margin-left: auto; font-weight: 400; }
 .archive-row:hover { background: color-mix(in srgb, var(--molten-red) 6%, transparent); }
 @media (max-width: 68rem) { .overview__lead, .overview__lower { grid-template-columns: 1fr; } .cycle-panel__seal { width: min(100%, 16rem); } }
+
+/* 导出终端（2026-12） */
+.export-panel { padding: clamp(1rem, 2vw, 1.5rem); }
+.export-intro { margin: .2rem 0 1rem; max-width: 46rem; color: var(--color-ink-dim); font-size: .74rem; line-height: 1.85; }
+.export-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .6rem; }
+.export-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: .3rem;
+  padding: .85rem .9rem; text-align: left; cursor: pointer;
+  border: 1px solid var(--molten-line); background: color-mix(in srgb, var(--molten-red) 3%, var(--color-surface));
+  color: var(--color-ink); transition: border-color .15s, transform .15s;
+}
+.export-card:hover:not(:disabled) { border-color: var(--molten-red-bright); transform: translateY(-1px); }
+.export-card strong { font: 600 .92rem var(--font-serif); }
+.export-card span { color: var(--color-ink-faint); font-size: .66rem; line-height: 1.7; }
+.export-card b { margin-top: .35rem; color: var(--molten-red-bright); font: .55rem var(--font-display); letter-spacing: .18em; }
+.export-card:disabled { opacity: .55; cursor: wait; }
 @media (max-width: 46rem) { .tower-floor { grid-template-columns: 3.5rem 1fr auto; gap: .5rem; } .tower-floor__theme { grid-column: 2 / -1; } .tower-floor__system { display: none; } .tower-floor__arrow { display: none; } .process-list { grid-template-columns: 1fr; } .process-list li { flex-direction: row; } }
 </style>

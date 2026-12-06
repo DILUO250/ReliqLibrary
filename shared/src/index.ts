@@ -349,6 +349,11 @@ export interface LibrarianForm {
   speedMax: number
   /** 重量（权重），1~10 的基础数值；与位移/破防/击飞等能力交互。 */
   weight: number
+  /**
+   * 召唤物容量（二级单位专属，QOL #15）：该单位**自身占用**的容量（消耗值，不是产出值）。
+   * 缺省 = 未填写；一级单位恒缺省。与体力/重量同区，随形态独立。
+   */
+  summonCapacity?: number
   resist: ResistSet
   /** 元素属性（多形态 QOL #7：每形态独立；旧数据缺失时回退 systemData.attributes）。 */
   attributes?: string[]
@@ -418,6 +423,31 @@ export function formCount(sheet: LibrarianSheet): number {
 /** 是否多形态（形态数 ≥ 2）。 */
 export function isMultiForm(sheet: LibrarianSheet): boolean {
   return formCount(sheet) >= 2
+}
+
+/**
+ * 二级单位（QOL #15）：衍生物 / 附加单位 —— 不占楼层罗马编号。
+ * 判定口径与楼层页「附加单位」分区一致（`!!rarity`），`hostLibrarianId` 作兜底并集
+ * （宿主尚未绑定 / 异常实体宿主 -1 的附加单位同样算二级）。
+ * 预览、编辑器、导出三处**只调用本函数**，禁止各自写条件。
+ */
+export function isSecondaryUnit(
+  row: { rarity?: string | null; hostLibrarianId?: number | null } | null | undefined,
+): boolean {
+  if (!row) return false
+  return !!(row.rarity && row.rarity.trim()) || row.hostLibrarianId != null
+}
+
+/**
+ * 同化 / 侵蚀 / 超频单位（QOL #15）：二级单位的体力、失衡抗性、速度区间**三项全部为 0**，
+ * 数值从宿主继承。`weight` 不参与判定（它始终是实际值）。
+ * 三项必须全 0 —— 只填了其中一两项为 0 不判，避免半填状态被误判成继承。
+ */
+export function isInheritingForm(
+  f: Pick<LibrarianForm, 'hp' | 'stagger' | 'speedMin' | 'speedMax'> | null | undefined,
+): boolean {
+  if (!f) return false
+  return !f.hp && !f.stagger && !f.speedMin && !f.speedMax
 }
 
 /** 取第 i 个形态在某被动上的 name/effect（shared 或 i=0 用本值；否则取 variants[i-1]）。 */
@@ -554,6 +584,7 @@ function normalizeForm(f: {
   speedMin?: unknown
   speedMax?: unknown
   weight?: unknown
+  summonCapacity?: unknown
   resist?: unknown
   attributes?: unknown
   mechanisms?: unknown
@@ -567,6 +598,10 @@ function normalizeForm(f: {
     speedMin: Number(f.speedMin) || 0,
     speedMax: Number(f.speedMax) || 0,
     weight: normalizeWeight(f.weight),
+    // 召唤物容量：只接受有限数字（≥0 取整）；缺省不写，保持 undefined = 未填写。
+    ...(Number.isFinite(Number(f.summonCapacity)) && f.summonCapacity !== null && f.summonCapacity !== ''
+      ? { summonCapacity: Math.trunc(Number(f.summonCapacity)) }
+      : {}),
     resist: normalizeResist(f.resist),
     // 缺省不写：保持 undefined，交给 parseSheet 从 sheet/systemData 复制（旧数据回退）。
     ...(Array.isArray(f.attributes) ? { attributes: normalizeAttributes(f.attributes) } : {}),

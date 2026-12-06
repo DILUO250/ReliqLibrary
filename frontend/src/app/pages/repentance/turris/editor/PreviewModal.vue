@@ -10,6 +10,8 @@ import {
   passiveForForm,
   formMechanisms,
   formAttributes,
+  isSecondaryUnit,
+  isInheritingForm,
 } from '@rtl/shared'
 import VisualCard from '../card/Card.vue'
 import StatGlyph from '../components/StatGlyph.vue'
@@ -23,7 +25,9 @@ import type { PrivateTerm } from '@/features/turris/terms/renderer'
 import { collectPrivateTerms } from '@/features/turris/terms/privateTerms'
 import LibrarianStars from '@/app/pages/utility/turris/components/LibrarianStars.vue'
 import { api } from '@/app/services/api'
-import { renderLibrarianMarkdown, downloadMarkdown } from '@/features/turris/export/floorExport'
+import { downloadBoth, renderLibrarian, renderLibrarianHtml, stampText, type ExportFormat } from '@/features/turris/export'
+import ExportMenu from '@/features/turris/export/ExportMenu.vue'
+import { showToast } from '@/app/stores/toast'
 
 function tagStyle(type: string): Record<string, string> {
   const f: TermFormat =
@@ -48,9 +52,9 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ (e: 'close', portraitAdapt?: number, showHiddenAttrs?: number): void }>()
 
-/** 个人导出：生成该司书的 Markdown 并下载（文件名 = 司书名）。 */
+/** 个人导出：点一下选格式（HTML / Markdown / 两份都要）。 */
 const exporting = ref(false)
-async function exportLibrarian(): Promise<void> {
+async function exportLibrarian(format: ExportFormat = 'both'): Promise<void> {
   if (exporting.value) return
   exporting.value = true
   try {
@@ -58,8 +62,16 @@ async function exportLibrarian(): Promise<void> {
     if (!all) {
       all = (await api.list<Librarian>('librarians')).filter((l) => l.department === 'turris')
     }
-    const md = renderLibrarianMarkdown(props.librarian, all)
-    downloadMarkdown(props.librarian.name || '未命名司书', md)
+    const stamp = stampText(new Date())
+    downloadBoth(
+      props.librarian.name || '未命名司书',
+      {
+        md: renderLibrarian(props.librarian, { index: 1, allLibrarians: all }),
+        html: renderLibrarianHtml(props.librarian, { index: 1, allLibrarians: all, meta: `导出 ${stamp}` }),
+      },
+      format,
+    )
+    showToast(format === 'both' ? '已导出 HTML + Markdown' : format === 'md' ? '已导出 Markdown' : '已导出 HTML')
   } finally {
     exporting.value = false
   }
@@ -185,6 +197,18 @@ const rhdMagicResist = computed(() => {
 /** 显示/关闭隐藏属性的开关（默认关闭；从单位持久化值 showHiddenAttrs 读取）。 */
 const showHidden = ref(props.librarian.showHiddenAttrs === 1)
 
+/* ---------- 二级单位（QOL #15） ---------- */
+/** 二级单位：衍生物/附加单位（不占楼层编号），只有它们才带召唤物容量。 */
+const isSecondary = computed(() => isSecondaryUnit(props.librarian))
+/** 同化 / 侵蚀 / 超频：体力、失衡抗性、速度区间三项全 0 → 数值继承宿主。 */
+const inheritingForm = computed(() => isInheritingForm(activeForm.value))
+/** 容量圆里的数字（随形态切换；一级单位 / 未填写 = null → 不渲染）。 */
+const formCapacity = computed<number | null>(() => {
+  if (!isSecondary.value) return null
+  const v = activeForm.value?.summonCapacity
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
+})
+
 /**
  * 基础数值面板副项（12.1 · 方案 F）：重量 / 失衡抗性 / [RHD 法术抗性] / 速度区间。
  * - 速度区间恒为整行（full），吸收列数余数，任何组合都不留空格；
@@ -202,9 +226,11 @@ type StatChip = {
 }
 const statChips = computed<StatChip[]>(() => {
   const f = activeForm.value
+  const inh = inheritingForm.value
   const list: StatChip[] = [
     { key: 'weight', icon: 'weight', label: '重量', value: String(f?.weight ?? '—') },
-    { key: 'stagger', icon: 'stagger', label: '失衡抗性', value: String(f?.stagger ?? '—') },
+    // 同化/侵蚀/超频单位三项全 0：失衡抗性与速度不显示 0，显示「—」（体力另由主位接管）。
+    { key: 'stagger', icon: 'stagger', label: '失衡抗性', value: inh ? '—' : String(f?.stagger ?? '—') },
   ]
   if (rhdMagicResist.value != null) {
     list.push({ key: 'ward', icon: 'ward', label: '法术抗性', value: rhdMagicResist.value, ghost: true })
@@ -213,8 +239,8 @@ const statChips = computed<StatChip[]>(() => {
     key: 'speed',
     icon: 'speed',
     label: '速度区间',
-    value: String(f?.speedMin ?? '—'),
-    valueTail: String(f?.speedMax ?? '—'),
+    value: inh ? '—' : String(f?.speedMin ?? '—'),
+    ...(inh ? {} : { valueTail: String(f?.speedMax ?? '—') }),
     full: true,
   })
   return list
@@ -618,7 +644,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
                     <img v-for="t in unitAttrs" :key="t" class="element-badge" :src="elementIconUrl(t)" :alt="t" :title="t" />
                   </div>
                 </div>
-                <LibrarianStars :stars="librarian.stars" :rarity="librarian.rarity" size="preview" />
+                <LibrarianStars :stars="librarian.stars" :rarity="librarian.rarity" :capacity="formCapacity" size="preview" />
                 <div class="identity-chips">
                   <span class="chip chip--red">迎书楼</span>
                   <span class="chip">{{ system?.zh ?? '—' }}</span>
@@ -634,7 +660,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
                       <StatGlyph name="hp" />
                       <small>体力 / HP</small>
                     </div>
-                    <b>{{ activeForm?.hp ?? '—' }}</b>
+                    <b v-if="inheritingForm" class="stat-hero-inherit" title="同化 / 侵蚀 / 超频单位，数值继承宿主">INHERIT</b>
+                    <b v-else>{{ activeForm?.hp ?? '—' }}</b>
                     <span class="stat-hero-unit">VITALITY</span>
                   </div>
                   <div class="stat-chips" :class="{ 'stat-chips--even': statChips.length % 2 === 0 }">
@@ -736,7 +763,12 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
               <span v-else class="portrait-ph">暂无立绘</span>
               <div class="portrait-note">
                 <span>{{ librarian.name }}</span>
-                <button type="button" class="portrait-export" :disabled="exporting" title="导出该司书 Markdown" @click="exportLibrarian">{{ exporting ? '导出中…' : '导出' }}</button>
+                <ExportMenu
+                  class="portrait-export"
+                  :label="exporting ? '导出中…' : '导出'"
+                  :disabled="exporting"
+                  @pick="exportLibrarian"
+                />
               </div>
             </section>
           </aside>
@@ -1625,6 +1657,16 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
   font: 600 clamp(26px, 2.1vw, 34px) var(--font-serif);
   color: var(--pv-cream);
   line-height: 1.05;
+}
+/* 同化 / 侵蚀 / 超频单位：体力位不显示 0，改显示 INHERIT。
+   七个字母比四位数字宽，单独压一档字号 + 收紧字距，120px 主位块内不换行、不溢边。 */
+.stat-hero > b.stat-hero-inherit {
+  font-family: var(--font-sans);
+  font-size: clamp(15px, 1.15vw, 18px);
+  font-weight: 700;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  color: var(--pv-gold);
 }
 .stat-hero-unit {
   margin-top: 2px;

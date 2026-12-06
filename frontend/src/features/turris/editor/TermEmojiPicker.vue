@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { MAX_MARK_GRAPHEMES, MARK_PRESETS, normalizeMark } from '@/features/turris/terms/termMarks'
+import { MARK_PRESETS, iconMarkStyle, normalizeMark, parseMark } from '@/features/turris/terms/termMarks'
 import { useFloatingPanel } from './useFloatingPanel'
 
 /**
@@ -34,6 +34,9 @@ const GROUPS = computed(() => MARK_PRESETS)
 const shortLabel = (label: string): string => label.split('(')[0]?.trim() || label
 
 const current = computed(() => normalizeMark(props.modelValue))
+/** 当前值的解析结果：emoji / 自制图标 / 空 */
+const currentMark = computed(() => parseMark(props.modelValue))
+const currentIsIcon = computed(() => currentMark.value?.kind === 'icon')
 
 const bodyEl = ref<HTMLElement | null>(null)
 const groupEls = ref<HTMLElement[]>([])
@@ -80,7 +83,8 @@ function clear(): void {
   closePanel()
 }
 
-/** 自定义输入：允许直接粘贴任意 emoji，按 grapheme 截到上限（见 termMarks.MAX_MARK_GRAPHEMES）。 */
+/** 自定义输入：emoji 按 grapheme 截到上限；图标路径原样保留（见 termMarks.parseMark）。
+ *  两条通道共用同一个格子，是因为库里只有一个 `emoji` 字段——存路径就等于用自制图标。 */
 function onCustom(e: Event): void {
   const input = e.target as HTMLInputElement
   const normalized = normalizeMark(input.value) ?? ''
@@ -99,7 +103,13 @@ function onCustom(e: Event): void {
       :aria-label="current ? `词条图标 ${current}` : '选择词条图标'"
       @click="togglePanel"
     >
-      <span v-if="current" class="ep-current">{{ current }}</span>
+      <span
+        v-if="currentIsIcon"
+        class="ep-current ep-current--icon"
+        :style="iconMarkStyle(currentMark)"
+        aria-hidden="true"
+      ></span>
+      <span v-else-if="current" class="ep-current">{{ current }}</span>
       <span v-else class="ep-empty">＋</span>
     </button>
   </div>
@@ -149,9 +159,9 @@ function onCustom(e: Event): void {
       <footer class="ep-foot">
         <input
           class="ep-input"
-          :maxlength="8"
+          :maxlength="120"
           :value="current ?? ''"
-          :placeholder="`自定义（≤${MAX_MARK_GRAPHEMES} 字）`"
+          placeholder="自定义：emoji，或 /art/turris/icons/rock.webp"
           aria-label="自定义图标"
           @input="onCustom"
         />
@@ -192,6 +202,15 @@ function onCustom(e: Event): void {
 }
 .ep-current {
   font-size: 17px;
+}
+/* 自制图标（路径值）：触发器里按 1em 方槽画图，避免把一长串路径当文本显示 */
+.ep-current--icon {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
 }
 .ep-empty {
   color: var(--color-ink-faint, #7a7263);

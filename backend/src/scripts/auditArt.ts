@@ -14,8 +14,8 @@
  */
 
 import { closeDb } from '../db/index.js'
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { basename, extname, join } from 'node:path'
 import { ART_DIR, DATA_DIR } from '../config/index.js'
 import {
   classify,
@@ -38,12 +38,17 @@ interface Options {
   modules: ArtModule[]
   json: boolean
   outDir: string
+  /** 把孤儿移入模块回收站（默认只预演，配合 --apply 才真的移动） */
+  trash: boolean
+  apply: boolean
 }
 
 function parseArgs(argv: string[]): Options {
   let modules = ALL_MODULES
   let json = false
   let outDir = join(DATA_DIR, 'art-audit')
+  let trash = false
+  let apply = false
 
   for (const arg of argv) {
     if (arg.startsWith('--module=')) {
@@ -61,9 +66,14 @@ function parseArgs(argv: string[]): Options {
       json = true
     } else if (arg.startsWith('--out=')) {
       outDir = arg.slice('--out='.length)
+    } else if (arg === '--trash') {
+      trash = true
+    } else if (arg === '--apply') {
+      apply = true
     }
   }
-  return { modules, json, outDir }
+  if (apply && !trash) throw new Error('--apply 必须与 --trash 一起使用（预演 → 确认 → 执行）')
+  return { modules, json, outDir, trash, apply }
 }
 
 function moduleSection(mod: ArtModule, verdicts: Verdict[]): string[] {
@@ -165,6 +175,74 @@ function buildReport(opts: Options, results: Array<{ mod: ArtModule; verdicts: V
   return lines
 }
 
+interface TrashRecord {
+  module: string
+  from: string
+  to: string
+  size: number
+}
+
+/** 目标同名时加 -2/-3 后缀，绝不覆盖回收站里的旧文件。 */
+function uniquePath(dir: string, name: string): string {
+  const first = join(dir, name)
+  if (!existsSync(first)) return first
+  const ext = extname(name)
+  const stem = name.slice(0, name.length - ext.length)
+  for (let i = 2; ; i += 1) {
+    const candidate = join(dir, `${stem}-${i}${ext}`)
+    if (!existsSync(candidate)) return candidate
+  }
+}
+
+/**
+ * 把孤儿移入**所属模块**的 `_trash/`（`art/turris/_trash`、`art/armarium/_trash`）。
+ *
+ * - 只移动，不删除：符合 CONVENTIONS §3.1「替换即回收，_trash 由人工定期清理」；
+ * - 默认预演（`--trash`），只有 `--apply` 才动手；
+ * - 每次执行写回滚清单 `art-audit/trash-<ts>.json`（from → to），反悔可照着搬回去。
+ */
+function trashOrphans(
+  results: Array<{ mod: ArtModule; verdicts: Verdict[] }>,
+  opts: Options,
+  stamp: string,
+): { records: TrashRecord[]; bytes: number; manifest: string } {
+  const records: TrashRecord[] = []
+  let bytes = 0
+
+  for (const { mod, verdicts } of results) {
+    const orphans = verdicts.filter((v) => v.status === 'orphan')
+    if (orphans.length === 0) continue
+    const trashDir = join(ART_DIR, mod.id, '_trash')
+    if (opts.apply) mkdirSync(trashDir, { recursive: true })
+
+    for (const v of orphans) {
+      const name = basename(v.file.rel)
+      if (!opts.apply) {
+        records.push({ module: mod.id, from: v.file.rel, to: `${mod.id}/_trash/${name}`, size: v.file.size })
+        bytes += v.file.size
+        continue
+      }
+      const src = join(ART_DIR, v.file.rel)
+      if (!existsSync(src)) continue
+      const dest = uniquePath(trashDir, name)
+      renameSync(src, dest)
+      records.push({
+        module: mod.id,
+        from: v.file.rel,
+        to: `${mod.id}/_trash/${basename(dest)}`,
+        size: v.file.size,
+      })
+      bytes += v.file.size
+    }
+  }
+
+  const manifest = join(opts.outDir, `trash-${stamp}.json`)
+  if (opts.apply && records.length) {
+    writeFileSync(manifest, JSON.stringify({ generatedAt: new Date().toISOString(), records }, null, 2), 'utf8')
+  }
+  return { records, bytes, manifest }
+}
+
 function main(): void {
   const opts = parseArgs(process.argv.slice(2))
   const refs = collectDbArtRefs()
@@ -210,6 +288,8 @@ function main(): void {
     writeFileSync(`${base}.json`, JSON.stringify(payload, null, 2), 'utf8')
   }
 
+  const trashResult = opts.trash ? trashOrphans(results, opts, stamp) : null
+
   closeDb()
 
   for (const { mod, verdicts } of results) {
@@ -220,6 +300,25 @@ function main(): void {
   }
   if (warnings.length) console.log(`⚠ 未登记图片列 ${warnings.length} 个：${warnings.join(', ')}`)
   console.log(`报告已写入：${base}.md${opts.json ? ` / ${base}.json` : ''}`)
+
+  if (trashResult) {
+    if (trashResult.records.length === 0) {
+      console.log('回收：没有可移动的孤儿。')
+    } else if (!opts.apply) {
+      console.log('')
+      console.log(`【预演】将移动 ${trashResult.records.length} 个孤儿（${fmtSize(trashResult.bytes)}）到各模块 _trash/：`)
+      for (const r of trashResult.records.slice(0, 20)) {
+        console.log(`  ${r.from} → ${r.to}`)
+      }
+      if (trashResult.records.length > 20) console.log(`  …另有 ${trashResult.records.length - 20} 个`)
+      console.log('确认无误后加 --apply 真正执行（移动到 _trash，不删除）。')
+    } else {
+      console.log('')
+      console.log(`回收完成：${trashResult.records.length} 个（${fmtSize(trashResult.bytes)}）已移入各模块 _trash/。`)
+      console.log(`回滚清单：${trashResult.manifest}`)
+      console.log('复核后可整批清空回收站（磁盘占用才会真正释放）。')
+    }
+  }
 }
 
 main()

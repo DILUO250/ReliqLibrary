@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Librarian } from '@rtl/shared'
-import { ANOMALY_HOST_ID } from '@rtl/shared'
+import { ANOMALY_HOST_ID, parseSheet, isSecondaryUnit } from '@rtl/shared'
 
 const props = defineProps<{
   regular: Librarian[]
@@ -35,6 +35,13 @@ const groups = computed<HostGroup[]>(() => {
   if (unassigned.length) result.push({ key: 'host-unassigned', host: null, units: unassigned })
   return result
 })
+
+/** 召唤物容量（QOL #15）：二级单位专属，未填写 = null（不渲染绿圆）。 */
+function capacityOf(unit: Librarian): number | null {
+  if (!isSecondaryUnit(unit)) return null
+  const v = parseSheet(unit.sheet)?.forms?.[0]?.summonCapacity
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
 
 function changeHost(unit: Librarian, event: Event): void {
   const raw = (event.target as HTMLSelectElement).value
@@ -75,7 +82,7 @@ function changeHost(unit: Librarian, event: Event): void {
             <div class="branch-joint"><i></i><span>{{ String(index + 1).padStart(2, '0') }}</span></div>
             <div class="attachment-portrait">
               <img v-if="unit.portraitPreview || unit.portrait" :src="unit.portraitPreview || unit.portrait" :alt="unit.name" />
-              <span v-else>{{ unit.name.slice(0, 1) }}</span><b>{{ unit.rarity }}</b>
+              <span v-else>{{ unit.name.slice(0, 1) }}</span><b>{{ unit.rarity }}</b><b v-if="capacityOf(unit) != null" class="attachment-capacity" :title="`召唤物容量：${capacityOf(unit)}`">{{ capacityOf(unit) }}</b>
             </div>
             <div class="attachment-copy">
               <span>附属单位 · 不占正式编号</span><h4>{{ unit.name }}</h4><p>{{ unit.title || '核心书页未填写' }}</p>
@@ -106,6 +113,8 @@ function changeHost(unit: Librarian, event: Event): void {
 .host-core--anomaly { background: color-mix(in srgb, var(--molten-red) 7%, var(--color-surface-2)); }.host-portrait--anomaly { display: grid; place-items: center; background: var(--molten-dark); }.host-portrait--anomaly svg { width: min(4.2rem, 80%); height: auto; color: var(--molten-red-bright); }.host-portrait--anomaly .glyph-frame, .host-portrait--anomaly .glyph-line, .host-portrait--anomaly .glyph-tear { fill: none; stroke: currentColor; stroke-width: 1.2; }.host-portrait--anomaly .glyph-line { opacity: .4; }.host-portrait--anomaly .glyph-eye { fill: none; stroke: currentColor; stroke-width: 1.6; }.host-portrait--anomaly .glyph-core { fill: currentColor; }.host-portrait--anomaly .glyph-tear { opacity: .6; }
 .host-branches { min-width: 0; }.attachment-card { display: grid; grid-template-columns: 1.8rem 5rem minmax(0, 1fr) auto; align-items: stretch; min-height: 7rem; border-bottom: 1px solid var(--molten-line); }.attachment-card:last-child { border-bottom: 0; }.branch-joint { position: relative; display: flex; align-items: center; justify-content: center; color: var(--color-ink-faint); font: .45rem var(--font-display); }.branch-joint::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--molten-line); }.branch-joint i { position: absolute; left: 50%; top: 0; bottom: 50%; width: 1px; background: var(--molten-line); }.branch-joint span { position: relative; padding: .15rem; background: var(--color-surface); }
 .attachment-portrait { position: relative; margin: .65rem 0; background: var(--color-bg); overflow: hidden; }.attachment-portrait img { width: 100%; height: 100%; object-fit: contain; object-position: center bottom; }.attachment-portrait > span { display: grid; place-items: center; height: 100%; color: var(--color-ink-faint); font: 1.4rem var(--font-serif); }.attachment-portrait > b { position: absolute; right: .25rem; bottom: .25rem; padding: .1rem .25rem; color: var(--molten-light); background: var(--molten-red); font: .45rem var(--font-display); }
+/* 召唤物容量：稀有度角标上方的绿色圆（QOL #15），与稀有度同尺寸同语言 */
+.attachment-portrait > b.attachment-capacity { bottom: 1.55rem; right: .25rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; min-width: .95rem; height: .95rem; border-radius: 999px; background: var(--color-capacity, #3f8a4d); color: var(--on-capacity, #f2f6ef); font: 700 .5rem/1 var(--font-sans); font-variant-numeric: tabular-nums; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
 .attachment-copy { min-width: 0; padding: .65rem .8rem; }.attachment-copy > span { color: var(--molten-red-bright); font-size: .48rem; }.attachment-copy h4 { margin: .15rem 0; font: 600 .85rem var(--font-serif); }.attachment-copy > p { margin: 0 0 .45rem; color: var(--color-ink-faint); font-size: .55rem; overflow-wrap: anywhere; }.attachment-copy label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .45rem; color: var(--color-ink-dim); font-size: .52rem; }.attachment-copy select { min-width: 0; width: 100%; padding: .3rem .4rem; border: 1px solid var(--molten-line); background: var(--color-bg); color: var(--color-ink); font: .55rem var(--font-sans); }.attachment-copy > small { color: var(--color-gold); font-size: .5rem; }
 .attachment-actions { display: flex; flex-direction: column; justify-content: center; gap: .35rem; padding: .5rem; }.attachment-actions button { padding: .35rem .45rem; border: 1px solid var(--molten-line); background: transparent; color: var(--color-ink-dim); font-size: .52rem; white-space: nowrap; cursor: pointer; }.attachment-actions button:hover { border-color: var(--molten-red); color: var(--molten-red-bright); }.attachment-actions .danger:hover { color: var(--error); border-color: var(--error); }
 .attachment-empty { margin: 1rem; padding: 3rem 1rem; border: 1px dashed var(--molten-line); text-align: center; color: var(--color-ink-faint); }.attachment-empty > span { font: 2rem var(--font-display); }.attachment-empty h3 { color: var(--color-ink); font: 600 1rem var(--font-serif); }.attachment-empty p { font-size: .65rem; }

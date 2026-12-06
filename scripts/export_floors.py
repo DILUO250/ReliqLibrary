@@ -1,8 +1,21 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-遗迹图书馆 (ReliqLibrary) 迎书楼数据完整导出脚本 (增强版)
-支持：
+遗迹图书馆 (ReliqLibrary) 迎书楼数据导出脚本 —— **CLI 备用工具（2026-12 降级）**
+
+⚠️ 口径权威已迁移到前端 TS 引擎：`frontend/src/features/turris/export/`
+   - 页面上的「导出」按钮（单司书 / 单楼层 / 词典 / 全量 zip）全部走 TS 版；
+   - 体例权威 = `librarian.ts`（`## I 书页名` / `### 分区：` / `①条目`）+ `floor.ts` + `terms.ts` + `fields.ts`；
+   - 本脚本**不再保证**与页面产物同构，只保留给「无浏览器 / 批量离线归档」场景（直接读 library.db）。
+   改了 TS 侧体例请同步这里，或直接把本脚本当作历史留档。
+
+已知与本版差异（TS 已修，Python 未跟）：
+   - 「系统特性」行：TS 已拆成「形态属性 / 绽放EGO / 扭曲的自我」三行并改读 forms[i].attributes；
+     Python 仍读 systemData.attributes（2026-11 下沉前的孤儿源），会导出过期属性。
+   - TS 支持术语词典 / 字段词典导出与 zip 打包，Python 没有。
+
+原功能说明（保留）：
+支持下述能力，仅供 CLI 使用：
 - 多形态 (forms) 及其独立被动/机制/系统数据（兼容多种键名与分组结构）
 - 多形态被动 variants：passives[i].shared / passives[i].variants[j]，与 forms[0..N-1] 对齐
   （口径同 shared/src/index.ts → passiveForForm：shared 或形态 1 用本体，第 N 形态取 variants[N-2]）
@@ -128,14 +141,14 @@ def strip_flavor(text: str) -> str:
 KNOWN_SHEET_KEYS = {
     "battleSystem", "romanNum", "name", "factions", "faction",
     "passives", "mechanisms", "forms", "systemData",
-    "hp", "stagger", "sanity", "speedMin", "speedMax", "weight", "resist", "cards",
+    "hp", "stagger", "sanity", "speedMin", "speedMax", "weight", "summonCapacity", "resist", "cards",
     "passiveGroups", "passiveTabs", "formPassives", "passivesByForm",
     "mechanismGroups", "mechanismTabs", "formMechanisms", "mechanismsByForm",
 }
 
 KNOWN_FORM_KEYS = {
     "name", "title", "label", "hp", "stagger", "sanity",
-    "speedMin", "speedMax", "weight", "resist", "cards",
+    "speedMin", "speedMax", "weight", "summonCapacity", "resist", "attributes", "cards",
     "systemData", "passives", "mechanisms",
     "formPassives", "extraPassives", "passiveList", "abilities", "skills",
     "formMechanisms", "extraMechanisms", "mechanismList",
@@ -490,7 +503,7 @@ def format_anomaly_page(page: dict) -> list:
         if k not in PAGE_KNOWN_KEYS and v not in (None, "", [], {})
     }
     for k, v in extras.items():
-        out.append(f"  - **`{k}`**: {json.dumps(v, ensure_ascii=False)}")
+        out.append(f"  - **`{k}`**: {json.dumps(v, ensure_ascii=False, separators=(",", ":"))}")
     return out
 
 
@@ -541,7 +554,7 @@ def render_anomaly_entity(entity: sqlite3.Row) -> str:
     if extras:
         lines.append("#### 扩展字段（自动兜底）")
         for k, v in extras.items():
-            lines.append(f"- **`{k}`**: {json.dumps(v, ensure_ascii=False)}")
+            lines.append(f"- **`{k}`**: {json.dumps(v, ensure_ascii=False, separators=(",", ":"))}")
     return "\n".join(lines)
 
 
@@ -572,7 +585,7 @@ def render_unknown_fields(lines: list, container: dict, known_keys: set, heading
         if isinstance(v, list) and all(isinstance(x, dict) and ("effect" in x or "desc" in x) for x in v):
             render_passives(lines, v, heading=f"##### 未归类列表字段: `{k}`", show_variants=True)
         else:
-            snippet = json.dumps(v, ensure_ascii=False)
+            snippet = json.dumps(v, ensure_ascii=False, separators=(",", ":"))
             lines.append(f"- **`{k}`**: {snippet}")
 
 
@@ -638,6 +651,10 @@ def render_librarian(row: sqlite3.Row, id_to_name: dict) -> str:
         meta_parts.append(f"**稀有度**: {row['rarity']}")
     if row["stars"]:
         meta_parts.append(f"**星级**: {row['stars']}")
+    # 二级单位（QOL #15）：衍生物/附加单位，不占楼层编号；只有它们参与「召唤物容量」与继承表达
+    is_secondary = bool((row["rarity"] or "").strip()) or row["hostLibrarianId"] is not None
+    if is_secondary:
+        meta_parts.append("**单位层级**: 二级单位")
     if row["hostLibrarianId"]:
         host_name = id_to_name.get(row["hostLibrarianId"], f"ID:{row['hostLibrarianId']}")
         meta_parts.append(f"**关联宿主**: {host_name}")
@@ -663,6 +680,7 @@ def render_librarian(row: sqlite3.Row, id_to_name: dict) -> str:
             "speedMin": sheet.get("speedMin", 0),
             "speedMax": sheet.get("speedMax", 0),
             "weight": sheet.get("weight", "-"),
+            "summonCapacity": sheet.get("summonCapacity"),
             "resist": sheet.get("resist") or {},
             "cards": sheet.get("cards") or {},
         }]
@@ -676,6 +694,7 @@ def render_librarian(row: sqlite3.Row, id_to_name: dict) -> str:
             "speedMin": sheet.get("speedMin", 0),
             "speedMax": sheet.get("speedMax", 0),
             "weight": sheet.get("weight", "-"),
+            "summonCapacity": sheet.get("summonCapacity"),
             "resist": sheet.get("resist") or {},
             "cards": sheet.get("cards") or {},
         }]
@@ -743,10 +762,32 @@ def render_librarian(row: sqlite3.Row, id_to_name: dict) -> str:
             lines.append(f"### 形态 {idx}/{form_total}：{fname}")
         else:
             lines.append(f"### 面板与卡组（{fname}）")
-        panel_line = f"- **基础面板**: HP: {hp} | 失衡: {stagger} | 速度: {smin}-{smax} | 重量: {weight}"
+        # 三项全 0 的二级单位 = 同化/侵蚀/超频：不输出 0，口径与前端 floorExport.ts 一致
+        inherit_unit = is_secondary and not hp and not stagger and not smin and not smax
+        cap = form.get("summonCapacity")
+        cap_text = str(int(cap)) if isinstance(cap, (int, float)) and not isinstance(cap, bool) else ""
+        if inherit_unit:
+            panel_line = f"- **基础面板**: HP: INHERIT | 失衡: — | 速度: — | 重量: {weight}"
+        else:
+            panel_line = f"- **基础面板**: HP: {hp} | 失衡: {stagger} | 速度: {smin}-{smax} | 重量: {weight}"
+        if is_secondary:
+            panel_line += f" | 召唤物容量: {cap_text or '—'}"
         if resist_str:
             panel_line += f" | {resist_str}"
         lines.append(panel_line)
+        # 形态元素属性（QOL #7 起随形态独立）：只在「与 sheet 级 systemData.attributes 不同」时补一行
+
+        def _attr_key(value):
+            if not isinstance(value, list):
+                return ""
+            items = [str(a).strip() for a in value if str(a).strip() and str(a).strip() != "无"]
+            return "/".join(items)
+
+        form_attr_text = _attr_key(form.get("attributes"))
+        system_data = sheet.get("systemData") or {}
+        sheet_attr_text = _attr_key(system_data.get("attributes")) if isinstance(system_data, dict) else ""
+        if form_attr_text and form_attr_text != sheet_attr_text:
+            lines.append("- **元素属性**: " + form_attr_text.replace("/", " / "))
 
         if form.get("systemData"):
             lines.extend(render_system_data(form["systemData"]))
@@ -893,7 +934,7 @@ def main():
             f"# {code} {name}" + (f" ({latin})" if latin else ""),
             f"- **战斗系统**: {floor['battleSystem']}",
             f"- **主题**: {floor['theme']}",
-            f"- **属性**: {json.dumps(attrs, ensure_ascii=False)}",
+            f"- **属性**: {json.dumps(attrs, ensure_ascii=False, separators=(",", ":"))}",
             f"- **简介**: {(floor['description'] or '').strip()}",
             "",
             "---",

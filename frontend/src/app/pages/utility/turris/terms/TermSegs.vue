@@ -84,7 +84,7 @@ function hasField(text: string | undefined): boolean {
           :class="`rt-term__mark--${s.mark?.kind ?? 'dot'}`"
           :style="iconMarkStyle(s.mark)"
           aria-hidden="true"
-        ><template v-if="s.mark?.kind === 'emoji'">{{ s.mark.value }}</template><template v-else-if="s.mark?.kind === 'icon'">&#8203;</template></span><FieldText v-if="hasField(s.text)" mode="inline" :text="s.text" /><template v-else>{{ s.text }}</template></span>
+        ><template v-if="s.mark?.kind === 'emoji'">{{ s.mark.value }}</template></span><FieldText v-if="hasField(s.text)" mode="inline" :text="s.text" /><template v-else>{{ s.text }}</template></span>
       <span
         v-else-if="s.type === 'unknown' && !unknownPlain"
         class="rt-unknown"
@@ -174,14 +174,22 @@ function hasField(text: string | undefined): boolean {
   vertical-align: var(--rt-term-mark-shift, 0.038em);
   text-decoration: none;
 }
-/* 图片标记（规则表里写 I('/art/turris/icons/x.png')）：背景图铺满同一个 1em 槽位，
+/* 图片标记（规则表里写 I('/art/turris/icons/x.webp')）：背景图铺满 1em 方槽，
    不用 <img> 是为了不参与基线计算（见 termMarks.iconMarkStyle 的注释）。
-   内联 style 只给 backgroundImage，其余在下面；槽位里那个零宽空格负责撑出行盒，
-   让基线与 emoji 完全一致。 */
+ *
+ * 几何必须显式：`height` 不能靠槽内零宽空格撑——那高度取决于字体 strut，
+ * 换字号/换字体/换主题缩放就会失真（2026-12 的「图标整体上浮」事故）。
+ * 有 height 且无内容时，inline-block 的基线 = 盒底，比 emoji 的文本基线低一个 descent，
+ * 所以用 `--rt-term-mark-icon-drop` 把整盒压回去（值怎么来的见 tokens.css 注释）。 */
 .rt-term__mark--icon {
+  height: 1em;
   background-repeat: no-repeat;
   background-position: center;
   background-size: contain;
+  vertical-align: calc(-1 * var(--rt-term-mark-icon-drop, 0.06em));
+  /* 左右间距都走图标专用 token（emoji 用 --rt-term-mark-gap / -gap-left，两者互不影响） */
+  margin-left: var(--rt-term-mark-icon-gap-left, 0.05em);
+  margin-right: var(--rt-term-mark-icon-gap, 0.2em);
 }
 /* 兜底圆点：没有 emoji 时的旧观感（不占 1em 槽位，恢复 4px） */
 .rt-term__mark--dot {

@@ -27,7 +27,7 @@ export interface SplitFieldName {
   split: boolean
 }
 
-/** 一个字段在字段库里的资料。13 个公共字段的内置资料见下面的 FIELD_SEED。 */
+/** 一个字段在字段库里的资料。15 个公共字段的内置资料见下面的 FIELD_SEED。 */
 export interface FieldSeed {
   key: string
   name: string
@@ -48,11 +48,13 @@ export interface FieldSeed {
 export const FIELD_SEED: readonly FieldSeed[] = [
   { key: 'gaoji', name: '高级定制', grp: 'FUN', summary: '必定出现于司书的核心书页名称，影响整套技能组。', rule: '出现在核心书页名称上。', color: '#a9714b', icon: 'star4', sortOrder: 1 },
   { key: 'waizhi', name: '外置客体', grp: 'FUN', summary: '以纸人为载体的馆长分体。', rule: '', color: '#6b8fa3', icon: 'honeycomb', sortOrder: 2 },
-  { key: 'zhuiyi', name: '追忆', grp: 'FUN', summary: '回忆已经逝去的过去，复现带有重量的记忆。', rule: '多用于卡牌名称，卡牌效果必定与追忆的原目标一致。', color: '#c9a227', icon: 'projector', sortOrder: 3 },
+  { key: 'zhuiyi', name: '追忆', grp: 'CCTV', summary: '回忆已经逝去的过去，复现带有重量的记忆。', rule: '多用于卡牌名称，卡牌效果必定与追忆的原目标一致。', color: '#c9a227', icon: 'projector', sortOrder: 3 },
   { key: 'shizongzui', name: '十宗罪', grp: 'SORT', summary: '罪责的烙印。', rule: '核心书页必定带该字段，被动中必定有罪责判决。', color: '#b32a37', icon: 'cross', sortOrder: 4 },
   { key: 'cuowuji', name: '错误技', grp: 'SORT', summary: '出错的招式。', rule: '核心书页 / 被动 / 机制 / 卡牌任何地方都可能出现。', color: '#2fd6a0', icon: 'chaos', sortOrder: 5 },
   { key: 'yurenjie', name: '愚人节玩笑', grp: 'SORT', summary: '只在愚人节成立的玩笑。', rule: '参战时本次接待不计入。', color: '#d64fb0', icon: 'mask', sortOrder: 6 },
-  { key: 'yige', name: '异格', grp: 'SORT', summary: '同一步棋走向不同的格子，同一存在的不同可能性。', rule: '互为异格的个体必有 1~2 个核心被动或卡牌完全对照。', color: '#4fa8a0', icon: 'rook', sortOrder: 7 },
+  { key: 'yige', name: '异格', grp: 'CCTV', summary: '同一步棋走向不同的格子，同一存在的不同可能性。', rule: '互为异格的个体必有 1~2 个核心被动或卡牌完全对照。', color: '#4fa8a0', icon: 'rook', sortOrder: 7 },
+  { key: 'qibian', name: '歧变', grp: 'CCTV', summary: '', rule: '', color: '#93A9EC', icon: 'pawn', sortOrder: 14 },
+  { key: 'shengbian', name: '升变', grp: 'CCTV', summary: '', rule: '', color: '#6A1B9A', icon: 'queen', sortOrder: 15 },
   { key: 'zhanfang_ego', name: '绽放EGO', grp: 'CT', summary: '情感绽放为近似 EGO 的武装，是内心的实体化。', rule: '必定来自都市、LOB 系统；用『『『EGO展现』』』进入状态；无理智槽。', color: '#e6c15a', icon: 'key', sortOrder: 8 },
   { key: 'niuqu', name: '扭曲的自我', grp: 'CT', summary: '否认一切、骗过自己的内心，外观产生扭曲。', rule: 'DST 被动解禁；必定获得理智槽；更易获得负面情感。', color: '#7a4fa3', icon: 'lock', sortOrder: 9 },
   { key: 'zhishi_ego', name: '制式EGO', grp: 'CT', summary: '工坊制式的 EGO 装备。', rule: '必有「她的孩子」被动，能与异常实体联动。', color: '#4a7f9e', icon: 'seal', sortOrder: 10 },
@@ -61,7 +63,7 @@ export const FIELD_SEED: readonly FieldSeed[] = [
   { key: 'kongbu', name: '恐怖', grp: 'KV', summary: '神明的负向诠释：抗拒解读、不愿接受内心，最终呈现近似异常实体的模样。', rule: '', color: '#7d3a58', icon: 'moon', sortOrder: 13 },
 ]
 
-/** 13 个公共字段的名字（按 FIELD_SEED 的顺序）。 */
+/** 15 个公共字段的名字（按 FIELD_SEED 的顺序）。 */
 export const PUBLIC_FIELD_NAMES: readonly string[] = FIELD_SEED.map((f) => f.name)
 
 /**

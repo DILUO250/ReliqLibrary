@@ -21,6 +21,11 @@
   --danger: #c0503a;
   --error: #d4694f;
 
+  /* 召唤物容量徽章（QOL #15）：稀有度贴图后的绿色圆。
+     底/字成对定义，白字对比 ≈ 4.6:1（AA）；浅色色板如需压深，只覆盖这两个值。 */
+  --color-capacity: #3f8a4d;
+  --on-capacity: #f2f6ef;
+
   /* 三大部门 + 馆长层分区主题色（主页导览树边框/高亮、卡片色系） */
   --director: #e0b564;
   --turris: #c04a32;
@@ -65,6 +70,29 @@
      另两套主题不传 term-marker，这些值对它们不生效。 */
   --rt-term-mark-scale: 0.9;
   --rt-term-mark-gap-left: 0.05em;
+  /* emoji 专用间距（**已定稿，不要再动**）。自制图标走下面的 --rt-term-mark-icon-gap，
+     两者分开是因为 emoji 字形边缘天然留白，而 PNG 裁边后是硬边——同样的数值看起来会差一截。 */
   --rt-term-mark-gap: 0.35em;
   --rt-term-mark-shift: 0.038em;
+
+  /* 自制图标（icon 标记）专用：下沉量。正值 = 往下压。
+     为什么需要单独一个值：emoji 是字形，撑出 1em 行盒，基线由文本基线给出（上面的 shift 微调）；
+     图标是 1em 见方的空盒子（height:1em），**没有内容基线**，inline-block / flex 都会拿
+     「盒底」当基线，于是整盒比 emoji 高出一截——不补偿就是「图标整体上浮」。
+     取值依据：四个落点（正文 16px / 面板 11.8px / 名字类 20px 与 12px）实测折中，
+     见 `npm run check:marks`（scripts/check-term-mark.mjs，读真实组件样式渲染比对墨迹）。
+     这个比例只跟字体度量有关，换字号自动线性缩放；调图标位置**只改这一个值**。 */
+  --rt-term-mark-icon-drop: 0.1em;
+
+  /* ★ 自制图标的**右边距**——调图标与词条名之间的距离，只改这一个数。
+     单位是「图标自身 em」（图标字号 = 所在文字 × scale，正文约 14px）。
+     影响全部四处落点（正文 / 悬浮面板 / 词典页 / 机制名与详情大窗），改完刷新页面即可。
+     emoji 不受影响（它拿的是上面那个 --rt-term-mark-gap）。
+     调大 → 图标离字更远；调小 → 更贴。0.2em ≈ 正文 2.8px。 */
+  --rt-term-mark-icon-gap: 0.1em;
+
+  /* ★ 自制图标的**左边距**——调图标与前一段文字之间的距离。
+     默认 0.05em 与 emoji 现值一致（= 换图标不会突然挪位）；想让图标离前文更开就调大。
+     同样只作用于自定义图标，emoji 走上面的 --rt-term-mark-gap-left。 */
+  --rt-term-mark-icon-gap-left: 0.05em;
 }

@@ -25,10 +25,15 @@
     "audit:art": "node scripts/node-guard.mjs && npm run audit:art --workspace backend",
     "audit:art:turris": "node scripts/node-guard.mjs && npm run audit:art:turris --workspace backend",
     "audit:art:armarium": "node scripts/node-guard.mjs && npm run audit:art:armarium --workspace backend",
+    "audit:art:trash": "node scripts/node-guard.mjs && npm run audit:art:trash --workspace backend",
+    "audit:art:trash:apply": "node scripts/node-guard.mjs && npm run audit:art:trash:apply --workspace backend",
     "import:terms": "node scripts/node-guard.mjs && npm run import:terms --workspace backend",
     "migrate:flavor": "node scripts/node-guard.mjs && npm run migrate:flavor --workspace backend",
     "migrate:flavor-block": "node scripts/node-guard.mjs && npm run migrate:flavor-block --workspace backend",
     "migrate:forms": "node scripts/node-guard.mjs && npm run migrate:forms --workspace backend",
-    "migrate:drop-legacy-mech": "node scripts/node-guard.mjs && npm run migrate:drop-legacy-mech --workspace backend"
+    "migrate:drop-legacy-mech": "node scripts/node-guard.mjs && npm run migrate:drop-legacy-mech --workspace backend",
+    "icons:build": "node scripts/buildTermIcons.mjs",
+    "icons:check": "node scripts/buildTermIcons.mjs --check",
+    "check:marks": "node scripts/check-term-mark.mjs"
   }
 }

@@ -14,6 +14,8 @@ export interface RefPalette {
   '--ref-shadow': string
   '--sz-accent': string
   '--sz-accent-dual': string
+  '--sz-accent-switch': string
+  '--sz-tab-ink': string
 }
 
 const DARK: RefPalette = {
@@ -25,6 +27,8 @@ const DARK: RefPalette = {
   '--ref-shadow': '0 1px 1px rgba(0, 0, 0, 0.35)',
   '--sz-accent': '#e0b96a',
   '--sz-accent-dual': '#d8a8c8',
+  '--sz-accent-switch': '#9cc9dc',
+  '--sz-tab-ink': '#0d2a36',
 }
 
 const LIGHT: RefPalette = {
@@ -36,6 +40,8 @@ const LIGHT: RefPalette = {
   '--ref-shadow': 'none',
   '--sz-accent': '#8a6a24',
   '--sz-accent-dual': '#7d4b6b',
+  '--sz-accent-switch': '#3f7f96',
+  '--sz-tab-ink': '#f4fbff',
 }
 
 export function refPalette(light: boolean): RefPalette {

@@ -8,7 +8,7 @@ import {
   matchPrivateTerm,
 } from './termKeys'
 import { isTipSection, stackNearQuote, tipDisplayName, type TermTip } from './termTip'
-import { normalizeMark, resolveTermMark, type TermMark } from './termMarks'
+import { parseMark, resolveTermMark, type TermMark } from './termMarks'
 import { TAG_STYLES } from './tagStyles'
 import { tokenize, type Token } from './tokens'
 import type { TermFormat, ZoneRefKind } from '@rtl/shared'
@@ -200,10 +200,9 @@ function resolveTerm(
   return composed ? { format: composed.format, mark: composed.mark } : undefined
 }
 
-/** 私人词条的标记：编辑器手选的 emoji（归一化后可能为空 → 不标记）。 */
+/** 私人词条的标记：编辑器手选的 emoji 或自制图标路径（解析后可能为空 → 不标记）。 */
 function privateMark(term: PrivateTerm): TermMark | undefined {
-  const value = normalizeMark(term.emoji)
-  return value ? { kind: 'emoji', value } : undefined
+  return parseMark(term.emoji)
 }
 
 /** 悬浮面板数据：只有「基础状态 / 通用状态 / 机制类状态」三个分区生效（见 termTip.ts）。

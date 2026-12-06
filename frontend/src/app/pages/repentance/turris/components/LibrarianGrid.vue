@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { Librarian } from '@rtl/shared'
-import { BATTLE_SYSTEMS, parseSheet, countDeckCards, elementAttributeDisplay, elementIconUrl, formAttributes } from '@rtl/shared'
+import { BATTLE_SYSTEMS, parseSheet, countDeckCards, elementAttributeDisplay, elementIconUrl, formAttributes, isSecondaryUnit } from '@rtl/shared'
 import LibrarianStars from '@/app/pages/utility/turris/components/LibrarianStars.vue'
 
 withDefaults(defineProps<{
@@ -60,6 +60,13 @@ function libAttrs(row: Librarian): string[] {
   return elementAttributeDisplay(sheet ? formAttributes(sheet, 0) : [])
 }
 /** 属性图标是否显示：BASE/PKM 常态显示；非 BASE/PKM 依赖 showHiddenAttrs。 */
+/** 召唤物容量（QOL #15）：仅二级单位、且形态 I 填了有效数字时返回数值，其余 null（→ 不渲染绿圆）。 */
+function capacityOf(row: Librarian): number | null {
+  if (!isSecondaryUnit(row)) return null
+  const v = parseSheet(row.sheet)?.forms?.[0]?.summonCapacity
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
 function showLibAttrs(row: Librarian): boolean {
   const sheet = parseSheet(row.sheet)
   const sys = sheet?.battleSystem ?? 'base'
@@ -107,7 +114,7 @@ function showLibAttrs(row: Librarian): boolean {
           </span>
           <h3>{{ lib.name }}</h3>
           <p>{{ lib.title || '核心书页未填写' }}</p>
-          <LibrarianStars :stars="lib.stars" :rarity="lib.rarity" />
+          <LibrarianStars :stars="lib.stars" :rarity="lib.rarity" :capacity="capacityOf(lib)" />
         </div>
         <div class="librarian-actions">
           <button type="button" @click="emit('preview', lib)">卡组 <span>↗</span></button>

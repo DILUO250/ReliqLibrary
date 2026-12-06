@@ -427,7 +427,11 @@ function removePortrait(): void {
       </div>
     </div>
 
-    <LibrarianSheetEditor :sheet="form.sheet" :host-sheet="hostSheet" />
+    <LibrarianSheetEditor
+      :sheet="form.sheet"
+      :host-sheet="hostSheet"
+      :is-secondary="!!form.rarity || form.hostLibrarianId != null"
+    />
 
     <PortraitCropModal
       v-if="cropOpen"

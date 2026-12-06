@@ -17,13 +17,13 @@ const props = defineProps<{
   termMarker?: boolean
 }>()
 
-const right = computed(() =>
-  props.zone.id === 'link'
-    ? props.zone.rows.length > 1
-      ? `${props.zone.rows.length} 条`
-      : ''
-    : '增益',
-)
+const right = computed(() => {
+  if (props.zone.id === 'link') {
+    return props.zone.rows.length > 1 ? `${props.zone.rows.length} 条` : ''
+  }
+  if (props.zone.id === 'switch') return `${props.zone.rows.length} 形态`
+  return '增益'
+})
 
 function refText(ref: ZoneRef): string {
   return wrapZoneRef(ref)
@@ -33,8 +33,8 @@ function refText(ref: ZoneRef): string {
 <template>
   <section class="sz" :class="[`sz--${zone.id}`, { 'sz--light': light }]">
     <header class="sz-head">
-      <span class="sz-rune">{{ zone.id === 'link' ? '⋈' : '⇄' }}</span>
-      <b>{{ zone.id === 'link' ? '连携' : '二元性' }}</b>
+      <span class="sz-rune">{{ zone.id === 'link' ? '⋈' : zone.id === 'switch' ? '⟳' : '⇄' }}</span>
+      <b>{{ zone.id === 'link' ? '连携' : zone.id === 'switch' ? '切换' : '二元性' }}</b>
       <span v-if="zone.id === 'link' && zone.sub" class="sz-sub">{{ zone.sub }}</span>
       <span class="sz-right">{{ right }}</span>
     </header>
@@ -78,6 +78,21 @@ function refText(ref: ZoneRef): string {
               />
             </span>
           </div>
+        </div>
+      </template>
+
+      <template v-else-if="zone.id === 'switch'">
+        <div v-for="(row, i) in zone.rows" :key="`s${i}`" class="sw-row">
+          <span class="sw-no"><span class="sw-kw">CASE</span><span class="sw-num">{{ row.index }}</span></span>
+          <span class="sw-txt">
+            <component
+              :is="textComponent"
+              :text="row.text"
+              :private-terms="privateTerms"
+              :on-light="light"
+              :term-marker="termMarker"
+            />
+          </span>
         </div>
       </template>
 
@@ -125,6 +140,12 @@ function refText(ref: ZoneRef): string {
 }
 .sz--duality {
   --accent: var(--sz-accent-dual, #a8749b);
+}
+.sz--switch {
+  --accent: var(--sz-accent-switch, #9cc9dc);
+}
+.sz--light.sz--switch {
+  --accent: var(--sz-accent-switch, #3f7f96);
 }
 .sz--light {
   --accent: var(--sz-accent, #8a6a24);
@@ -228,5 +249,51 @@ function refText(ref: ZoneRef): string {
   font-style: normal;
   color: var(--accent);
   font-size: 0.83em;
+}
+
+/* ── 切换机制（S2 索引题签） ────────────────────────────────────────────────
+   题签块贴左边框连成「书脊」，块内 = 小号 CASE + 阿拉伯数字（同一基线）；
+   两列 grid：题签列 max-content 自动 = 本区最宽题签，正文列吃剩余宽度。
+   V4 竖轨在这里让位给题签块本身，关掉。 */
+.sz--switch .sz-body {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0.55em;
+  padding: 0.2em 0.67em 0.45em 0;
+}
+.sz--switch .sz-body::before {
+  display: none;
+}
+/* 行本身不参与布局，两个子元素直接进 grid */
+.sz--switch .sw-row {
+  display: contents;
+}
+.sz--switch .sw-no {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.3em;
+  padding: 0.08em 0.4em;
+  white-space: nowrap;
+  color: var(--sz-tab-ink, #0d2a36);
+  background: var(--accent);
+  border-radius: 0 0.35em 0.35em 0;
+}
+.sz--switch .sw-kw {
+  font: 700 0.6em var(--font-display);
+  letter-spacing: 0.12em;
+  opacity: 0.82;
+}
+.sz--switch .sw-num {
+  font: 700 0.95em var(--font-display);
+  /* 固定 2 位宽：编号 1 位↔2 位时题签块不伸缩，正文起点不位移 */
+  min-width: 2ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+.sz--switch .sw-txt {
+  min-width: 0;
 }
 </style>

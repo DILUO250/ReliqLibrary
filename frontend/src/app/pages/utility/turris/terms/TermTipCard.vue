@@ -85,7 +85,7 @@ watch(() => [props.tip, props.anchor] as const, () => void place(), { immediate:
       role="tooltip"
     >
       <div class="term-tip__head">
-        <span v-if="tip.mark" class="term-tip__mark" :class="`term-tip__mark--${tip.mark.kind}`" :style="iconMarkStyle(tip.mark)" aria-hidden="true"><template v-if="tip.mark.kind === 'emoji'">{{ tip.mark.value }}</template><template v-else>&#8203;</template></span>
+        <span v-if="tip.mark" class="term-tip__mark" :class="`term-tip__mark--${tip.mark.kind}`" :style="iconMarkStyle(tip.mark)" aria-hidden="true"><template v-if="tip.mark.kind === 'emoji'">{{ tip.mark.value }}</template></span>
         <span class="term-tip__name"><FieldText v-if="fieldStamp && tip.name.includes('::')" mode="name" :text="tip.name" /><template v-else>{{ tip.name }}</template></span>
         <span v-if="tip.stack" class="term-tip__stack">{{ tip.stack }}</span>
       </div>
@@ -121,7 +121,8 @@ watch(() => [props.tip, props.anchor] as const, () => void place(), { immediate:
 .term-tip__head {
   display: flex;
   align-items: baseline;
-  gap: 0.4rem;
+  /* 标记与词条名之间的空隙：抽成变量，因为图标的负 margin 要靠它做抵消（见下） */
+  gap: var(--term-tip-head-gap, 0.4rem);
   padding-left: 0.5rem;
   border-left: 5px solid var(--tip-accent);
 }
@@ -141,12 +142,25 @@ watch(() => [props.tip, props.anchor] as const, () => void place(), { immediate:
   position: relative;
   top: calc(-1 * var(--rt-term-mark-shift, 0.038em));
 }
-/* 自制图标（icon 标记）：背景图铺满与 emoji 等宽的槽位，避免 <img> 的基线/行盒副作用 */
+/* 自制图标（icon 标记）：背景图铺满 1em 方槽，避免 <img> 的基线/行盒副作用。
+ *
+ * 这里和正文不是同一套对齐机制（flex 项不吃 vertical-align），但**必须共用同一个
+ * 下沉量**，否则同一个图标在正文和面板里差一截。flex 项的基线与 inline-block 一样：
+ * 有 height 且无内容时取盒底，所以把相对位移换成 `+drop`（父级那行 `top` 是给 emoji 的）。 */
 .term-tip__mark--icon {
   width: 1em;
+  height: 1em;
   background-repeat: no-repeat;
   background-position: center;
   background-size: contain;
+  top: var(--rt-term-mark-icon-drop, 0.06em);
+  /* 面板是 flex 布局，图标与名字的间距由 .term-tip__head 的 gap 提供；
+     要让图标统一听 --rt-term-mark-icon-gap，就用负 margin 把 gap 抵消掉再补回目标值。
+     两个变量都是活的：改 gap 不会把图标顶远，改 icon-gap 立刻生效。 */
+  margin-right: calc(var(--rt-term-mark-icon-gap, 0.2em) - var(--term-tip-head-gap, 0.4rem));
+  /* 面板里图标是首项、前面没有 flex gap，左间距直接吃图标专用 token
+     （默认 0.05em ≈ 0.6px，与 emoji 的 0 差不出肉眼可见的距离） */
+  margin-left: var(--rt-term-mark-icon-gap-left, 0.05em);
 }
 .term-tip__name {
   color: var(--color-ink, #e9e2d4);

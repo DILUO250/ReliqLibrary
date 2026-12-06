@@ -11,6 +11,7 @@ import {
   PKM_TYPES,
   professionLabel,
   ELEMENT_EMPTY,
+  isInheritingForm,
 } from '@rtl/shared'
 import { resolveCard, resolveTermsText } from '@/app/theme/resolve'
 import CardEditor from './CardEditor.vue'
@@ -26,7 +27,14 @@ import { collectPrivateTerms } from '@/features/turris/terms/privateTerms'
 import { formatToCss } from '@/features/turris/terms/format'
 import FieldNameHint from '@/features/turris/fields/FieldNameHint.vue'
 
-const props = defineProps<{ sheet: LibrarianSheet; readonly?: boolean; /** 宿主核心书页：附加单位继承其私人词库 */ hostSheet?: LibrarianSheet | null }>()
+const props = defineProps<{
+  sheet: LibrarianSheet
+  readonly?: boolean
+  /** 宿主核心书页：附加单位继承其私人词库 */
+  hostSheet?: LibrarianSheet | null
+  /** 二级单位（衍生物/附加单位，QOL #15）：只有它们带「召唤物容量」。由调用方按行数据判定后透传。 */
+  isSecondary?: boolean
+}>()
 
 const RESIST_VALUES: Array<{ v: ResistValue; label: string }> = [
   { v: 0.5, label: '耐性' },
@@ -44,6 +52,25 @@ const system = computed(() => BATTLE_SYSTEMS[props.sheet.battleSystem])
 const activeFormIndex = ref(0)
 const activeForm = computed<LibrarianForm>(() => props.sheet.forms[activeFormIndex.value] ?? props.sheet.forms[0]!)
 const isMultiForm = computed(() => props.sheet.forms.length >= 2)
+
+/** 同化 / 侵蚀 / 超频：三项全 0 → 预览与导出显示 INHERIT（继承宿主）。 */
+const inheritingForm = computed(() => isInheritingForm(activeForm.value))
+
+/** 召唤物容量输入代理：空值 / 非法值一律「删除字段」回落到未填写（不写 0，避免与“占用 0”混淆）。 */
+const capacityModel = computed<number | null>({
+  get: () => activeForm.value?.summonCapacity ?? null,
+  set: (v) => {
+    const form = activeForm.value
+    if (!form) return
+    const raw = v as unknown
+    if (raw === null || raw === undefined || raw === '' || !Number.isFinite(Number(raw))) {
+      delete form.summonCapacity
+      return
+    }
+    form.summonCapacity = Math.trunc(Number(raw))
+  },
+})
+
 // 形态被父组件（多形态开关）缩减时，钳住当前索引，避免切到不存在的形态。
 watch(
   () => props.sheet.forms.length,
@@ -481,6 +508,11 @@ onBeforeUnmount(() => {
           <span>~</span>
           <input v-model.number="activeForm.speedMax" type="number" min="1" />
         </div>
+        <!-- 召唤物容量（QOL #15）：二级单位专属，语义 = 自身占用的容量 -->
+        <template v-if="isSecondary">
+          <label>召唤物容量</label>
+          <input v-model.number="capacityModel" type="number" step="1" placeholder="占用值，可填负数" />
+        </template>
         <label>第一属性</label>
         <ElementPicker v-model="attr1" />
         <label>第二属性</label>
@@ -491,6 +523,9 @@ onBeforeUnmount(() => {
           <input v-model.number="sheet.systemData!.magicResist" type="number" min="0" placeholder="未填写" />
         </template>
       </div>
+      <p v-if="isSecondary && inheritingForm" class="hint hint--inherit">
+        已识别为同化 / 侵蚀 / 超频单位：体力、失衡抗性、速度区间全为 0，预览与导出将显示 INHERIT（数值继承宿主）。
+      </p>
     </section>
 
     <!-- 抗性 -->
@@ -1400,6 +1435,13 @@ textarea:focus {
   font-size: 12px;
   color: var(--color-ink-faint);
   margin: 2px 0 8px;
+}
+/* 同化 / 侵蚀 / 超频提示：绿色侧条说明，不进校验、不阻塞保存 */
+.hint--inherit {
+  border-left: 2px solid var(--color-capacity, #3f8a4d);
+  padding-left: 8px;
+  color: var(--color-ink-dim);
+  line-height: 1.5;
 }
 .deck-grid {
   display: grid;

@@ -62,23 +62,27 @@ const tagNames = computed(() => [...sectionNames('基础标签'), ...sectionName
 
 const zoneParse = computed(() => parseCardZones(props.card.effects ?? [], props.card.tags ?? []))
 const zoneEditorKey = computed(() => `${props.card.name}|${props.card.prefix ?? ''}`)
-const isZoneBlock = (text: string): boolean => /^\s*(⋈|⇄)/.test(text)
+const isZoneBlock = (text: string): boolean => /^\s*(⋈|⇄|⟳)/.test(text)
 const effectRows = computed(() =>
   props.card.effects
     .map((text, index) => ({ text, index }))
     .filter((row) => !isZoneBlock(row.text)),
 )
 
-/** 特殊区变化：重写区块文本 + 同步 连携-* / 二元性 标签（子类框与标签联动）。 */
+/** 特殊区变化：重写区块文本 + 同步 连携-* / 二元性 / 切换 标签（子类框与标签联动）。 */
 function syncZones(zones: ZoneModel[], text: string): void {
   const kept = props.card.effects.filter((e) => !isZoneBlock(e))
   if (text.trim()) kept.push(text)
   props.card.effects.splice(0, props.card.effects.length, ...kept)
 
-  const wanted = zones.map((z) => (z.id === 'link' ? `连携-${z.sub || '共鸣'}` : '二元性'))
+  const wanted = zones.map((z) => {
+    if (z.id === 'link') return `连携-${z.sub || '共鸣'}`
+    if (z.id === 'switch') return '切换'
+    return '二元性'
+  })
   const tags = props.card.tags
-  const others = tags.filter((t) => !t.startsWith('连携') && t !== '二元性')
-  const firstZoneTag = tags.findIndex((t) => t.startsWith('连携') || t === '二元性')
+  const others = tags.filter((t) => !t.startsWith('连携') && t !== '二元性' && t !== '切换')
+  const firstZoneTag = tags.findIndex((t) => t.startsWith('连携') || t === '二元性' || t === '切换')
   const next = [...others]
   if (firstZoneTag >= 0 && firstZoneTag <= others.length) next.splice(firstZoneTag, 0, ...wanted)
   else next.push(...wanted)

@@ -356,6 +356,8 @@ npm run import:terms          # 术语恢复/新机引导（合并模式，绝�
 npm run audit:art             # 只读扫描 art/ 孤儿，报告落 backend/data/art-audit/（不删任何文件）
 npm run audit:art:turris      # 只扫迎书楼（立绘/楼层/系统图）
 npm run audit:art:armarium    # 只扫藏书阁（报告插图/研究项目）
+npm run audit:art:trash       # 预演：列出将移入 _trash 的孤儿（不动文件）
+npm run audit:art:trash:apply # 执行：孤儿移入 art/<模块>/_trash/（不删除，写回滚清单）
 npm run seed:reset            # 清库后从自动快照无损恢复（= 回到最后一次保存的状态；无旗标会拒绝）
 ```
 

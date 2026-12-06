@@ -3,7 +3,10 @@ dist/
 *.tsbuildinfo
 .DS_Store
 .idea/
+.tmp-shots/
 .workbuddy/
+.workbuddy-ai/
+_scan/
 *.local
 
 # ---- backend/data：只留需要的东西（QOL #13 数据优化，2026-12）----
@@ -12,6 +15,7 @@ backend/data/*.db-shm
 backend/data/*.db-wal
 backend/data/export-cache/
 backend/data/thumb-cache/
+backend/_scan/*
 # 素材审计报告（npm run audit:art 的只读输出，可随时重跑）
 backend/data/art-audit/
 

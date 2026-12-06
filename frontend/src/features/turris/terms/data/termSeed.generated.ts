@@ -125,7 +125,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "与天气类似，一类环境机制的统称，作用于完全相同对象的新场地效果，通常会覆盖旧的场地效果，但有些场地可能只作用于战场上的特定区域或特定对象\n# 叠加：带有该属性的场地可与其他场地同时存在，不会被覆盖\n# 单向：带有该属性的场地仅作用于场上某一方势力"
+            "desc": "与天气类似，一类环境机制的统称，作用于完全相同对象的新场地效果，通常会覆盖旧的场地效果，但有些场地可能只作用于战场上的特定区域或特定对象\n-1. 叠加：带有该属性的场地可与其他场地同时存在，不会被覆盖\n-2. 单向：带有该属性的场地仅作用于场上某一方势力"
           },
           {
             "name": "气场",
@@ -164,7 +164,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "一类特殊的攻击；这类攻击必定与属性有关，通常是某种属性的拓展效果或复数属性的混合反应\n# 元素反应：以A异常状态为基础，额外消耗1层A异常状态，追加B属性的额外效果\n# 元素增幅：以A异常状态为基础，不消耗A异常状态的基础上额外施加1层A异常状态，并附加额外效果"
+            "desc": "一类特殊的攻击；这类攻击必定与属性有关，通常是某种属性的拓展效果或复数属性的混合反应\n-1. 元素反应：以A异常状态为基础，额外消耗1层A异常状态，追加B属性的额外效果\n-2. 元素增幅：以A异常状态为基础，不消耗A异常状态的基础上额外施加1层A异常状态，并附加额外效果"
           },
           {
             "name": "唯一生效",
@@ -190,7 +190,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "作用于速度骰子的局部效果，每颗速度骰子只能被施加1种地块，一个单位带有多少颗速度骰子就能被施加多少种地块；\n# 地块默认持续时效无限，但是大部分地块都有特殊解除条件"
+            "desc": "作用于速度骰子的局部效果，每颗速度骰子只能被施加1种地块，一个单位带有多少颗速度骰子就能被施加多少种地块；\n- 地块默认持续时效无限，但是大部分地块都有特殊解除条件"
           },
           {
             "name": "单元",
@@ -6746,7 +6746,7 @@ export const generatedVisibleSections = [
               "italic": false,
               "underline": "none"
             },
-            "desc": "恶属性卡牌造成的伤害x1.3"
+            "desc": "“恶属性”卡牌造成的伤害x1.3"
           },
           {
             "name": "仇恨氛围",
@@ -7522,6 +7522,32 @@ export const generatedVisibleSections = [
               "underline": "double"
             },
             "desc": "“截除”骰子拼点失败时，敌方骰子的攻击将变为给目标恢复体力"
+          },
+          {
+            "name": "畏缩",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#50413f",
+              "bold": false,
+              "italic": false,
+              "underline": "double"
+            },
+            "desc": "“畏缩”骰子拼点胜利后，将摧毁目标卡牌的下一颗骰子"
+          },
+          {
+            "name": "压制",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#50413f",
+              "bold": false,
+              "italic": false,
+              "underline": "double"
+            },
+            "desc": "“压制”骰子拼点胜利后将摧毁目标卡牌所有剩余骰子"
           }
         ]
       }

@@ -255,7 +255,7 @@ CREATE TABLE IF NOT EXISTS term_entries (
   sortOrder INTEGER DEFAULT 0
 );
 
--- 字段字典：名字里「字段 :: 实例」写法用到的公共字段（13 条，启动时按 FIELD_SEED 自动补齐）。
+-- 字段字典：名字里「字段 :: 实例」写法用到的公共字段（15 条，启动时按 FIELD_SEED 自动补齐）。
 -- 只是「颜色 / 图标 / 简介」的资料表，不约束任何数据；私人字段不进这张表。
 CREATE TABLE IF NOT EXISTS field_entries (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -406,10 +406,15 @@ export function migrate(db: Database.Database): void {
   dropColumn(db, 'pvz_plants', 'family')
   dropColumn(db, 'pvz_plants', 'wikiThumb')
   dropColumn(db, 'energy_records', 'expeditionId')
+  // 2026-12 字段二次规范化：追忆、异格整字段移入新分类 CCTV。
+  // INSERT OR IGNORE 不会改已有行，这里显式 UPDATE（幂等，重复迁移无害）。
+  db.prepare(
+    "UPDATE field_entries SET grp = 'CCTV' WHERE key IN ('zhuiyi', 'yige') AND grp != 'CCTV'",
+  ).run()
   seedFields(db)
 }
 
-/** 字段字典补种：13 个公共字段按 key 逐条 INSERT OR IGNORE（已有的行不动，可随意在后台改颜色/简介）。 */
+/** 字段字典补种：15 个公共字段按 key 逐条 INSERT OR IGNORE（已有的行不动，可随意在后台改颜色/简介）。 */
 function seedFields(db: Database.Database): void {
   const insert = db.prepare(
     'INSERT OR IGNORE INTO field_entries (key, name, grp, summary, rule, color, icon, sortOrder) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',

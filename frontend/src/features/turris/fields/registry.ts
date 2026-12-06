@@ -21,6 +21,7 @@ export const PRIVATE_FIELD_ICON = 'generic'
 export const FIELD_GROUP_LABEL: Record<string, string> = {
   FUN: '功能性字段',
   SORT: '分类字段',
+  CCTV: '棋局可能性字段',
   CT: '核心书页字段',
   KV: '神明诠释字段',
 }

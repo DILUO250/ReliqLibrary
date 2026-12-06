@@ -133,6 +133,8 @@ art/
 │  ├─ librarian-previews/    # 司书缩略图（裁剪产物）
 │  ├─ floors/                # 楼层背景图
 │  ├─ systems/               # 战斗系统页「机制说明」表格图（代码常量引用，见 §4.5，不回收）
+│  ├─ icons/                 # 词条前缀自制图标（成品 48×48 WebP，代码常量/词条 emoji 字段引用）
+│  │  └─ src/                # 图标母本原图（不进构建，`npm run icons:build` 从这里生成成品）
 │  └─ _trash/                # turris 素材回收站
 ├─ armarium/
 │  ├─ projects/<项目>/        # ★ 研究项目的资产分支（PVZ = projects/pvz/）
@@ -149,6 +151,7 @@ art/
 - 上传端点按 feature 归属：`POST /api/turris/upload?kind=portrait|preview|floor`（features/turris/artRoutes.ts）、`/api/pvz/*`（features/armarium/artRoutes.ts）。**禁止**新开往 art/ 顶层平铺的通道
 - **文件在「保存」时才上传**（延迟上传）：选文件/裁剪只在本地暂存（File + objectURL），取消编辑即零服务器文件。服务端即时产出的通道（如 AI 生成）例外，其取消产生的孤儿由 `audit:art` 报告人工处置
 - 图片列登记在 `routes/index.ts` 的 `IMAGE_COLUMNS` 常量（单一来源，`auditArt.ts` 直接 import）：`{ floors: ['artwork'], librarians: ['portrait','portraitPreview'], armarium_projects: ['cover'] }`。**新表有图片列就往这里加，漏登记 = 孤儿资源回归。**
+- **词条自制图标（`art/turris/icons/`）的规格与管线（必须）**：成品**48×48、透明底、WebP**，源图放 `icons/src/`，用 `npm run icons:build` 裁边等比缩放生成（8KB/张上限，超标即报错）。理由：图标在界面上只占 1em（正文约 14px），塞 256px PNG 会让单张解码位图到 1MB、体积到 257KB，图标一多就是可见卡顿（实测一张 256.7KB PNG → 48px WebP 后 1.5KB，降 99%）。`icons/` 属**代码常量引用**目录（`termMarks.ts` 的 `I()` 规则表 + 词条 `emoji` 字段里的路径），已在 `backend/src/scripts/artAudit/turris.ts` 的 `TURRIS_CODE_REFS` 登记豁免；新增同类"代码拼路径"目录必须同样登记，否则审计必然误报孤儿。
 - PVZ 用户素材（立绘/卡图/背景）的替换与删除统一走 `features/armarium/artRoutes.ts` 的 `pvzTrash()` → `art/armarium/_trash/`
 - `trashArt()` 回收目标跟随素材所属模块（URL 含模块段 → `art/<模块>/_trash/`，否则全局 `art/_trash/`）；只改名不删除，失败时静默保留原文件（防丢）。`_trash/` 由人工定期清理
 - **DB 里的图片 URL 即最终显示路径**（`/art/...` 开头，`/art/` 之外的 URL 一律禁止入库）——2026-09 资产迁家后 PVZ 的 `/assets/...`、`/features/...` 历史前缀已全部改写，前端不存在任何路径翻译层
@@ -170,6 +173,19 @@ art/
 - **项目结构约定**（地址由代号推算、有意不入库）写在对应模块的 `structuralRules`，如 PVZ 的 `plants/<codename>` 通道。
 
 报告目录 `backend/data/art-audit/` 已 gitignore（只读产物，可随时重跑）。
+
+**一键回收孤儿（只移动、不删除）**：
+
+```bash
+# 1) 预演：只打印将移动的文件与体积，不动任何文件
+npm run audit:art:trash --workspace backend -- --module=turris
+# 2) 确认后执行：移入 art/<模块>/_trash/（同名自动加 -2/-3，绝不覆盖）
+npm run audit:art:trash:apply --workspace backend -- --module=turris
+```
+
+- `--module=turris|armarium|all` 决定扫哪半边，**不带则两边一起处理**；
+- 每次执行写回滚清单 `backend/data/art-audit/trash-<ts>.json`（`from → to`），反悔照着搬回去即可；
+- 回收站**不进 git**，磁盘占用要人工清空 `_trash/` 才真正释放（`rm -rf frontend/public/art/turris/_trash/*`）。
 
 ### 3.3 删除上级记录的级联策略（应当）
 

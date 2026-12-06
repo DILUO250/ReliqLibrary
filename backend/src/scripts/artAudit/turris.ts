@@ -46,6 +46,11 @@ const TURRIS_CODE_REFS: CodeRefRule[] = [
     reason: '星级贴图（star1~6 与 stars/trim/ 花边）',
     source: 'utility/turris/components/LibrarianStars.vue；shared/src/index.ts → LIBRARIAN_STAR_MAX',
   },
+  {
+    match: (rel) => rel.startsWith('turris/icons/'),
+    reason: '词条前缀自制图标（1em 方槽，按属性/词条名映射）',
+    source: 'frontend/src/features/turris/terms/termMarks.ts → I() 规则表（含私人词条 emoji 字段里的路径）',
+  },
 ]
 
 /** 真孤儿处置建议。只出建议，绝不移动文件（CONVENTIONS §3.2）。 */
@@ -68,7 +73,9 @@ function suggestTurris(rel: string): Suggestion {
   if (rel.startsWith('turris/icons/')) {
     return {
       action: '人工核对',
-      reason: '词条自制图标位：代码里目前只在注释中举例（termMarks.ts），确认是否为预留素材',
+      reason:
+        '词条自制图标：平时由 termMarks.ts 的 I() 规则表或词条 emoji 字段引用，已在代码引用白名单里；' +
+        '若确认已无任何规则/词条使用，可入回收站（批量产物见 npm run icons:build）',
     }
   }
   return { action: '人工核对', reason: '无自动识别规则' }

@@ -5,9 +5,9 @@
  * 正文里连成一片时没有辨识度。本模块把「标记」升级为「分类图标」：
  * 通用词典按**分区 / 分组 / 状态标签**推导（零录入），私人词条按 `Mechanism.emoji` 手选。
  *
- * 数据形态是 `TermMark` 而不是裸字符串 —— 现在只有 emoji，但预留 `kind: 'icon'`：
- * 将来要引入项目自制图标（`/art/turris/...`）时，只需在规则表里把 `E('🔥')` 换成
- * `I('/art/turris/icons/fire.webp')`，渲染层（TermSegs / TermTipCard）已有对应分支，不必改结构。
+ * 数据形态是 `TermMark`（emoji | icon），解析统一走 `parseMark()`：
+ * 规则表里写 `I('/art/turris/icons/rock.webp')` 即可换成项目自制图标，
+ * 渲染层（TermSegs / TermTipCard / TermMarkIcon）都有 kind 分支，不必改结构。
  *
  * 优先级（`resolveTermMark`）：
  *   1. 词条级覆盖 `ENTRY_MARKS`（默认空表，个别词条要特调时加一行）
@@ -29,9 +29,45 @@ import {PARAM_SUFFIX} from './termKeys'
  *  —— 渲染层（TermSegs / TermTipCard）已有 icon 分支，规则表结构不用改。 */
 const E = (value: string): TermMark => ({kind: 'emoji', value})
 
-/** 规则表里的简写：图片标记（项目自制图标）。导出是为了「暂时没用到」时也不触发未使用告警。值 = `frontend/public/` 下可直接访问的 URL，
- *  例如 `/art/turris/icons/rock2.png` —— 图标按「1em 见方、等比缩放」渲染，方形透明底 PNG/WebP 最省心。 */
+/** 规则表里的简写：图片标记（项目自制图标）。导出是为了「暂时没用到」时也不触发未使用告警。
+ *  值 = `frontend/public/` 下可直接访问的 URL，例如 `/art/turris/icons/rock.webp`。
+ *
+ *  图标规格（2026-12 定）：**方形、透明底、48×48 WebP**，放 `art/turris/icons/`。
+ *  48px 是为了 1em≈14px 时还能覆盖 3x 屏；再大只是白烧解码（256×256 PNG 一张 257KB，
+ *  而渲染尺寸只有 14px）。批量转换：`npm run icons:build`（见 scripts/buildTermIcons.mjs）。 */
 export const I = (value: string): TermMark => ({kind: 'icon', value})
+
+/**
+ * 判断一个字符串是不是「图标地址」而不是 emoji 文本。
+ *
+ * 私人词条的 `Mechanism.emoji` 是普通字符串，编辑器里既可能填 emoji 也可能填图标路径，
+ * 所以归一化时必须先分流——否则 `/art/turris/icons/x.webp` 会被当成 emoji 截成前 2 个
+ * 字符（`/a`），名字类位置就永远出不来图。
+ */
+/** 扩展名判定（允许 `?v=1` / `#frag` 尾巴：Vite 与 CDN 都可能带）。 */
+const ICON_EXT_RE = /\.(?:png|jpe?g|webp|avif|gif|svg)(?:[?#].*)?$/i
+
+export function isIconMarkValue(value: string | undefined | null): boolean {
+    const v = (value ?? '').trim()
+    if (!v || /\s/.test(v)) return false
+    if (!ICON_EXT_RE.test(v)) return false
+    return v.startsWith('/') || v.startsWith('http://') || v.startsWith('https://') || v.startsWith('data:image/')
+}
+
+/**
+ * 标记解析的唯一入口：字符串 → `TermMark`。
+ *
+ * - 图标地址 → `{kind:'icon'}`（原样保留，不截断）
+ * - 其余 → `{kind:'emoji'}`（按 grapheme 截到 `MAX_MARK_GRAPHEMES`，组合字形不被切碎）
+ * - 空串 → `undefined`（渲染层回退圆点）
+ */
+export function parseMark(value: string | undefined | null): TermMark | undefined {
+    const raw = (value ?? '').trim()
+    if (!raw) return undefined
+    if (isIconMarkValue(raw)) return {kind: 'icon', value: raw}
+    const kept = graphemes(raw).slice(0, MAX_MARK_GRAPHEMES).join('')
+    return kept ? {kind: 'emoji', value: kept} : undefined
+}
 
 /**
  * icon 标记 → 内联样式（背景图）。
@@ -82,7 +118,7 @@ export const GROUP_MARKS: Record<string, Record<string, TermMark>> = {
         飞行: E('🪽'),
         毒: E('☠️'),
         地面: E('⛰️'),
-        岩石: E('🪨'),
+        岩石: I('/art/turris/icons/rock.webp'),
         虫: E('🐛'),
         幽灵: E('👻'),
         钢: E('⚙️'),
@@ -92,7 +128,7 @@ export const GROUP_MARKS: Record<string, Record<string, TermMark>> = {
         电: E('⚡'),
         超能: E('🔮'),
         冰: E('❄️'),
-        龙: E('🦖'),
+        龙: I('/art/turris/icons/dragon_red.webp'),
         恶: E('🌑'),
         妖精: E('✨'),
     },
@@ -168,15 +204,14 @@ function graphemes(s: string): string[] {
 }
 
 /**
- * 归一化用户输入 / 历史数据里的标记文本：去空白、截断到 `MAX_MARK_GRAPHEMES`。
+ * 归一化用户输入 / 历史数据里的标记文本：去空白、emoji 截断到 `MAX_MARK_GRAPHEMES`。
+ * 图标地址原样放行（截断会毁掉路径）。
  * 空串返回 undefined（= 不标记 → 渲染层回退圆点）。
+ *
+ * 只返回字符串是为了兼容既有调用点；要拿 `kind` 请用 `parseMark`。
  */
 export function normalizeMark(value: string | undefined | null): string | undefined {
-    const raw = (value ?? '').trim()
-    if (!raw) return undefined
-    const parts = graphemes(raw)
-    const kept = parts.slice(0, MAX_MARK_GRAPHEMES).join('')
-    return kept || undefined
+    return parseMark(value)?.value
 }
 
 /**

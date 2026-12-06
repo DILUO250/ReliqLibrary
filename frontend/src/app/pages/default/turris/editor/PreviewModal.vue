@@ -8,6 +8,7 @@ import {
   pkmAttributeDisplay,
   passiveForForm,
   formMechanisms,
+  isInheritingForm,
 } from '@rtl/shared'
 import Modal from '@/features/turris/editor/Modal.vue'
 import StsCard from '../card/Card.vue'
@@ -48,6 +49,8 @@ const sheet = computed(() => parseSheet(props.librarian.sheet))
 const system = computed(() => (sheet.value ? BATTLE_SYSTEMS[sheet.value.battleSystem] : undefined))
 const activeFormIndex = ref(0)
 const activeForm = computed(() => sheet.value?.forms?.[activeFormIndex.value] ?? sheet.value?.forms?.[0])
+/** 同化 / 侵蚀 / 超频（QOL #15）：体力/失衡/速度三项全 0 → 不显示 0，改显示继承。 */
+const inheritingForm = computed(() => isInheritingForm(activeForm.value))
 const isMultiForm = computed(() => (sheet.value?.forms?.length ?? 1) >= 2)
 const FORM_ROMAN = ['I', 'II', 'III', 'IV']
 const resist = computed(() => activeForm.value?.resist)
@@ -156,12 +159,12 @@ onBeforeUnmount(() => {
             <p class="title">{{ librarian.title }}</p>
             <p v-if="librarian.affiliation" class="affil">{{ librarian.affiliation }}</p>
             <div class="stats">
-              <div><span class="k">体力</span><b>{{ activeForm?.hp }}</b></div>
+              <div><span class="k">体力</span><b v-if="inheritingForm" class="inherit">INHERIT</b><b v-else>{{ activeForm?.hp }}</b></div>
               <div><span class="k">重量</span><b>{{ activeForm?.weight }}</b></div>
-              <div><span class="k">失衡抗性</span><b>{{ activeForm?.stagger }}</b></div>
+              <div><span class="k">失衡抗性</span><b>{{ inheritingForm ? '—' : activeForm?.stagger }}</b></div>
               <div>
                 <span class="k">速度</span>
-                <b>{{ activeForm?.speedMin }}~{{ activeForm?.speedMax }}</b>
+                <b>{{ inheritingForm ? '—' : activeForm?.speedMin + '~' + activeForm?.speedMax }}</b>
               </div>
               <div v-if="system"><span class="k">系统</span><b>{{ system.zh }}</b></div>
             </div>
@@ -479,6 +482,13 @@ onBeforeUnmount(() => {
 .stats b {
   color: var(--color-ink);
   font-size: 14px;
+}
+.stats b.inherit {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  color: var(--color-gold);
 }
 .block {
   border: var(--bd-w) var(--bd-style) var(--bd-color);

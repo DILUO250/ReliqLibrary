@@ -8,6 +8,9 @@
  *   ⇄ 二元性
  *   - 对友方效果
  *   - 若…（阈值）
+ *   ⟳ 切换
+ *   - 0 默认形态的效果
+ *   - 1 形态一的效果
  *
  * 这里只做“文本 ↔ 模型”，不查任何命名库；四类引注只按字形校验类型。
  *
@@ -41,7 +44,20 @@ export interface DualityZone {
   lines: string[]
 }
 
-export type ZoneModel = LinkZone | DualityZone
+export interface SwitchRow {
+  /** 形态编号：默认形态 = 0，其余从 1 起连续递增（2026-12-05 口径）。 */
+  index: number
+  /** 该形态的效果文本。 */
+  text: string
+}
+
+export interface SwitchZone {
+  id: 'switch'
+  tag: string
+  rows: SwitchRow[]
+}
+
+export type ZoneModel = LinkZone | DualityZone | SwitchZone
 
 export interface ZoneParseResult {
   zones: ZoneModel[]
@@ -54,6 +70,7 @@ const REF_RE = /『『『[\s\S]*?』』』|「「「[\s\S]*?」」」|〈〈〈[
 
 const LINK_HEAD = /^⋈\s*(?:连携\s*[·・]\s*)?(.*)$/
 const DUAL_HEAD = /^⇄\s*二元性\s*$/
+const SWITCH_HEAD = /^⟳\s*切换\s*$/
 
 export function zoneRefName(mark: string): string {
   const m = ZONE_REF_MARKS.find((x) => mark.startsWith(x.open) && mark.endsWith(x.close))
@@ -131,9 +148,33 @@ function parseLinkRowText(body: string, lineNo: number, errors: string[]): LinkR
 function parseBlock(block: readonly string[], errors: string[]): ZoneModel | null {
   const head = (block[0] ?? '').trim()
   const dual = DUAL_HEAD.test(head)
+  const isSwitch = SWITCH_HEAD.test(head)
   const headMatch = LINK_HEAD.exec(head)
-  if (!dual && !headMatch) return null
+  if (!dual && !headMatch && !isSwitch) return null
   const body = block.slice(1)
+  if (isSwitch) {
+    const rows: SwitchRow[] = []
+    body.forEach((raw, i) => {
+      const t = raw.trim()
+      if (!t) return
+      const content = t.replace(/^[-·]\s*/, '')
+      const m = /^(\d+)\s+([\s\S]+)$/.exec(content)
+      if (!m) {
+        errors.push(`第 ${i + 2} 行：切换形态行应写成「编号 效果」，如 - 0 使用时…`)
+        return
+      }
+      rows.push({ index: Number(m[1]), text: m[2]!.trim() })
+    })
+    // 编号契约：0 起、连续。不连续只报错，不擅自重排（重排是编辑器的事）。
+    if (rows.length && rows[0]!.index !== 0) errors.push('切换区第一个形态必须是 0 号（默认形态）')
+    for (let i = 1; i < rows.length; i += 1) {
+      const prev = rows[i - 1]!.index
+      if (rows[i]!.index !== prev + 1) {
+        errors.push(`切换区编号必须从 0 起连续递增：${rows[i]!.index} 号前缺少 ${prev + 1} 号`)
+      }
+    }
+    return { id: 'switch', tag: '切换', rows }
+  }
   if (dual) {
     const lines: string[] = []
     body.forEach((raw, i) => {
@@ -170,15 +211,15 @@ function firstLine(text: string): string {
 
 function isHeaderLine(text: string): boolean {
   const t = firstLine(text)
-  return t.startsWith('⋈') || DUAL_HEAD.test(t)
+  return t.startsWith('⋈') || DUAL_HEAD.test(t) || SWITCH_HEAD.test(t)
 }
 
 /** 区块在 effects 里可能是一条多行字符串，也可能是若干连续字符串。 */
 function collectBlocks(effects: readonly string[]): {
-  blocks: { lines: string[]; kind: 'link' | 'duality' }[]
+  blocks: { lines: string[]; kind: 'link' | 'duality' | 'switch' }[]
   rest: string[]
 } {
-  const blocks: { lines: string[]; kind: 'link' | 'duality' }[] = []
+  const blocks: { lines: string[]; kind: 'link' | 'duality' | 'switch' }[] = []
   const rest: string[] = []
   let i = 0
   while (i < effects.length) {
@@ -188,7 +229,12 @@ function collectBlocks(effects: readonly string[]): {
       i += 1
       continue
     }
-    const kind: 'link' | 'duality' = DUAL_HEAD.test(firstLine(raw)) ? 'duality' : 'link'
+    const first = firstLine(raw)
+    const kind: 'link' | 'duality' | 'switch' = SWITCH_HEAD.test(first)
+      ? 'switch'
+      : DUAL_HEAD.test(first)
+        ? 'duality'
+        : 'link'
     // 区块固定是一条多行字符串（编辑器写回的形式）。
     // 不能把后续 effects 字符串吞进区块——它们可能是普通卡牌效果（如 - 若…）。
     blocks.push({ lines: raw.split('\n'), kind })
@@ -199,6 +245,7 @@ function collectBlocks(effects: readonly string[]): {
 
 function tagIndexOf(zone: ZoneModel, tags: readonly string[]): number {
   if (zone.id === 'duality') return tags.indexOf('二元性')
+  if (zone.id === 'switch') return tags.indexOf('切换')
   const exact = tags.indexOf(`连携-${zone.sub}`)
   if (exact >= 0) return exact
   return tags.findIndex((t) => t.startsWith('连携'))
@@ -233,6 +280,11 @@ export function serializeZones(zones: readonly ZoneModel[]): string {
     if (zone.id === 'duality') {
       out.push('⇄ 二元性')
       for (const line of zone.lines) out.push(`- ${line}`)
+      continue
+    }
+    if (zone.id === 'switch') {
+      out.push('⟳ 切换')
+      for (const row of zone.rows) out.push(`- ${row.index} ${row.text}`)
       continue
     }
     out.push(`⋈ 连携·${zone.sub || '共鸣'}`)

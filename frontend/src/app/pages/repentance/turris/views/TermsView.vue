@@ -6,11 +6,15 @@ import { useTermsStore, type DictEntry, type DictGroup, type DictSection } from 
 import { TAG_STYLES } from '@/features/turris/terms/tagStyles'
 import { readableColor, formatToCss, mergedFormat } from '@/features/turris/terms/format'
 import { ensureTermIndex } from '@/features/turris/terms/renderer'
-import { resolveTermMark } from '@/features/turris/terms/termMarks'
+import { resolveTermMark, type TermMark } from '@/features/turris/terms/termMarks'
+import TermMarkIcon from '@/app/pages/utility/turris/terms/TermMarkIcon.vue'
 import TermEditModal from '@/features/turris/terms/TermEditModal.vue'
 import TermAdminPanel from '@/features/turris/terms/TermAdminPanel.vue'
 import RenderedText from '../terms/RenderedText.vue'
 import FieldsView from './FieldsView.vue'
+import type { TermEntry, TermSection } from '@rtl/shared'
+import { downloadBoth, renderTermDictionary, renderTermHtml, stampText, termSectionFilename, type ExportFormat } from '@/features/turris/export'
+import ExportMenu from '@/features/turris/export/ExportMenu.vue'
 
 interface GroupView { section: DictSection; group: DictGroup; entries: DictEntry[]; id: string; sectionNumber: number; groupNumber: number }
 const termsStore = useTermsStore()
@@ -33,6 +37,42 @@ const draggedEntry = ref<{ sectionId: number; groupTitle: string; id: number } |
 const activeId = ref('')
 const indexOpen = ref(false)
 const onLight = ref(false)
+/** 导出（2026-12 导出功能大更新）：词典数据直接拉原始表，不经过渲染层，保证与库一致。 */
+const exporting = ref(false)
+
+async function exportTerms(scope: 'all' | 'section', format: ExportFormat = 'both'): Promise<void> {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    const [sections, entries] = await Promise.all([
+      api.list<TermSection>('term_sections'),
+      api.list<TermEntry>('term_entries'),
+    ])
+    const stamp = stampText(new Date())
+    const build = (opts: { section?: number; stamp: string }) => ({
+      md: renderTermDictionary(sections, entries, opts),
+      html: renderTermHtml(sections, entries, opts),
+    })
+
+    if (scope === 'section') {
+      const id = Number(sectionFilter.value)
+      const target = sections.find((sec) => sec.id === id)
+      if (!target) {
+        showToast('请先选择一个分区', 2500)
+        return
+      }
+      downloadBoth(termSectionFilename(target.title), build({ section: id, stamp }), format)
+      showToast(`已导出分区「${target.title}」`)
+      return
+    }
+    downloadBoth('术语词典-全部', build({ stamp }), format)
+    showToast('术语词典已导出')
+  } catch (e) {
+    showToast(`导出失败：${e instanceof Error ? e.message : String(e)}`, 3000)
+  } finally {
+    exporting.value = false
+  }
+}
 let observer: IntersectionObserver | null = null
 let themeObserver: MutationObserver | null = null
 
@@ -85,9 +125,8 @@ function chipStyle(e: DictEntry, i: number): Record<string, string> {
   return { ...(f ? formatToCss(f, onLight.value) : {}), color, borderColor: color, background: `color-mix(in srgb, ${color} 12%, transparent)` }
 }
 /** 词条分类图标（与正文渲染同一套规则，见 terms/termMarks.ts）。词典页列出来方便核对对照表。 */
-function entryMark(section: string, group: string, e: DictEntry): string {
-  const mark = resolveTermMark({ section, group, tags: e.tags, name: e.name })
-  return mark?.kind === 'emoji' ? mark.value : ''
+function entryMark(section: string, group: string, e: DictEntry): TermMark | undefined {
+  return resolveTermMark({ section, group, tags: e.tags, name: e.name })
 }
 function openCreate(): void {
   if (reorderMode.value) return
@@ -287,6 +326,20 @@ onBeforeUnmount(() => { observer?.disconnect(); themeObserver?.disconnect() })
       <div class="dictionary-tools">
         <label class="dictionary-search"><span>检索</span><input v-model="query" type="search" :disabled="reorderMode" :placeholder="tab === 'fields' ? '字段名、简介或分组…' : reorderMode ? '排序模式下不可检索' : '词条、属性、效果或引用术语…'" /><b>{{ tab === 'fields' ? '' : visibleCount }}</b></label>
         <button v-if="tab === 'terms'" type="button" class="index-toggle molten-button" @click="indexOpen = !indexOpen">{{ indexOpen ? '收起子分区' : '子分区索引' }}</button>
+        <ExportMenu
+          v-if="tab === 'terms'"
+          class="molten-button"
+          :label="exporting ? '导出中…' : '导出词典'"
+          :disabled="exporting"
+          @pick="(f) => exportTerms('all', f)"
+        />
+        <ExportMenu
+          v-if="tab === 'terms' && sectionFilter !== 'all'"
+          class="molten-button"
+          label="导出本分区"
+          :disabled="exporting"
+          @pick="(f) => exportTerms('section', f)"
+        />
       </div>
       <div v-if="tab === 'terms'" class="dictionary-status"><span><i />{{ reorderMode ? `正在排序：${reorderSection?.title ?? ''}` : query || sectionFilter !== 'all' ? '筛选结果' : '连续编目中' }}</span><p>{{ reorderMode ? '拖拽或使用上下按钮，仅限同一子分类内' : `${sectionCount} 个分区 · ${groupViews.length} 个子分类 · ${visibleCount} 条词条` }}</p><button type="button" :disabled="reorderMode" @click="resetView">重置视图</button></div>
     </section>
@@ -338,7 +391,7 @@ onBeforeUnmount(() => { observer?.disconnect(); themeObserver?.disconnect() })
                 @drop.prevent="onEntryDrop(view, entry, $event)"
               >
                 <span class="term-row__id"><i v-if="isReorderView(view)" class="term-row__handle" aria-hidden="true">⋮⋮</i>{{ String(entry.id).padStart(3, '0') }}</span>
-                <div class="term-row__name"><h4 :style="formatToCss(mergedFormat(entry), onLight)"><span v-if="entryMark(view.section.id, view.group.title, entry)" class="term-row__mark" aria-hidden="true">{{ entryMark(view.section.id, view.group.title, entry) }}</span>{{ entry.name }}</h4><span>{{ view.group.title || view.section.title }}</span></div>
+                <div class="term-row__name"><h4 :style="formatToCss(mergedFormat(entry), onLight)"><TermMarkIcon :mark="entryMark(view.section.id, view.group.title, entry)" :dot="false" />{{ entry.name }}</h4><span>{{ view.group.title || view.section.title }}</span></div>
                 <div class="term-row__tags"><span v-for="(tag, i) in entry.tags" :key="`${tag}-${i}`" :style="chipStyle(entry, i)">{{ tag }}</span></div>
                 <p class="term-row__desc"><RenderedText :text="entry.desc" :on-light="onLight" term-marker unknown-plain /></p>
                 <div v-if="isReorderView(view)" class="term-row__sort">
@@ -435,8 +488,7 @@ onBeforeUnmount(() => { observer?.disconnect(); themeObserver?.disconnect() })
 .term-row__handle { color: var(--molten-red-bright); font-style: normal; letter-spacing: -.18em; }
 .term-row__name { min-width: 0; }
 .term-row__name h4 { margin: 0; font: 600 .88rem/1.5 var(--font-serif); overflow-wrap: anywhere; }
-/* 词条分类图标：与正文同源，消费 tokens.css 的 --rt-term-mark-*（字号 = 行内字号 × scale） */
-.term-row__mark { display: inline-block; margin-right: var(--rt-term-mark-gap, .2em); font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; font-size: calc(1em * var(--rt-term-mark-scale, .9)); font-style: normal; line-height: 1; vertical-align: var(--rt-term-mark-shift, .038em); text-decoration: none; }
+/* 词条分类图标：统一由 TermMarkIcon 渲染（emoji / 自制图标同一套几何，见 tokens.css 的 --rt-term-mark-*） */
 .term-row__name > span { color: var(--color-ink-faint); font-size: .55rem; }
 .term-row__tags { display: flex; flex-wrap: wrap; gap: .3rem; }
 .term-row__tags span { padding: .12rem .35rem; border: 1px solid; font-size: .58rem; white-space: nowrap; }

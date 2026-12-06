@@ -18,6 +18,8 @@
     "audit:art": "tsx src/scripts/auditArt.ts",
     "audit:art:turris": "tsx src/scripts/auditArt.ts --module=turris",
     "audit:art:armarium": "tsx src/scripts/auditArt.ts --module=armarium",
+    "audit:art:trash": "tsx src/scripts/auditArt.ts --trash",
+    "audit:art:trash:apply": "tsx src/scripts/auditArt.ts --trash --apply",
     "import:terms": "tsx src/scripts/importTerms.ts",
     "migrate:marks": "tsx src/scripts/migrateCardMarks.ts",
     "migrate:flavor": "tsx src/scripts/migrateFlavorMarks.ts",
