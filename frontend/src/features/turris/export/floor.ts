@@ -5,10 +5,10 @@
  * → `###` 分区 → `#### ①条目`。附加单位收在「附加单位」下、用 `###` 起头。
  * 异常实体只出「清单 + 一句话描述」——完整 SCL 报告单有自己的导出通道。
  *
- * 解析复用 `model.ts`，与单司书导出同一套口径；这里只负责组装与编号。
+ * 解析复用 `model.ts`，与单馆员导出同一套口径；这里只负责组装与编号。
  */
 import type { AnomalyEntity } from '@rtl/shared'
-import { BATTLE_SYSTEMS, isSecondaryUnit } from '@rtl/shared'
+import { BATTLE_SYSTEMS, diceSpecialLabel, diceSpecials, isSecondaryUnit } from '@rtl/shared'
 import { numBadge, parseJson, s, splitFlavor, type Json } from './md'
 import { buildCards, buildLibrarianDoc, splitBody, type LibrarianLike } from './model'
 import { renderPage } from './render-md'
@@ -138,18 +138,18 @@ function parseEmotionalSheet(text: unknown): EmotionalSheet | null {
   return { pages, egoCards }
 }
 
-/** 骰子行：`- **斩击 22-40**　命中时 …；最大值命中时 …` */
+/** 骰子行：`- **斩击 不可摧毁×2 22-40**　命中时 …；最大值命中时 …` */
 function emoDiceLines(raw: Json): string[] {
   const out: string[] = []
   for (const d of Array.isArray(raw.dice) ? raw.dice : []) {
     if (!d || typeof d !== 'object') continue
     const dd = d as Json
     const base = s(dd.baseType)
-    const special = s(dd.specialType)
-    const typeStr = base && special ? `${base}${special}` : base || special
+    // 特殊骰子走统一读口径（QOL #17）：多个并存，带参数的拼 `×N`。
+    const specials = diceSpecials(dd as never).map((sp) => diceSpecialLabel(sp))
     const hasRange = dd.rangeMin != null || dd.rangeMax != null
     const range = hasRange ? `${dd.rangeMin ?? '?'}-${dd.rangeMax ?? '?'}` : ''
-    const label = [typeStr, range].filter(Boolean).join(' ')
+    const label = [base, ...specials, range].filter(Boolean).join(' ')
     const effs = (Array.isArray(dd.effects) ? dd.effects : [])
       .filter((x): x is string => typeof x === 'string' && !!x.trim())
       .map((x) => x.trim())
@@ -224,9 +224,16 @@ function emoPageLines(page: Json, badge: string): string[] {
     if (!mech || typeof mech !== 'object') continue
     const m = mech as Json
     const mn = s(m.name)
-    const md = s(m.desc) || s(m.effect)
-    if (!mn && !md) continue
-    lines.push(`- **${mn || '机制'}**${md ? `：${md}` : ''}`)
+    const raw = s(m.desc) || s(m.effect)
+    if (!mn && !raw) continue
+    const parts = splitFlavor(raw)
+    lines.push(`- **${mn || '机制'}**${parts.body ? `：${parts.body.replace(/\n/g, '\n  ')}` : ''}`)
+    for (const f of parts.flavors) {
+      const rows = f.split('\n').map((x) => x.trim()).filter(Boolean)
+      if (!rows.length) continue
+      lines.push(`> *🗨️ ${rows[0]}*`)
+      for (const row of rows.slice(1)) lines.push(`> *${row}*`)
+    }
   }
   return lines
 }

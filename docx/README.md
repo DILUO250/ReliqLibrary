@@ -13,7 +13,7 @@
 | 模块 | 主题色 | 现状                                                                                                                                     |
 |---|---|----------------------------------------------------------------------------------------------------------------------------------------|
 | 藏书阁 Armarium | 蓝 `#4a7fc4` | **五 Tab 结构**（总览/异常实体库/超自然空间库/研究项目/书库管理员）；**研究项目 Tab 已落库**（`armarium_projects` 表，PVZ 百科为首个项目，完整可用：181 株植物、编辑器、卡图生成器、云端同步）；**异常实体库完整可用**（`anomalies` 表 + `report` JSON 列：SCL 报告单编辑器、纸面预览/打印导出、实体卡片列表、报告插图上传）；**超自然空间库完整可用**（`supernatural_spaces` 表 + `report` JSON 列：SCL 空间报告单编辑器/预览/导出、卡片列表、插图上传，bg2 档案纸皮肤，官方 3 示例已入库）；总览页双子铭章（方案 D，真实计数）；其余 Tab 占位待建 UI |
-| 迎书楼 Turris | 红 `#c04a32` | **楼层/司书编辑器 + 术语词典 + 战斗系统页完整可用**（战斗系统 v2）；其余页面占位                                                                                        |
+| 迎书楼 Turris | 红 `#c04a32` | **楼层/馆员编辑器 + 术语词典 + 战斗系统页完整可用**（战斗系统 v2）；其余页面占位                                                                                        |
 | 寻书社 Collegium | 绿 `#55a05f` | 占位（数据表与 generic CRUD 已就绪，按需填充）                                                                                                         |
 | 馆长层 Director | 金 `#e0b564` | 暂无功能设计，空置                                                                                                                              |
 
@@ -129,12 +129,12 @@ backend\src\
 
 ### 4.2 数据库表 = 数据的"抽屉"
 
-每张表对应一类数据（楼层、司书、术语、植物……）。**generic CRUD** 的意思是：不管什么表，前端都用同一套网址格式读写：
+每张表对应一类数据（楼层、馆员、术语、植物……）。**generic CRUD** 的意思是：不管什么表，前端都用同一套网址格式读写：
 
 | 方法 | 网址 | 意思 |
 |---|---|---|
 | GET | `/api/floors` | 拿到全部楼层的列表 |
-| GET | `/api/librarians/3` | 拿到 id=3 的那位司书 |
+| GET | `/api/librarians/3` | 拿到 id=3 的那位馆员 |
 | POST | `/api/floors` | 新建一个楼层 |
 | PUT | `/api/floors/3` | 修改 id=3 的楼层 |
 | DELETE | `/api/floors/3` | 删除 id=3 的楼层 |
@@ -144,7 +144,7 @@ backend\src\
 
 和战斗系统有关的表只有两个地方：
 - `floors.battleSystem` 列：这个楼层用哪个战斗系统（'base'/'lob'/'pkm'/'rhd'）；
-- `librarians.sheet` / `anomaly_entities.sheet` 列：司书的**全部战斗数据**（属性、被动、卡组、系统专属数据）以 JSON 字符串存在这一列里。后端对这些 JSON **完全不懂也不懂装懂**，原样存取，解析是前端的事。
+- `librarians.sheet` / `anomaly_entities.sheet` 列：馆员的**全部战斗数据**（属性、被动、卡组、系统专属数据）以 JSON 字符串存在这一列里。后端对这些 JSON **完全不懂也不懂装懂**，原样存取，解析是前端的事。
 
 ### 4.3 运行方式
 
@@ -163,8 +163,8 @@ frontend\
 ├─ index.html                 # 网页入口
 ├─ public\art\                # ★ 规范的图片素材家（按模块分家）
 │  └─ turris\
-│     ├─ librarian-portraits\ #   司书立绘
-│     ├─ librarian-previews\  #   司书缩略图
+│     ├─ librarian-portraits\ #   馆员立绘
+│     ├─ librarian-previews\  #   馆员缩略图
 │     ├─ floors\              #   楼层背景图
 │     ├─ systems\             #   战斗系统页"机制说明"的表格图（静态引用）
 │     └─ _trash\              #   回收站（替换下来的旧图进这里）
@@ -197,18 +197,18 @@ frontend\
 ```
 frontend\src\features\turris\
 ├─ views\
-│  ├─ FloorsView.vue      # 楼层页：楼层/司书/异常实体的管理界面
+│  ├─ FloorsView.vue      # 楼层页：楼层/馆员/异常实体的管理界面
 │  ├─ SystemsView.vue     # ★ 战斗系统页：雷达图→优劣势→开局数值→机制说明 四段式
 │  ├─ TermsView.vue       # 词典页：术语的查看与编辑
 │  └─ InvitationsView.vue # 邀请函页
-├─ editor\                # 司书编辑器家族
-│  ├─ FloorDeck.vue           # 楼层/司书管理主视图（含卡牌计数）
+├─ editor\                # 馆员编辑器家族
+│  ├─ FloorDeck.vue           # 楼层/馆员管理主视图（含卡牌计数）
 │  ├─ FloorEditorModal.vue    # 新建/编辑楼层弹窗（含战斗系统下拉）
-│  ├─ LibrarianEditorModal.vue# 新建/编辑司书弹窗（组装战斗数据）
-│  ├─ LibrarianSheetEditor.vue# ★★ 司书书页编辑器：按系统切换模板的核心
+│  ├─ LibrarianEditorModal.vue# 新建/编辑馆员弹窗（组装战斗数据）
+│  ├─ LibrarianSheetEditor.vue# ★★ 馆员书页编辑器：按系统切换模板的核心
 │  ├─ CardEditor.vue          # 单张卡牌的编辑器（前缀/标签/效果/骰子）
 │  ├─ StsCard.vue             # 卡牌的"卡面"渲染（就是玩家看到的卡）
-│  ├─ DeckPreviewModal.vue    # 司书预览弹窗（编辑完看效果）
+│  ├─ DeckPreviewModal.vue    # 馆员预览弹窗（编辑完看效果）
 │  ├─ AnomalyEntityEditorModal.vue # LOB 楼层专属：异常实体（情感书页+EGO）
 │  ├─ Modal.vue               # 全站唯一的弹窗容器（新弹窗必须复用它）
 │  └─ TermInserter.vue        # "插入术语"面板（往文本框里塞带颜色的词）
@@ -295,14 +295,14 @@ frontend\src\features\armarium\
 
 **注意：shared 里已经没有任何术语数据**（原 `shared\src\terms\` 已删除归档，术语全部在数据库，见 §6.4）。
 
-**第二层：运营层（数据库）** —— 每个司书实际填的数据，存在 `librarians.sheet` JSON 里，通过界面编辑器增删改，不改代码：
+**第二层：运营层（数据库）** —— 每个馆员实际填的数据，存在 `librarians.sheet` JSON 里，通过界面编辑器增删改，不改代码：
 
 - 通用战斗数据：体力/速度/抗性/被动/机制/卡组；
 - `systemData` 各系统专属数据：LOB 的理智/EGO/心；RHD 的元素损伤+职业；PKM 的属性槽。
 
 ### 6.2 各系统的模板是怎么"切换"的
 
-选了司书属于某系统后，编辑器按 `BATTLE_SYSTEMS[系统].deckZones` 决定显示哪些卡牌区：
+选了馆员属于某系统后，编辑器按 `BATTLE_SYSTEMS[系统].deckZones` 决定显示哪些卡牌区：
 
 | 系统 | 卡牌区 | 前缀白名单 | 系统专属编辑区 |
 |---|---|---|---|

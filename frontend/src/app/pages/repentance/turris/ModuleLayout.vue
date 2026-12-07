@@ -24,7 +24,7 @@ function isActive(to: string): boolean {
         <div class="molten-hero__copy">
           <p class="molten-eyebrow">TURRIS LIBRORUM ADVENTANTIUM <span>/ 03</span></p>
           <h1>迎书楼 <small>/ 01</small></h1>
-          <p>战斗司书驻守最前线，以接待与试炼扩充馆藏。</p>
+          <p>战斗馆员驻守最前线，以剧目与试炼扩充馆藏。</p>
         </div>
         <div class="molten-hero__sigil" aria-label="最坚硬的树干">
           <div><strong>最坚硬的树干</strong><span>THE UNYIELDING TRUNK / 01</span></div>

@@ -117,7 +117,7 @@ export function adaptDeck(cards: readonly BattleCard[], costLabel = '费用'): S
 
 /* ---------- 入选过滤（filterBattleReady） ---------- */
 
-/** 过滤后可用于对战的司书（含已解析 sheet 的轻量视图）。 */
+/** 过滤后可用于对战的馆员（含已解析 sheet 的轻量视图）。 */
 export interface BattleReadyLibrarian {
   id: number
   name: string
@@ -152,8 +152,8 @@ function resistOf(
 /**
  * 入选过滤（纯函数，不读写任何模块级状态）。
  *
- * 口径（与楼层编辑器 FloorDeck.vue 的「常规司书 / 附加单位」分组一致）：
- *   1. department === 'turris'（模拟器只做迎书楼司书）；
+ * 口径（与楼层编辑器 FloorDeck.vue 的「常规馆员 / 附加单位」分组一致）：
+ *   1. department === 'turris'（模拟器只做迎书楼馆员）；
  *   2. rarity 为空（带稀有度前缀的是楼层附加单位，不进战斗池）；
  *   3. sheet.battleSystem 为 base 或 lob；
  *   4. cards.combat.length > 0（0 张卡无法对战）；

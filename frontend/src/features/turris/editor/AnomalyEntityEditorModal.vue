@@ -72,7 +72,7 @@ function movePage(i: number, dir: -1 | 1): void {
   const [p] = form.sheet.pages.splice(i, 1)
   form.sheet.pages.splice(j, 0, p!)
 }
-/* ---------- 特殊机制（与司书 Mechanism 同构；机制名纳入实体私人词典） ---------- */
+/* ---------- 特殊机制（与馆员 Mechanism 同构；机制名纳入实体私人词典） ---------- */
 // 机制分类下拉 = 术语词典的「状态标签」分区（SQLite 经 store 缓存，单一术语源）。
 const termsStore = useTermsStore()
 const mechTypes = computed(
@@ -91,7 +91,7 @@ function editorPrivateTerms(): PrivateTerm[] {
   return list
 }
 
-/* ---------- textarea 自动增高（与司书编辑器对齐）：打开时按已有内容初始化，输入时实时撑高 ---------- */
+/* ---------- textarea 自动增高（与馆员编辑器对齐）：打开时按已有内容初始化，输入时实时撑高 ---------- */
 function autoGrow(target: Event | HTMLTextAreaElement): void {
   const el = target instanceof HTMLTextAreaElement ? target : (target.target as HTMLTextAreaElement)
   el.style.height = 'auto'
@@ -281,7 +281,7 @@ function submit(): void {
         </div>
         <div class="effect-field">
           <label>效果</label>
-          <textarea v-model="p.effect" rows="2" class="auto-grow" placeholder="【选择一名司书】…" @input="autoGrow"></textarea>
+          <textarea v-model="p.effect" rows="2" class="auto-grow" placeholder="【选择一名馆员】…" @input="autoGrow"></textarea>
           <MarkInserter @insert="(t: string) => insertAtPageEffect(i, t)" />
         </div>
         <div class="mech-field">
@@ -624,7 +624,7 @@ function submit(): void {
 .sq {
   color: var(--accent);
 }
-/* 特殊机制编辑块（与司书机制编辑器同构） */
+/* 特殊机制编辑块（与馆员机制编辑器同构） */
 .mech-item {
   margin-top: 8px;
   padding: 8px 10px;
@@ -680,7 +680,7 @@ function submit(): void {
   overflow-y: hidden;
   line-height: 1.6;
 }
-/* 自动增高文本域（与司书编辑器同款）：高度由 JS 按内容撑开 */
+/* 自动增高文本域（与馆员编辑器同款）：高度由 JS 按内容撑开 */
 .auto-grow {
   resize: none;
 }

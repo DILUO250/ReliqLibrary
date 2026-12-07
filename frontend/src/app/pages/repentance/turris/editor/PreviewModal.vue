@@ -47,7 +47,7 @@ const props = defineProps<{
   roman: string
   /** 宿主核心书页：附加单位继承宿主的私人词库（渲染与悬浮面板用） */
   hostSheet?: LibrarianSheet | null
-  /** 全量司书（个人导出时解析宿主名用；可选） */
+  /** 全量馆员（个人导出时解析宿主名用；可选） */
   allLibrarians?: Librarian[]
 }>()
 const emit = defineEmits<{ (e: 'close', portraitAdapt?: number, showHiddenAttrs?: number): void }>()
@@ -64,7 +64,7 @@ async function exportLibrarian(format: ExportFormat = 'both'): Promise<void> {
     }
     const stamp = stampText(new Date())
     downloadBoth(
-      props.librarian.name || '未命名司书',
+      props.librarian.name || '未命名馆员',
       {
         md: renderLibrarian(props.librarian, { index: 1, allLibrarians: all }),
         html: renderLibrarianHtml(props.librarian, { index: 1, allLibrarians: all, meta: `导出 ${stamp}` }),
@@ -367,7 +367,7 @@ function scrollToSec(id: string): void {
    只按「图片长宽比 + 是否衍生单位」分四类取景，不针对某个角色定制：
    1) 竖幅（比 ≤ 0.85）→ 默认 contain，脚底对齐基线；
    2) 正方形（0.85~1.15）→ 裁掉透明边后统一放大到 SQUARE_FILL 高度；
-   3) 宽幅武器（比 > 1.15，常规司书）→ 整图右侧贴框 + 高度 WIDE_FILL，武器向左越界；
+   3) 宽幅武器（比 > 1.15，常规馆员）→ 整图右侧贴框 + 高度 WIDE_FILL，武器向左越界；
    4) 宽幅衍生单位（比 > 1.15，hostLibrarianId 非空）→ 横向展示。
 
    总开关 PORTRAIT_FRAMING：改成 false 即整体关闭、回到以前所有立绘统一
@@ -580,14 +580,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
 </script>
 
 <template>
-  <div class="pv-overlay" role="dialog" aria-label="司书预览">
+  <div class="pv-overlay" role="dialog" aria-label="馆员预览">
     <div class="app">
       <!-- 顶栏 -->
       <header class="topbar">
         <div class="brand">
           <span class="tri"></span>
           <div>
-            <b>迎书楼 · 司书预览</b>
+            <b>迎书楼 · 馆员预览</b>
             <small>CURATOR COMBAT ARCHIVE</small>
           </div>
         </div>
@@ -605,7 +605,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
             </button>
           </label>
         </div>
-        <span class="crumb">司书预览 / {{ roman || '——' }} / {{ system?.zh ?? '—' }}</span>
+        <span class="crumb">馆员预览 / {{ roman || '——' }} / {{ system?.zh ?? '—' }}</span>
         <div class="top-actions">
           <!-- 多形态切换（QOL #7）：横排挤在退出按钮左侧，有几个形态就几个按钮 -->
           <span v-if="isMultiForm" class="form-tabs" role="tablist" aria-label="形态切换">
@@ -749,7 +749,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
             </div>
 
             <!-- 立绘：固定在左栏底部，占比 49%，整体翻转为朝右 -->
-            <section class="portrait-zone" :class="portraitClass" aria-label="司书完整立绘">
+            <section class="portrait-zone" :class="portraitClass" aria-label="馆员完整立绘">
               <img
                 v-if="librarian.portrait"
                 ref="portraitImg"
@@ -785,7 +785,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
                 </span>
               </div>
               <div class="g-sec-body" :class="{ 'is-swapping': swapping }">
-                <p v-if="totalCards === 0" class="deck-empty">该司书尚未配置卡牌。</p>
+                <p v-if="totalCards === 0" class="deck-empty">该馆员尚未配置卡牌。</p>
                 <section v-for="zc in zoneCards" v-else :key="zc.zone.key" class="card-zone">
                   <div class="zone-head">
                     <b>▲ {{ zc.zone.label }}</b>
@@ -902,7 +902,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
         </div>
       </template>
 
-      <p v-else class="pv-empty">该司书尚未填写核心书页数据。</p>
+      <p v-else class="pv-empty">该馆员尚未填写核心书页数据。</p>
     </div>
 
     <!-- 词条详情大窗 -->

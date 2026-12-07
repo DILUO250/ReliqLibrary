@@ -4,7 +4,7 @@
 遗迹图书馆 (ReliqLibrary) 迎书楼数据导出脚本 —— **CLI 备用工具（2026-12 降级）**
 
 ⚠️ 口径权威已迁移到前端 TS 引擎：`frontend/src/features/turris/export/`
-   - 页面上的「导出」按钮（单司书 / 单楼层 / 词典 / 全量 zip）全部走 TS 版；
+   - 页面上的「导出」按钮（单馆员 / 单楼层 / 词典 / 全量 zip）全部走 TS 版；
    - 体例权威 = `librarian.ts`（`## I 书页名` / `### 分区：` / `①条目`）+ `floor.ts` + `terms.ts` + `fields.ts`；
    - 本脚本**不再保证**与页面产物同构，只保留给「无浏览器 / 批量离线归档」场景（直接读 library.db）。
    改了 TS 侧体例请同步这里，或直接把本脚本当作历史留档。
@@ -23,7 +23,7 @@
 - 特殊机制 / 书页机制自带 emoji（与词条渲染一致，emoji 是机制标记，不属于名字）
 - 楼层下的异常实体：书页 (pages) 与 EGO 卡牌 (egoCards，含卡牌自带 egoPassive)
 - 未知非空字段自动兜底输出，防止新功能字段被静默遗漏
-- --inspect 模式：快速查看指定司书的 sheet JSON 结构，定位多形态字段与被动 variants
+- --inspect 模式：快速查看指定馆员的 sheet JSON 结构，定位多形态字段与被动 variants
 """
 
 import argparse
@@ -207,6 +207,41 @@ def format_resist(resist: dict) -> str:
     return " | ".join(parts)
 
 
+DICE_SPECIAL_MAX = 2
+
+
+def dice_specials(d: dict) -> list:
+    """特殊骰子列表（口径同 TS 的 diceSpecials）：specials 优先，否则折 legacy specialType。
+
+    2026-12 QOL #17：一颗骰子可挂多个特殊骰子（不可摧毁 + 重复投掷），
+    旧数据只有 specialType 时折成单元素。
+    """
+    out = []
+    for sp in d.get("specials") or []:
+        if not isinstance(sp, dict):
+            continue
+        name = (sp.get("name") or "").strip()
+        if not name:
+            continue
+        param = sp.get("param")
+        param = "" if param is None else str(param).strip()
+        out.append({"name": name, "param": param})
+        if len(out) >= DICE_SPECIAL_MAX:
+            break
+    if out:
+        return out
+    legacy = (d.get("specialType") or "").strip()
+    return [{"name": legacy, "param": ""}] if legacy else []
+
+
+def dice_special_label(sp: dict) -> str:
+    """`多重攻击×3` / `不可摧毁`（无参数只出名字）。"""
+    name = (sp.get("name") or "").strip()
+    param = sp.get("param")
+    param = "" if param is None else str(param).strip()
+    return f"{name}×{param}" if name and param else name
+
+
 def format_dice(dice_list: list) -> str:
     if not dice_list:
         return ""
@@ -215,15 +250,16 @@ def format_dice(dice_list: list) -> str:
         if not isinstance(d, dict):
             continue
         base_type = (d.get("baseType") or "").strip()
-        special_type = (d.get("specialType") or "").strip()
+        specials = [dice_special_label(sp) for sp in dice_specials(d)]
         rmin = d.get("rangeMin")
         rmax = d.get("rangeMax")
         effects = [e.strip() for e in (d.get("effects") or []) if isinstance(e, str) and e.strip()]
 
-        if not base_type and not special_type and rmin is None and rmax is None and not effects:
+        if not base_type and not specials and rmin is None and rmax is None and not effects:
             continue
 
-        dtype = f"{base_type}/{special_type}" if (base_type and special_type) else (base_type or special_type or "未标注类型")
+        parts = [p for p in [base_type, *specials] if p]
+        dtype = "/".join(parts) if parts else "未标注类型"
         if rmin is not None or rmax is not None:
             rmin_s = "?" if rmin is None else str(rmin)
             rmax_s = "?" if rmax is None else str(rmax)
@@ -834,7 +870,7 @@ def render_librarian(row: sqlite3.Row, id_to_name: dict) -> str:
 
 
 def inspect_librarians(cur: sqlite3.Cursor, name_filter: str | None, floors: list | None):
-    """自检模式：打印多形态或指定司书的 sheet 顶层键和每个 form 的键结构"""
+    """自检模式：打印多形态或指定馆员的 sheet 顶层键和每个 form 的键结构"""
     query = """
         SELECT l.id, l.name, f.code AS floor_code, l.sheet
         FROM librarians l
@@ -875,7 +911,7 @@ def inspect_librarians(cur: sqlite3.Cursor, name_filter: str | None, floors: lis
                 vs_names = [v.get("name") for v in vs if isinstance(v, dict)] if isinstance(vs, list) else []
                 flag = "shared" if p.get("shared") else f"variants={len(vs_names)}"
                 print(f"  passive[{i}] {p.get('name')!r} [{flag}]" + (f" -> {vs_names}" if vs_names else ""))
-        # 同时检查 core_pages 表里是否有挂在该司书下的额外记录
+        # 同时检查 core_pages 表里是否有挂在该馆员下的额外记录
         cur.execute("SELECT id, name, passives, mechanics FROM core_pages WHERE ownerId = ?", (r["id"],))
         cps = cur.fetchall()
         if cps:
@@ -883,12 +919,12 @@ def inspect_librarians(cur: sqlite3.Cursor, name_filter: str | None, floors: lis
 
 
 def main():
-    parser = argparse.ArgumentParser(description="从 library.db 完整导出迎书楼楼层与司书 Markdown")
+    parser = argparse.ArgumentParser(description="从 library.db 完整导出迎书楼楼层与馆员 Markdown")
     parser.add_argument("--db", default="library.db", help="SQLite 数据库路径 (默认: library.db)")
     parser.add_argument("--out", default="export_md", help="输出目录 (默认: export_md)")
     parser.add_argument("--floors", nargs="*", help="仅导出指定楼层代号，如: CT-1 CT-3")
-    parser.add_argument("--inspect", action="store_true", help="自检模式：打印多形态司书的 JSON 字段结构")
-    parser.add_argument("--name", default=None, help="配合 --inspect 使用，按名字模糊查询司书，如: --name 吱咿")
+    parser.add_argument("--inspect", action="store_true", help="自检模式：打印多形态馆员的 JSON 字段结构")
+    parser.add_argument("--name", default=None, help="配合 --inspect 使用，按名字模糊查询馆员，如: --name 吱咿")
     args = parser.parse_args()
 
     db_path = Path(args.db)
@@ -970,7 +1006,7 @@ def main():
         filename = sanitize_filename(f"{code}_{name}.md")
         target = out_dir / filename
         target.write_text("\n".join(md_lines), encoding="utf-8")
-        print(f"已导出: {target} (共 {len(librarians)} 名司书 / {len(entities)} 个异常实体)")
+        print(f"已导出: {target} (共 {len(librarians)} 名馆员 / {len(entities)} 个异常实体)")
 
     conn.close()
 

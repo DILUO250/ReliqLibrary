@@ -238,7 +238,7 @@ export function entryHtml(entry: DocEntry): string {
     ? `<ul class="entry-subs">${entry.subs.map((x) => `<li>${inline(x)}</li>`).join('')}</ul>`
     : ''
   const flavors = entry.flavors
-    .map((f) => `<blockquote class="flavor">${f.split('').map((ln) => esc(ln.trim())).filter(Boolean).join('<br>')}</blockquote>`)
+    .map((f) => `<blockquote class="flavor">${f.split('\n').map((ln) => esc(ln.trim())).filter(Boolean).join('<br>')}</blockquote>`)
     .join('')
   return `<div class="entry">
 <div class="entry-head"><span class="badge">${esc(entry.badge)}</span><span class="entry-name">${esc(entry.name || '—')}</span>${meta}${note}</div>
@@ -250,17 +250,20 @@ export function cardHtml(card: DocCard): string {
   const tags = card.tags.length
     ? `<div class="card-tags">${card.tags.map((t) => `<span class="card-tag">${esc(t)}</span>`).join('')}</div>`
     : ''
+  const hopeHtml = card.hope
+    ? `<p class="field-note"><b>望</b>上限 ${esc(card.hope.count)} ｜ 消耗 ${esc(card.hope.cost)} ｜ 效果 ${esc(card.hope.effect)}</p>`
+    : ''
   const eff = card.effects.length
     ? `<ul class="card-eff">${card.effects.map((e) => `<li>${inline(e).replace(/\n/g, '<br>')}</li>`).join('')}</ul>`
     : ''
   const dice = card.dice.length
     ? `<ul class="card-dice">${card.dice
-        .map((d) => {
-          const m = /^(\D+?)\s*(\d+\s*-\s*\d+|\d+)\s*(.*)$/.exec(d)
-          if (!m) return `<li><span>${esc(d)}</span></li>`
-          const label = esc((m[1] ?? '').trim())
-          const range = esc((m[2] ?? '').replace(/\s+/g, ''))
-          return `<li><b>${label}${range ? ` ${range}` : ''}</b><span>${esc(m[3] ?? '')}</span></li>`
+        .map((die) => {
+          // 结构化读取（QOL #17）：label / range / effects 直接来自模型字段，不再正则反解。
+          const typeStr = [die.base, ...die.specials].filter(Boolean).join(' ')
+          const label = esc(typeStr || '骰子')
+          const range = esc(die.range)
+          return `<li><b>${label}${range ? ` ${range}` : ''}</b><span>${esc(die.effects)}</span></li>`
         })
         .join('')}</ul>`
     : ''
@@ -269,7 +272,7 @@ export function cardHtml(card: DocCard): string {
     .join('')
   return `<div class="card">
 <div class="card-head">${card.badge ? `<span class="badge">${esc(card.badge)}</span>` : ''}<span class="card-name">${esc(card.name)}</span><span class="card-cost">${esc(card.cost)}</span>${card.type ? `<span class="card-type">${esc(card.type)}</span>` : ''}</div>
-${tags}${eff}${dice}${flavors}
+${tags}${hopeHtml}${eff}${dice}${flavors}
 </div>`
 }
 
@@ -301,7 +304,7 @@ ${chips}${intro}${sections}
 </article>`
 }
 
-/** 司书 → 完整 HTML 文档。 */
+/** 馆员 → 完整 HTML 文档。 */
 export function renderLibDocHtml(doc: LibDoc, opts: { title?: string; subtitle?: string; meta?: string } = {}): string {
   const body = doc.pages.map((p, i) => pageHtml(p, `p${i + 1}`)).join('\n')
   const extras = doc.extras.length

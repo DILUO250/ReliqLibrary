@@ -20,7 +20,7 @@ import type { PrivateTerm } from '@/features/turris/terms/renderer'
 import { collectPrivateTerms } from '@/features/turris/terms/privateTerms'
 
 /**
- * 司书预览（旧版 V1）：双栏（信息 + 立绘）+ StsCard 卡组 + 无词条小点渲染。
+ * 馆员预览（旧版 V1）：双栏（信息 + 立绘）+ StsCard 卡组 + 无词条小点渲染。
  * 与新版 DeckPreviewModal.vue（全屏三栏 + VisualCard + 词条小点）并列保留，
  * 由界面版本开关在调用方二选一。
  */
@@ -136,7 +136,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <Modal :title="`司书预览 · ${librarian.name}`" wide @close="emit('close')">
+  <Modal :title="`馆员预览 · ${librarian.name}`" wide @close="emit('close')">
     <template v-if="sheet && !ready">
       <div class="pv-skel" aria-hidden="true">
         <div class="pv-skel__col">
@@ -318,7 +318,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </template>
-    <p v-else class="empty">该司书尚未填写核心书页数据。</p>
+    <p v-else class="empty">该馆员尚未填写核心书页数据。</p>
   </Modal>
 </template>
 

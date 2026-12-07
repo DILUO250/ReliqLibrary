@@ -13,7 +13,7 @@ const props = withDefaults(defineProps<{
   capacity?: number | null
 }>(), { stars: 0, rarity: '', size: 'card', capacity: null })
 
-/** 稀有度档位（'' = 常规司书，走星级分支）。 */
+/** 稀有度档位（'' = 常规馆员，走星级分支）。 */
 const rarityKey = computed(() => {
   const r = (props.rarity ?? '').trim().toUpperCase()
   return (RARITIES as readonly string[]).includes(r) ? r : ''

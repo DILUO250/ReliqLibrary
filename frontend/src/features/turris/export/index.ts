@@ -93,7 +93,7 @@ export function floorFolderName(floor: ExportFloor): string {
   return sanitizeFilename(`${code}_${s(floor.name) || '未命名楼层'}`)
 }
 
-/** 司书名归档文件名：`Ⅰ_书页名`。 */
+/** 馆员名归档文件名：`Ⅰ_书页名`。 */
 function librarianFileName(lib: LibrarianLike, index: number): string {
   const name = s(lib.name) || s(lib.title) || '未命名'
   return sanitizeFilename(`${roman(index)}_${name}`)
@@ -181,7 +181,7 @@ export function buildLibrarianEntries(dataset: ExportDataset, stamp?: string): Z
     const secondary = units.filter((l) => l.rarity || l.hostLibrarianId != null)
 
     const push = (lib: LibrarianLike, index: number, sub: string): void => {
-      const base = `司书/${folder}${sub}/${librarianFileName(lib, index)}`
+      const base = `馆员/${folder}${sub}/${librarianFileName(lib, index)}`
       out.push({ name: `${base}.md`, content: renderLibrarian(lib, { index: 1, allLibrarians: dataset.librarians }) })
       out.push({
         name: `${base}.html`,
@@ -251,7 +251,7 @@ export function buildIndexEntry(dataset: ExportDataset, stamp: string, files: re
     '',
     `- 导出时间：${stamp}`,
     `- 楼层：${dataset.floors.length}`,
-    `- 司书 / 单位：${dataset.librarians.length}`,
+    `- 馆员 / 单位：${dataset.librarians.length}`,
     `- 情感书页实体：${(dataset.emotionalPages ?? []).length}`,
     `- 术语：${termCount} 条（${sections.length} 个可见分区；隐藏分区不导出）`,
     `- 字段：${dataset.fields.length} 条`,
@@ -271,7 +271,7 @@ export function buildIndexEntry(dataset: ExportDataset, stamp: string, files: re
     '```',
     'README.md',
     '楼层/            每个楼层一份（含本层单位与异常实体清单）',
-    '司书/            按楼层分目录，每位单位一份；附加单位在 附加单位/ 子目录',
+    '馆员/            按楼层分目录，每位单位一份；附加单位在 附加单位/ 子目录',
     '术语词典/        全部 + 逐分区',
     '字段词典/        全部 + 逐分组',
     '```',

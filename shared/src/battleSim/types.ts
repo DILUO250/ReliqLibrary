@@ -74,7 +74,7 @@ export interface SimUnit {
   title: string
   /** 立绘路径（/art/... 最终显示路径）。 */
   portrait: string
-  /** 所属楼层 id（用于结算页「了解详情」跳转到楼层司书预览）。 */
+  /** 所属楼层 id（用于结算页「了解详情」跳转到楼层馆员预览）。 */
   floorId: number | null
   hp: number
   hpMax: number

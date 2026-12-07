@@ -100,7 +100,7 @@ function openProject(project: ArmariumProject): void {
       v-else-if="active === 'librarians'"
       title="书库管理员"
       latin="Librarii Repositoriorum"
-      desc="藏书阁司书 · 书记官。展示 department 为 armarium 的司书档案。"
+      desc="藏书阁馆员 · 书记官。展示 department 为 armarium 的馆员档案。"
       note="书库管理员数据待录入"
     />
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 司书基础数值面板图标（12.1 · 方案 F）。
+ * 馆员基础数值面板图标（12.1 · 方案 F）。
  *
  * 纯展示层 glyph，内联 SVG，不落 art/ 素材目录（无 DB 图片列、不走 IMAGE_COLUMNS/trashArt）。
  * name：hp | weight | stagger | speed | ward（法术抗性，RHD 专属）。

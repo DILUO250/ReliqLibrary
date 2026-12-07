@@ -142,7 +142,7 @@ function enterFloor(f: Floor): void {
               <span v-if="themeOf(f)" class="tfloor__theme">{{ themeOf(f) }}</span>
               <span v-else class="tfloor__theme tfloor__theme--empty">主题待补</span>
               <span class="tfloor__sys">{{ sysLabel(f.battleSystem) }}</span>
-              <span class="tfloor__count"><b>{{ libCountByFloor.get(f.id) ?? 0 }}</b> 司书</span>
+              <span class="tfloor__count"><b>{{ libCountByFloor.get(f.id) ?? 0 }}</b> 馆员</span>
               <span class="tfloor__arrow">›</span>
             </div>
           </div>
@@ -184,7 +184,7 @@ function enterFloor(f: Floor): void {
         <div class="cycle__stats">
           <div class="cstat">
             <span class="cstat__num">{{ librarianCount }}<small>人</small></span>
-            <span class="cstat__label">迎书楼司书</span>
+            <span class="cstat__label">迎书楼馆员</span>
           </div>
           <div class="cstat">
             <span class="cstat__num">{{ anomalyEntityCount }}<small>体</small></span>
@@ -200,11 +200,11 @@ function enterFloor(f: Floor): void {
       </section>
     </div>
 
-    <!-- 下部：接待流程 + 词典规模 -->
+    <!-- 下部：剧目流程 + 词典规模 -->
     <div class="bottom">
       <section class="panel">
         <div class="panel__head">
-          <h2>接待的五个环节</h2>
+          <h2>剧目的五个环节</h2>
           <span class="latin latin-head">Ordo Receptionis</span>
         </div>
         <div class="steps">
@@ -218,7 +218,7 @@ function enterFloor(f: Floor): void {
           </div>
           <div class="step">
             <div class="step__dot">III</div>
-            <div class="step__label">选择楼层<br />接受接待</div>
+            <div class="step__label">选择楼层<br />接受剧目</div>
           </div>
           <div class="step">
             <div class="step__dot">IV</div>
@@ -610,7 +610,7 @@ function enterFloor(f: Floor): void {
   border-color: var(--color-line);
 }
 
-/* ---- 下部：接待与规模 ---- */
+/* ---- 下部：剧目与规模 ---- */
 .bottom {
   display: grid;
   grid-template-columns: 1fr 1fr;

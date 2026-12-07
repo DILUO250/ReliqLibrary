@@ -25,6 +25,8 @@
     "migrate:flavor": "tsx src/scripts/migrateFlavorMarks.ts",
     "migrate:flavor-block": "tsx src/scripts/migrateFlavorToBlock.ts",
     "migrate:forms": "tsx src/scripts/migrateForms.ts",
+    "migrate:terms": "tsx src/scripts/migrateTermsRename.ts",
+    "migrate:quotes": "tsx src/scripts/migrateQuotes.ts",
     "migrate:drop-legacy-mech": "tsx src/scripts/migrateDropLegacyMech.ts"
   },
   "dependencies": {

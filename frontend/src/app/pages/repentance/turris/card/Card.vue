@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { BattleCard } from '@rtl/shared'
-import { diceEffects, diceRangeLabel, pkmTypeColor, parseCardZones, splitFieldName } from '@rtl/shared'
+import { diceEffects, diceRangeLabel, diceSpecials, pkmTypeColor, parseCardZones, splitFieldName } from '@rtl/shared'
 import RenderedText from '../terms/RenderedText.vue'
 import SpecialZone from '@/app/pages/utility/turris/card/SpecialZone.vue'
+import DiceSpecialTag from '@/app/pages/utility/turris/terms/DiceSpecialTag.vue'
 import { refPalette } from '@/app/pages/utility/turris/card/refPalette'
 import { formatToCss, readableColor } from '@/features/turris/terms/format'
+import { useSpecialDiceMap } from '@/features/turris/terms/useSpecialDice'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
 import FieldStamp from '@/features/turris/fields/FieldStamp.vue'
 import { useFieldRegistry } from '@/features/turris/fields/registry'
@@ -45,6 +47,9 @@ const displayEffects = computed(() => flavorSplit.value.rules)
 const hasEffects = computed(() => displayEffects.value.some((effect) => effect.trim()))
 const hasFlavors = computed(() => flavorSplit.value.flavors.length > 0)
 const visibleDiceEffects = (index: number) => diceEffects(props.card.dice[index] ?? { baseType: '', specialType: '', effects: [] }).filter((effect) => effect.trim())
+// 特殊骰子：颜色/下划线取词典「特殊骰子」分区（QOL #17），一颗骰子可挂多个。
+const specialDiceMap = useSpecialDiceMap()
+const diceSpecialList = (index: number) => diceSpecials(props.card.dice[index] ?? { baseType: '', specialType: '', effects: [] })
 // 属性标签颜色：命中 18 属性词典则上色（过暗自动提亮保证可读），否则沿用默认 --muted。
 const attrColor = computed(() => {
   const c = pkmTypeColor(props.card.attr ?? '')
@@ -120,7 +125,13 @@ const nameStyle = computed(() => formatToCss(props.card.nameFormat, visual.value
       <div v-for="(die, index) in card.dice" :key="index" class="vc-die">
         <span class="vc-die-icon"><CardIcon :name="dieIcon(die.baseType)" /></span>
         <div class="vc-die-copy">
-          <div class="vc-die-name">{{ die.baseType || '未设骰子' }} <span v-if="die.specialType" class="vc-special">{{ die.specialType }}</span></div>
+          <div class="vc-die-name">{{ die.baseType || '未设骰子' }} <DiceSpecialTag
+            v-for="(sp, si) in diceSpecialList(index)"
+            :key="si"
+            :special="sp"
+            :map="specialDiceMap"
+            :on-light="visual.light"
+          /></div>
           <div v-if="visibleDiceEffects(index).length" class="vc-die-effects">
             <div v-for="(effect, effectIndex) in visibleDiceEffects(index)" :key="effectIndex" class="vc-die-effect">
               <RenderedText v-if="renderTerms" :text="effect" :private-terms="privateTerms" :on-light="visual.light" term-marker />
@@ -203,7 +214,9 @@ const nameStyle = computed(() => formatToCss(props.card.nameFormat, visual.value
 .vc-die { display:grid; grid-template-columns:2.1em minmax(0,1fr) auto; gap:.42em; align-items:start; padding:.5em .5em .5em .42em; background:var(--panel); border:1px solid var(--line); border-radius:.5em; }
 .vc-die-icon { width:2.2em; height:2.2em; padding:.4em; box-sizing:border-box; display:flex; color:var(--accent); border:1px solid var(--line); border-radius:.42em; background:rgba(255,255,255,.13); }
 .vc-die-name { font-size:1.08em; font-weight:600; line-height:1.35; }
-.vc-special { color:var(--accent); font-size:.92em; font-weight:600; }
+/* 特殊骰子的颜色/下划线由 DiceSpecialTag 取词典格式（QOL #17）；这里只管字号与间距。 */
+.vc-die-name > .dice-special { font-size:.92em; font-weight:600; }
+.vc-die-name > .dice-special + .dice-special { margin-left:.4em; }
 .vc-die-effects { display:grid; gap:.25em; margin-top:.33em; }
 .vc-die-effect { font-size:.88em; line-height:1.55; color:var(--muted); white-space:pre-wrap; overflow-wrap:anywhere; }
 .vc-empty { font-size:.83em; color:var(--muted); margin-top:.33em; }

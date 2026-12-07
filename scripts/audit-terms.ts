@@ -1,6 +1,6 @@
 /**
  * 一次性审计脚本：统计「迎书楼」数据中被引号包裹、但渲染器查不到格式的词条。
- * 覆盖：常规司书 / 附加单位（继承宿主私人词库）/ 楼层异常实体（情感书页 + EGO 卡）。
+ * 覆盖：常规馆员 / 附加单位（继承宿主私人词库）/ 楼层异常实体（情感书页 + EGO 卡）。
  * 判定链与 frontend/src/features/turris/terms/renderer.ts 对齐：
  *   私人词典 → 全局 exact → 全局 loose → 合成词（词缀+词根）。
  * 私人词典来源与 privateTerms.ts 的 collectPrivateTerms 完全一致（本体 + 宿主）。
@@ -252,7 +252,7 @@ function scan(scope: string, owner: string, items: TextItem[], priv: PrivateTerm
   }
 }
 
-// ---------- 1. 司书（含附加单位） ----------
+// ---------- 1. 馆员（含附加单位） ----------
 const libs = db
   .prepare('select id, name, floorId, rarity, hostLibrarianId, sheet from librarians order by sortOrder, id')
   .all() as { id: number; name: string; floorId: number | null; rarity: string; hostLibrarianId: number | null; sheet: string }[]
@@ -287,7 +287,7 @@ for (const lib of libs) {
   const hostSheet = lib.hostLibrarianId != null ? sheetOfLib(lib.hostLibrarianId) : null
   if (isExtra && hostSheet) extraWithHost++
   const priv = collectPrivateTerms(sheet as PrivateTermSource, hostSheet as PrivateTermSource) as PrivateTerm[]
-  const scope = isExtra ? '附加单位' : '常规司书'
+  const scope = isExtra ? '附加单位' : '常规馆员'
   const owner = isExtra ? `${lib.name}（${lib.rarity}）` : lib.name
   scan(scope, owner, librarianTexts(sheet), priv)
 }
@@ -346,7 +346,7 @@ const rows = [...byTerm.entries()]
   .sort((a, b) => b.count - a.count || b.ownerCount - a.ownerCount || a.term.localeCompare(b.term))
 
 console.log('== 统计口径 ==')
-console.log(`常规司书 ${libCount} 名 | 附加单位 ${extraCount} 名（其中继承宿主私人词库 ${extraWithHost} 名）| 异常实体 ${ents.length} 个（解析失败 ${entFail}）`)
+console.log(`常规馆员 ${libCount} 名 | 附加单位 ${extraCount} 名（其中继承宿主私人词库 ${extraWithHost} 名）| 异常实体 ${ents.length} 个（解析失败 ${entFail}）`)
 console.log('词典词条:', entries.length, '| 分区:', sections.length)
 console.log('via 分布:', JSON.stringify(viaCount), '| 去重词数:', Object.fromEntries(Object.entries(viaSamples).map(([k, v]) => [k, v.size])))
 console.log('（via=loose 样例）', [...viaSamples.loose!].slice(0, 10).join(' / '))

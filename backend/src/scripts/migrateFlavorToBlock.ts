@@ -1,5 +1,5 @@
 /**
- * 一次性迁移：司书正文里的风味文本 `'''…'''` → 长文本 `/* … *\/`。
+ * 一次性迁移：馆员正文里的风味文本 `'''…'''` → 长文本 `/* … *\/`。
  *
  * 默认 dry-run（只统计、出清单、不写库）：
  *   npm run migrate:flavor-block
@@ -184,7 +184,7 @@ async function main(): Promise<void> {
     `模式：${APPLY ? '已写库' : 'dry-run（未写库）'}`,
     '',
     `- 扫描区域：**${areasScanned}** 段`,
-    `- 变更司书：**${changes.length}** 名`,
+    `- 变更馆员：**${changes.length}** 名`,
     `- 改写风味块：**${blockTotal}** 个（覆盖 **${lineTotal}** 行）`,
     '',
     '> 说明：本次统一改成长文本语法；之后由维护者手工把该是短文本的改回 `\'\'\'…\'\'\'`。',
@@ -232,7 +232,7 @@ async function main(): Promise<void> {
     'utf8',
   )
 
-  console.log(`扫描区域 ${areasScanned} 段；变更司书 ${changes.length} 名；改写风味块 ${blockTotal} 个（${lineTotal} 行）`)
+  console.log(`扫描区域 ${areasScanned} 段；变更馆员 ${changes.length} 名；改写风味块 ${blockTotal} 个（${lineTotal} 行）`)
   console.log(`清单 → ${reviewPath}`)
   console.log(`报告 → ${reportPath}`)
   if (hazards.length) console.log(`注意：${hazards.length} 处内容含块记号，见清单末尾`)

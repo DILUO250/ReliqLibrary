@@ -15,7 +15,7 @@ const emit = defineEmits<{
   back: []
 }>()
 
-/** 打开该司书在楼层中的详细信息（新标签页直达预览弹窗）。 */
+/** 打开该馆员在楼层中的详细信息（新标签页直达预览弹窗）。 */
 function openDetail(u: SimUnit): void {
   const floor = u.floorId != null ? `&floor=${u.floorId}` : ''
   window.open(`/turris/floors?librarian=${u.id}${floor}`, '_blank', 'noopener')

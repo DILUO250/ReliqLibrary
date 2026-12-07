@@ -46,12 +46,12 @@ export interface FieldSeed {
 
 /** 13 个公共字段。数据库 field_entries 表为空或读不到时，前端用它兜底；后端启动时也用它填表。 */
 export const FIELD_SEED: readonly FieldSeed[] = [
-  { key: 'gaoji', name: '高级定制', grp: 'FUN', summary: '必定出现于司书的核心书页名称，影响整套技能组。', rule: '出现在核心书页名称上。', color: '#a9714b', icon: 'star4', sortOrder: 1 },
+  { key: 'gaoji', name: '高级定制', grp: 'FUN', summary: '必定出现于馆员的核心书页名称，影响整套技能组。', rule: '出现在核心书页名称上。', color: '#a9714b', icon: 'star4', sortOrder: 1 },
   { key: 'waizhi', name: '外置客体', grp: 'FUN', summary: '以纸人为载体的馆长分体。', rule: '', color: '#6b8fa3', icon: 'honeycomb', sortOrder: 2 },
   { key: 'zhuiyi', name: '追忆', grp: 'CCTV', summary: '回忆已经逝去的过去，复现带有重量的记忆。', rule: '多用于卡牌名称，卡牌效果必定与追忆的原目标一致。', color: '#c9a227', icon: 'projector', sortOrder: 3 },
   { key: 'shizongzui', name: '十宗罪', grp: 'SORT', summary: '罪责的烙印。', rule: '核心书页必定带该字段，被动中必定有罪责判决。', color: '#b32a37', icon: 'cross', sortOrder: 4 },
   { key: 'cuowuji', name: '错误技', grp: 'SORT', summary: '出错的招式。', rule: '核心书页 / 被动 / 机制 / 卡牌任何地方都可能出现。', color: '#2fd6a0', icon: 'chaos', sortOrder: 5 },
-  { key: 'yurenjie', name: '愚人节玩笑', grp: 'SORT', summary: '只在愚人节成立的玩笑。', rule: '参战时本次接待不计入。', color: '#d64fb0', icon: 'mask', sortOrder: 6 },
+  { key: 'yurenjie', name: '愚人节玩笑', grp: 'SORT', summary: '只在愚人节成立的玩笑。', rule: '参战时本次剧目不计入。', color: '#d64fb0', icon: 'mask', sortOrder: 6 },
   { key: 'yige', name: '异格', grp: 'CCTV', summary: '同一步棋走向不同的格子，同一存在的不同可能性。', rule: '互为异格的个体必有 1~2 个核心被动或卡牌完全对照。', color: '#4fa8a0', icon: 'rook', sortOrder: 7 },
   { key: 'qibian', name: '歧变', grp: 'CCTV', summary: '', rule: '', color: '#93A9EC', icon: 'pawn', sortOrder: 14 },
   { key: 'shengbian', name: '升变', grp: 'CCTV', summary: '', rule: '', color: '#6A1B9A', icon: 'queen', sortOrder: 15 },

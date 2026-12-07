@@ -13,7 +13,7 @@ import { TAG_STYLES } from './tagStyles'
 import { tokenize, type Token } from './tokens'
 import type { TermFormat, ZoneRefKind } from '@rtl/shared'
 
-/** 司书私人词典词条：机制名 → 字体格式。渲染时优先于通用词典。 */
+/** 馆员私人词典词条：机制名 → 字体格式。渲染时优先于通用词典。 */
 export interface PrivateTerm {
   name: string
   format: TermFormat
@@ -222,7 +222,7 @@ function tipOf(entry: IndexedEntry, stack: string): TermTip | undefined {
   }
 }
 
-/** 私人词条面板：司书/实体自带机制（名字 + 类型色 + 机制描述），没有分区概念。
+/** 私人词条面板：馆员/实体自带机制（名字 + 类型色 + 机制描述），没有分区概念。
  *  只有携带描述时才弹出（旧版没有 desc 的调用点保持原样：只上色、不弹）。 */
 function tipOfPrivate(term: PrivateTerm, stack: string): TermTip | undefined {
   const desc = (term.desc ?? '').trim()
@@ -243,7 +243,7 @@ const SEG_CACHE = new Map<string, Seg[]>()
  * 私人词条数组 → 缓存键片段（QOL #10 性能）。
  * 同一份 `privateTerms` 引用在一次渲染里会被几十上百个 `RenderedText` 复用，
  * 以前每次调用都 `JSON.stringify` 一遍（几十条词条含长描述 = 每次几 KB），
- * 老师这类文本量大的司书首屏会白算上百次。缓存到 WeakMap 后整批只算一次。
+ * 老师这类文本量大的馆员首屏会白算上百次。缓存到 WeakMap 后整批只算一次。
  */
 const PRIVATE_KEY_CACHE = new WeakMap<readonly PrivateTerm[], string>()
 

@@ -41,25 +41,25 @@ const DEPTS: Record<DeptId, {
 }> = {
   all: {
     color: 'var(--color-gold)', head: "DIRECTOR'S DESK · 馆务总览", title: '遗迹图书馆', latin: 'Reliquiarum to Library',
-    desc: '馆藏、接待与研究在同一棵馆树上交汇。点击左侧部门或入口，查看它在馆务体系中的位置。',
+    desc: '馆藏、剧目与研究在同一棵馆树上交汇。点击左侧部门或入口，查看它在馆务体系中的位置。',
     status: '化虚为实 · 运转中', action: '查看全馆索引', route: '/',
-    metrics: [{ key: 'books', label: '馆藏' }, { key: 'librarians', label: '司书' }, { value: '4', label: '馆树分区' }],
+    metrics: [{ key: 'books', label: '馆藏' }, { key: 'librarians', label: '馆员' }, { value: '4', label: '馆树分区' }],
   },
   director: {
     color: 'var(--director)', head: 'DIRECTOR FLOOR · 馆长层', title: MODULE_LABELS.director, latin: 'Director Floor',
-    desc: '申瑟的私人领域与最高决策层。白石庄园、内务司书与全馆总务，在树冠处汇入同一张馆务图。',
+    desc: '申瑟的私人领域与最高决策层。白石庄园、内务馆员与全馆总务，在树冠处汇入同一张馆务图。',
     status: '馆长层 · 在馆', action: '进入馆长层', route: '/director',
-    metrics: [{ key: 'librarians', label: '司书总数' }, { value: '4', label: '馆树分区' }, { value: '01', label: '最高决策层' }],
+    metrics: [{ key: 'librarians', label: '馆员总数' }, { value: '4', label: '馆树分区' }, { value: '01', label: '最高决策层' }],
   },
   turris: {
     color: 'var(--turris)', head: 'TURRIS · 迎书楼', title: MODULE_LABELS.turris, latin: 'Turris Librorum Adventantium',
-    desc: '战斗司书驻守前线，以接待与试炼扩充馆藏。楼层、战斗系统、术语词典与邀请函都从这里进入。',
-    status: '接待体系 · 待命', action: '进入迎书楼', route: '/turris',
-    metrics: [{ key: 'floors', label: '接待楼层' }, { value: '4', label: '战斗系统' }, { key: 'guests', label: '来宾登记' }],
+    desc: '战斗馆员驻守前线，以剧目与试炼扩充馆藏。楼层、战斗系统、术语词典与邀请函都从这里进入。',
+    status: '剧目体系 · 待命', action: '进入迎书楼', route: '/turris',
+    metrics: [{ key: 'floors', label: '剧目楼层' }, { value: '4', label: '战斗系统' }, { key: 'guests', label: '来宾登记' }],
   },
   armarium: {
     color: 'var(--armarium)', head: 'ARMARIUM · 藏书阁', title: MODULE_LABELS.armarium, latin: 'Armarium Absconditorum',
-    desc: '研究司书遵循 SCL 协议，解析馆藏、收容异常并维护超自然空间档案。研究成果再回流至整座馆树。',
+    desc: '研究馆员遵循 SCL 协议，解析馆藏、收容异常并维护超自然空间档案。研究成果再回流至整座馆树。',
     status: 'SCL 协议 · 执行中', action: '进入藏书阁', route: '/armarium',
     metrics: [{ key: 'books', label: '馆藏' }, { key: 'anomalies', label: '异常实体' }, { key: 'spaces', label: '超自然空间' }],
   },
@@ -67,7 +67,7 @@ const DEPTS: Record<DeptId, {
     color: 'var(--collegium)', head: 'COLLEGIUM · 寻书社', title: MODULE_LABELS.collegium, latin: 'Collegium Quaerendorum Librorum',
     desc: '求索者深入泡沫世界收集情报，墨工沿折射轨道获取生木髓。向外探索与向内供能，在根系处相接。',
     status: '探索与供能 · 待派遣', action: '进入寻书社', route: '/collegium',
-    metrics: [{ value: '2', label: '司书职能' }, { value: '3', label: '工作入口' }, { key: 'energyTotal', label: '生木髓记录' }],
+    metrics: [{ value: '2', label: '馆员职能' }, { value: '3', label: '工作入口' }, { key: 'energyTotal', label: '生木髓记录' }],
   },
 }
 
@@ -81,20 +81,20 @@ const KPI_META: Record<KpiKey, {
   metrics: Metric[]
 }> = {
   librarians: {
-    dept: 'turris', route: '/turris/floors', head: 'ROSTER · 全馆司书', title: '司书名册',
-    desc: '登记在馆的司书与所属部门。点击对应入口查看楼层编制或书库管理员。',
+    dept: 'turris', route: '/turris/floors', head: 'ROSTER · 全馆馆员', title: '馆员名册',
+    desc: '登记在馆的馆员与所属部门。点击对应入口查看楼层编制或书库管理员。',
     status: '在馆名册 · 已同步',
-    metrics: [{ key: 'librarians', label: '司书' }, { value: '4', label: '馆树分区' }, { value: '3', label: '关联入口' }],
+    metrics: [{ key: 'librarians', label: '馆员' }, { value: '4', label: '馆树分区' }, { value: '3', label: '关联入口' }],
   },
   floors: {
-    dept: 'turris', route: '/turris/floors', head: 'TURRIS · 接待楼层', title: '接待楼层',
-    desc: '迎书楼接待来宾的楼层剖面。楼层编制与司书配置在这里汇合。',
-    status: '接待体系 · 待命',
-    metrics: [{ key: 'floors', label: '接待楼层' }, { value: '4', label: '战斗系统' }, { key: 'guests', label: '来宾登记' }],
+    dept: 'turris', route: '/turris/floors', head: 'TURRIS · 剧目楼层', title: '剧目楼层',
+    desc: '迎书楼剧目来宾的楼层剖面。楼层编制与馆员配置在这里汇合。',
+    status: '剧目体系 · 待命',
+    metrics: [{ key: 'floors', label: '剧目楼层' }, { value: '4', label: '战斗系统' }, { key: 'guests', label: '来宾登记' }],
   },
   books: {
     dept: 'all', route: '/', head: "DIRECTOR'S DESK · 全馆馆藏", title: '全馆馆藏',
-    desc: '馆藏是馆树的主索引。接待、研究与探索的成果最终都回流到这里。',
+    desc: '馆藏是馆树的主索引。剧目、研究与探索的成果最终都回流到这里。',
     status: '化虚为实 · 永久入藏', metrics: DEPTS.all.metrics,
   },
   anomalies: {
@@ -110,8 +110,8 @@ const KPI_META: Record<KpiKey, {
 }
 
 const KPI_CARDS: Array<{ key: KpiKey; label: string; latin: string; tag: string; note: string; noteLatin: string; icon: string[] }> = [
-  { key: 'librarians', label: '司书', latin: 'LIBRARIANS', tag: '名册', note: '全馆司书名册', noteLatin: 'ROSTER', icon: ['M7 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM14 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM2.5 16c.7-3.5 2.2-5 4.5-5s3.8 1.5 4.5 5M12 12c2.8-.8 4.5.5 5 3.5'] },
-  { key: 'floors', label: '接待楼层', latin: 'FLOORS', tag: 'I — VI', note: '迎书楼剖面', noteLatin: 'SECTION', icon: ['M4 17V5l6-3 6 3v12M2 17h16M8 17v-5h4v5M8 7h4'] },
+  { key: 'librarians', label: '馆员', latin: 'LIBRARIANS', tag: '名册', note: '全馆馆员名册', noteLatin: 'ROSTER', icon: ['M7 8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM14 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM2.5 16c.7-3.5 2.2-5 4.5-5s3.8 1.5 4.5 5M12 12c2.8-.8 4.5.5 5 3.5'] },
+  { key: 'floors', label: '剧目楼层', latin: 'FLOORS', tag: 'I — VI', note: '迎书楼剖面', noteLatin: 'SECTION', icon: ['M4 17V5l6-3 6 3v12M2 17h16M8 17v-5h4v5M8 7h4'] },
   { key: 'books', label: '馆藏', latin: 'COLLECTION', tag: '全馆', note: '化虚为实 · 永久入藏', noteLatin: 'INDEX', icon: ['M4 16V4.5A1.5 1.5 0 0 1 5.5 3H9v13H5.5A1.5 1.5 0 0 0 4 17.5M16 16V4.5A1.5 1.5 0 0 0 14.5 3H11v13h3.5a1.5 1.5 0 0 1 1.5 1.5M4 16h12'] },
   { key: 'anomalies', label: '异常实体', latin: 'ANOMALIES', tag: 'SCL', note: '收容协议档案', noteLatin: 'CONTAIN', icon: ['M10 2l6 3v5c0 4-2.5 6.5-6 8-3.5-1.5-6-4-6-8V5l6-3ZM7 10h6M10 7v6'] },
   { key: 'spaces', label: '超自然空间', latin: 'SPACES', tag: '异界', note: '折叠空间档案', noteLatin: 'DOMAINS', icon: ['M3 10c0-4 3-7 7-7s7 3 7 7-3 7-7 7-7-3-7-7ZM6 13c2-1 2-5 5-6 2 0 3 2 2 4-1 3-5 3-7 2Z'] },
@@ -121,7 +121,7 @@ const ROUTES: RouteNode[] = [
   { dept: 'director', name: '馆长层 · 总览', meta: 'DIRECTOR', route: '/director' },
   { dept: 'director', name: '相关势力', meta: 'ARCHIVES', route: '/factions' },
   { dept: 'turris', name: '迎书楼 · 总览', meta: 'TURRIS', route: '/turris' },
-  { dept: 'turris', name: '楼层与司书', meta: 'FLOORS', route: '/turris/floors', stat: 'floors' },
+  { dept: 'turris', name: '楼层与馆员', meta: 'FLOORS', route: '/turris/floors', stat: 'floors' },
   { dept: 'turris', name: '战斗系统', meta: 'SYSTEM V2', route: '/turris/systems' },
   { dept: 'turris', name: '术语词典', meta: 'LEXICON', route: '/turris/dictionary' },
   { dept: 'turris', name: '邀请函', meta: 'INVITATION', route: '/turris/invitations' },

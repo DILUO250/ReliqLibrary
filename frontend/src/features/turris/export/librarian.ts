@@ -1,5 +1,5 @@
 /**
- * 司书导出对外接口（2026-12 可读性重做后的薄封装）。
+ * 馆员导出对外接口（2026-12 可读性重做后的薄封装）。
  *
  * 真正的活在三处：
  *   model.ts      sheet JSON → 文档模型（唯一解析口径）
@@ -15,12 +15,12 @@ import { s } from './md'
 
 export type { LibDoc, LibrarianLike, LibrarianRenderOpts } from './model'
 
-/** 司书 → Markdown。 */
+/** 馆员 → Markdown。 */
 export function renderLibrarian(lib: LibrarianLike, opts: LibrarianRenderOpts = {}): string {
   return renderLibDocMarkdown(buildLibrarianDoc(lib, opts), { headingLevel: opts.headingLevel })
 }
 
-/** 司书 → HTML 单文件（自带样式，浏览器 / Word / 打印三用）。 */
+/** 馆员 → HTML 单文件（自带样式，浏览器 / Word / 打印三用）。 */
 export function renderLibrarianHtml(
   lib: LibrarianLike,
   opts: LibrarianRenderOpts & { subtitle?: string; meta?: string } = {},
@@ -31,7 +31,7 @@ export function renderLibrarianHtml(
   return renderLibDocHtml(doc, { title, subtitle: subtitle || 'RELIQUIARUM · TURRIS', meta: opts.meta })
 }
 
-/** 单名司书导出（兼容旧入口，自动查宿主名）。 */
+/** 单名馆员导出（兼容旧入口，自动查宿主名）。 */
 export function renderLibrarianMarkdown(lib: LibrarianLike, allLibrarians: readonly LibrarianLike[] = []): string {
   return renderLibrarian(lib, { allLibrarians })
 }

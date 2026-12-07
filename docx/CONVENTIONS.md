@@ -34,7 +34,7 @@ Pinia store (app/stores/*、features/*/store/*)
 Vue 视图 (features/*/views, features/*/components)
 ```
 
-- **领域数据必须落库**：凡是会被运营/玩家读到、且需要运行时编辑的内容（词条、楼层、司书、卡牌、植物……），**禁止**以前端 `.ts`/`.json` 静态文件为权威源。
+- **领域数据必须落库**：凡是会被运营/玩家读到、且需要运行时编辑的内容（词条、楼层、馆员、卡牌、植物……），**禁止**以前端 `.ts`/`.json` 静态文件为权威源。
 - **前端只做消费**：视图通过 `api.list/get/create/update/remove` 拿数据，经 Pinia store 缓存后渲染。前端**不得**直接 `import` 任何领域数据 JSON/TS 作为展示源。
 - **历史种子源已全部退役（2026-09 二次收敛）**：手写术语种子 → `_trash/seed-terms-2026-09/`；`seed/data.ts`/`syncSeed.ts`/`importPvz.ts`/`importCT2/34.ts`/`pvzwiki/data/*.json` → git 历史（见 `_trash/README.txt`）。现行体系：**一切数据落库，备份自动跟随**（§2.3 快照 + `termSeed.generated.ts`）；`frontend/.../pvzwiki/data/*.ts` 例外保留——它们是纯 store 形态适配层（≤28 行转发壳），不含数据本体。若确需新的一次性导入脚本，把种子文件放对应 feature 的 `data/` 下并用 `new Function('p','return import(p)')` 动态加载（避免 backend tsc rootDir 报错），**导入完必须退役**，禁止"跑完即弃"的注释骗人。
 
@@ -129,8 +129,8 @@ Vue 视图 (features/*/views, features/*/components)
 ```
 art/
 ├─ turris/
-│  ├─ librarian-portraits/   # 司书全图（上传 + AI 生成）
-│  ├─ librarian-previews/    # 司书缩略图（裁剪产物）
+│  ├─ librarian-portraits/   # 馆员全图（上传 + AI 生成）
+│  ├─ librarian-previews/    # 馆员缩略图（裁剪产物）
 │  ├─ floors/                # 楼层背景图
 │  ├─ systems/               # 战斗系统页「机制说明」表格图（代码常量引用，见 §4.5，不回收）
 │  ├─ icons/                 # 词条前缀自制图标（成品 48×48 WebP，代码常量/词条 emoji 字段引用）
@@ -265,14 +265,14 @@ DELETE 钩子会在删父行前 `UPDATE <子表> SET <fk> = NULL WHERE <fk> = ?`
 ### 4.4 展示层常量 vs 领域数据（应当区分）
 
 - 配色/布局等纯展示层常量（如 `features/turris/terms/tagStyles.ts` 的 `TAG_STYLES` 状态标签→颜色映射、`styles/tokens.css` 的全局设计 token）可保留为前端静态文件。
-- 词条内容、楼层数据、司书卡组等领域数据**必须**落库。判断标准：**这条数据会不会被运营编辑？** 会 → 入库；不会（纯前端样式） → 静态常量。
+- 词条内容、楼层数据、馆员卡组等领域数据**必须**落库。判断标准：**这条数据会不会被运营编辑？** 会 → 入库；不会（纯前端样式） → 静态常量。
 
 ### 4.5 战斗系统配置（v2，必须遵守）
 
 战斗系统采用"**设定层代码常量 + 运营层 JSON 落库**"的双层结构：
 
 - **设定层（代码常量，改数据 = 改代码）**：`shared/src/index.ts` 的 `BATTLE_SYSTEMS`（`deckZones` 卡组区、`cardPrefixes`/`passivePrefixes` 前缀白名单、`statTables` 开局数值表、`metrics`/`pros`/`cons`/`speedPassives`）与 `shared/src/battleMechanics.ts`（`MECHANICS_TEXT` 机制说明长文本、`MECHANICS_IMAGES` 表格图片路径）。这些是策划设定，不随运营变化，**禁止**为它们建数据库表。
-- **运营层（落库）**：司书/楼层/异常实体的战斗数据是 `librarians.sheet` / `anomaly_entities.sheet` JSON 列（`battleSystem` + `systemData` 各系统专属字段），经 generic CRUD 读写。新增 `systemData` 字段**必须**可缺省（老数据零迁移）。
+- **运营层（落库）**：馆员/楼层/异常实体的战斗数据是 `librarians.sheet` / `anomaly_entities.sheet` JSON 列（`battleSystem` + `systemData` 各系统专属字段），经 generic CRUD 读写。新增 `systemData` 字段**必须**可缺省（老数据零迁移）。
 - **编辑器 UI 由配置驱动**：卡牌区**禁止**手写 `v-if` 罗列——一律按 `system.deckZones` 循环渲染（`LibrarianSheetEditor.vue` / `DeckPreviewModal.vue` / `FloorDeck.vue`）；**楼层卡下的二级子菜单**一律按 `system.floorTabs` 渲染（`FloorDeck.vue`；librarians/extras 通用、abnormalEntities=LOB、未设计系统走 reserved 预留占位，未知 key 回退占位面板）；卡牌前缀下拉**必须**按 `system.cardPrefixes` 白名单过滤，**禁止**展示全量前缀。每个系统允许的前缀是设定决定，不是编辑器自由。
 - **机制说明表格图**：静态文件放 `frontend/public/art/turris/systems/`，文件名**必须**与 `MECHANICS_IMAGES`（`shared/src/battleMechanics.ts`）声明一致，替换图片直接换文件；此目录不经 `IMAGE_COLUMNS`/`trashArt()`（无 DB 图片列），`audit:art` 报告中的"孤儿"可能包含它们，处置前先对照 `MECHANICS_IMAGES`。
 - **新增系统专属字段**：加进 `LibrarianSystemData`（注明所属系统），并同步在 `LibrarianSheetEditor.vue` 的系统分支（`v-if="system.id === 'xxx'"`）补编辑 UI；未实现的系统走"预留"占位，**禁止**提前为未设计的系统堆字段 UI。
@@ -294,7 +294,7 @@ DELETE 钩子会在删父行前 `UPDATE <子表> SET <fk> = NULL WHERE <fk> = ?`
 
 ### 5.2 资源命名规范
 
-- **可独立寻址实体的资源**（植物立绘/卡图、司书立绘、楼层图）→ 以实体 codename 单文件存放：`<codename>.<ext>`（现有 PVZ 图 `plants/<code>.png`、`plants_<code>_c.webp` 即此风格；后端上传图用 `<timestamp>-<slug>.<ext>`）。
+- **可独立寻址实体的资源**（植物立绘/卡图、馆员立绘、楼层图）→ 以实体 codename 单文件存放：`<codename>.<ext>`（现有 PVZ 图 `plants/<code>.png`、`plants_<code>_c.webp` 即此风格；后端上传图用 `<timestamp>-<slug>.<ext>`）。
 - **无主公共资源**（背景、图标、字体、剪影）→ 按 feature + 类别集中池存放：`public/features/<模块>/.../assets/<类别>/<文件>`。
 - **禁止**混合命名：既不按实体也不按类别的散落文件，或同一类资源一半按个体一半按池存放。
 
@@ -337,7 +337,7 @@ npm run audit:art            # 只读扫描 art/ 孤儿，生成报告（不删�
 | 前端 `.ts`/`.json` 存领域数据并直接 import 展示 | 落 SQLite，前端 store 消费 |
 | 用 overrides/patch 文件覆盖原始数据，原数据不动 | 直接改 DB 原行，入库即最终值 |
 | 上传新图后旧文件留在原处成孤儿 | `trashArt()`/`pvzTrash()` 移入 `_trash/`，图片列必须登记 `IMAGE_COLUMNS` |
-| 删楼层时子司书凭空消失（不级联） | `DELETE_NULLIFY_HOOKS` 置空 floorId |
+| 删楼层时子馆员凭空消失（不级联） | `DELETE_NULLIFY_HOOKS` 置空 floorId |
 | 拖拽排序发 N 次 PUT | `POST /<table>/reorder` 单事务 |
 | 弹窗 `align-items: flex-start` 贴顶 | 复用 `Modal.vue`，居中 |
 | `import type` 静态建术语索引 | `ensureTermIndex()` 异步从后端建索引 |

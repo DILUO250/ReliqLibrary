@@ -2,7 +2,7 @@
  * 一次性清理（多形态 QOL #7 收尾）：删除 sheet.mechanisms 僵尸顶层副本。
  *
  * 背景：migrate:forms 已把机制下沉到 forms[i].mechanisms（编辑器只写 form 侧），
- * 顶层 sheet.mechanisms 成了「名存实亡」的旧副本——71 名司书两侧内容已不同步，
+ * 顶层 sheet.mechanisms 成了「名存实亡」的旧副本——71 名馆员两侧内容已不同步，
  * 导出曾因此输出「特殊机制 / 形态专属机制」双轨僵尸区块（2026-11-30 修复导出后，
  * 剩余风险是误导维护者与旧主题回退源过期）。
  *
@@ -102,7 +102,7 @@ function main(): void {
     }
   }
 
-  console.log(`扫描 ${rows.length} 名司书：`)
+  console.log(`扫描 ${rows.length} 名馆员：`)
   console.log(`  顶层无 mechanisms：${skippedNoTop}`)
   console.log(`  无 forms / 形态全空机制（可能仍是活数据，不动）：${skippedNoForms}`)
   console.log(`  顶层与 form[0] 全等（保守不动）：${synced}`)

@@ -193,7 +193,7 @@ const hostOptions = computed(() =>
 )
 
 watch([() => form.rarity, () => form.floorId], () => {
-  // 仅当宿主是具体司书且已失效时清空；「异常实体」哨兵值（-1）不随楼层/稀有度变化失效。
+  // 仅当宿主是具体馆员且已失效时清空；「异常实体」哨兵值（-1）不随楼层/稀有度变化失效。
   const host = form.hostLibrarianId
   if (!form.rarity) {
     form.hostLibrarianId = null
@@ -234,7 +234,7 @@ const submitting = ref(false)
 async function submit(): Promise<void> {
   if (submitting.value || props.saving) return
   if (!form.name.trim()) {
-    saveError.value = '司书名称不能为空'
+    saveError.value = '馆员名称不能为空'
     return
   }
   saveError.value = null
@@ -299,7 +299,7 @@ function onFilePicked(event: Event): void {
 }
 async function generatePortrait(): Promise<void> {
   saveError.value = null
-  const prompt = `遗迹图书馆迎书楼司书立绘，${form.name}，${form.title}，(${form.affiliation}) 战斗司书，3:4 竖版全身立绘，精美`
+  const prompt = `遗迹图书馆迎书楼馆员立绘，${form.name}，${form.title}，(${form.affiliation}) 战斗馆员，3:4 竖版全身立绘，精美`
   try {
     // AI 生成是服务端行为，产物即时落盘（若最终取消编辑会成为孤儿，
     // 由 audit:art 报告人工处置）；本地暂存的待上传文件随之作废
@@ -327,7 +327,7 @@ function removePortrait(): void {
 </script>
 
 <template>
-  <Modal :title="librarian ? `编辑司书 · ${librarian.name}` : `新建司书 · ${roman}`" wide @close="emit('close')">
+  <Modal :title="librarian ? `编辑馆员 · ${librarian.name}` : `新建馆员 · ${roman}`" wide @close="emit('close')">
     <div class="grid">
       <label>所属楼层</label>
       <select v-model="form.floorId" :disabled="!!librarian">
@@ -342,7 +342,7 @@ function removePortrait(): void {
       <input v-model="form.title" placeholder="如：光芒照耀的历史层总管之页" />
       <label>稀有度</label>
       <select v-model="form.rarity">
-        <option value="">常规司书</option>
+        <option value="">常规馆员</option>
         <option v-for="r in RARITIES" :key="r" :value="r">{{ r }} · 附加单位</option>
       </select>
       <template v-if="form.rarity">
@@ -422,7 +422,7 @@ function removePortrait(): void {
         <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display: none" @change="onFilePicked" />
       </div>
       <div class="art__note">
-        <p class="hint">最多 1 张 · 建议 3:4 高清全身立绘。上传/AI 生成后拖动裁剪框，选择一部分作为「预览立绘」用于网页展示；完整立绘在详情页展示。立绘与裁剪图在点击「保存司书」时才会上传。</p>
+        <p class="hint">最多 1 张 · 建议 3:4 高清全身立绘。上传/AI 生成后拖动裁剪框，选择一部分作为「预览立绘」用于网页展示；完整立绘在详情页展示。立绘与裁剪图在点击「保存馆员」时才会上传。</p>
         <a v-if="portraitSrc" class="art__full" :href="portraitSrc" target="_blank" rel="noopener">查看完整立绘</a>
       </div>
     </div>
@@ -444,7 +444,7 @@ function removePortrait(): void {
       <span v-if="saveError" class="error">{{ saveError }}</span>
       <button type="button" class="btn btn--ghost" @click="emit('close')">取消</button>
     <button type="button" class="btn btn--primary" :disabled="saving || submitting" @click="submit">
-      {{ saving || submitting ? '保存中…' : '保存司书' }}
+      {{ saving || submitting ? '保存中…' : '保存馆员' }}
       </button>
     </template>
   </Modal>

@@ -77,9 +77,26 @@ export interface ResistSet {
   chaos: ResistProfile
 }
 
+export interface DiceSpecial {
+  /** 特殊骰子词条名（对应术语词典「特殊骰子」分区的词条名，已去参数位）。 */
+  name: string
+  /** 参数值（仅 hasParam 词条有意义，如「多重攻击」×3）。空串 = 未填。 */
+  param: string
+}
+
 export interface Dice {
   baseType: string
+  /**
+   * @deprecated 单特殊骰子（旧字段）。读一律走 `diceSpecials()`：
+   * 老数据只有它时会被折成单元素数组，之后由编辑器写进 `specials`。
+   */
   specialType: string
+  /**
+   * 特殊骰子列表（2026-12 QOL #17）：一颗骰子至多 2 个特殊类型
+   * （如「不可摧毁 + 重复投掷」），强行归一会砍掉已有属性。
+   * 缺省 = 无；老数据由 `normalizeDice` 从 `specialType` 折进来。
+   */
+  specials?: DiceSpecial[]
   rangeMin?: number
   rangeMax?: number
   /** 命中时效果列表（每颗骰子至多 3 条）。 */
@@ -172,7 +189,7 @@ export interface AnomalyPage {
   name: string
   cost: string
   effect: string
-  /** ▪️ 特殊机制（0~n 条）：与司书 Mechanism 同构，机制名纳入实体私人词典参与渲染。 */
+  /** ▪️ 特殊机制（0~n 条）：与馆员 Mechanism 同构，机制名纳入实体私人词典参与渲染。 */
   mechanisms: Mechanism[]
   /**
    * ▪️ 二级卡牌（0~n 张）：由本页效果产生的附加卡牌（如蕾蒂希娅「礼物」、沉默乐团「返始咏叹调」）。
@@ -336,7 +353,7 @@ export interface LibrarianSystemData {
   elite?: number
 }
 
-/** 多形态司书的最大形态数。 */
+/** 多形态馆员的最大形态数。 */
 export const MAX_FORMS = 4
 
 /** 单个形态：形态名 + 该形态独立的基础数值 + 该形态独立的卡组（含特殊栏/额外栏）。 */
@@ -490,6 +507,42 @@ export function diceEffects(d: Dice): string[] {
   return Array.isArray(d.effects) ? d.effects : d.effect ? [d.effect] : []
 }
 
+/** 一颗骰子最多容纳的特殊骰子数（不可摧毁 + 重复投掷 这类叠加需要）。 */
+export const DICE_SPECIAL_MAX = 2
+
+/** 特殊骰子词条的参数位后缀：`多重攻击 X次` → `多重攻击`。 */
+export const DICE_PARAM_SUFFIX = /\s*X(层|点|次|颗|滴|回合|级|张|时|年|月|日)\s*$/
+
+/**
+ * 骰子的特殊骰子列表（唯一读口径）。
+ * `specials` 有值直接用；否则把旧 `specialType` 折成单元素（老数据零迁移）。
+ * 过滤掉空名与非法项，参数一律转成 trim 后的字符串。
+ * 名字一律去参数位后缀（`多重攻击 X次` → `多重攻击`）—— 存进来的可能是词典原名，
+ * 显示与查表都按去后缀的名字走（2026-12 QOL #17 修「多重攻击 X次x2」）。
+ */
+export function diceSpecials(d: Dice): DiceSpecial[] {
+  if (Array.isArray(d.specials) && d.specials.length) {
+    const out: DiceSpecial[] = []
+    for (const sp of d.specials) {
+      const raw = typeof sp?.name === 'string' ? sp.name.trim() : ''
+      const name = raw.replace(DICE_PARAM_SUFFIX, '').trim()
+      if (!name) continue
+      out.push({ name, param: sp?.param == null ? '' : String(sp.param).trim() })
+      if (out.length >= DICE_SPECIAL_MAX) break
+    }
+    return out
+  }
+  const legacy = typeof d.specialType === 'string' ? d.specialType.trim().replace(DICE_PARAM_SUFFIX, '').trim() : ''
+  return legacy ? [{ name: legacy, param: '' }] : []
+}
+
+/** 特殊骰子的显示文本：`多重攻击×3` / `不可摧毁`（无参数时只出名字）。 */
+export function diceSpecialLabel(sp: DiceSpecial): string {
+  const name = sp?.name?.trim() ?? ''
+  const param = sp?.param == null ? '' : String(sp.param).trim()
+  return name && param ? `${name}×${param}` : name
+}
+
 /** 骰子数值标签（"min-max"）；兼容旧 `range` 字符串。 */
 export function diceRangeLabel(d: Dice): string {
   const mn = Number(d.rangeMin)
@@ -515,6 +568,21 @@ export function normalizeDice(d: Dice): void {
     }
   }
   delete d.range
+  // 特殊骰子：老数据只有 `specialType` 时折进 `specials`（单一读口径 diceSpecials）。
+  // 已经是数组就只做规范化（去空名、截到上限），不覆盖用户写下的内容。
+  // 规范化后全空（例如只写了空名）时回落 legacy —— 宁可少一个字段也不丢用户数据。
+  // 落库名字一律去参数位后缀：`多重攻击 X次` → `多重攻击`（显示是 `多重攻击×3`）。
+  const legacy = typeof d.specialType === 'string' ? d.specialType.trim().replace(DICE_PARAM_SUFFIX, '').trim() : ''
+  if (Array.isArray(d.specials) && d.specials.length) {
+    const cleaned = diceSpecials({ ...d, specialType: '' })
+    if (cleaned.length) d.specials = cleaned
+    else if (legacy) d.specials = [{ name: legacy, param: '' }]
+    else delete d.specials
+  } else if (legacy) {
+    d.specials = [{ name: legacy, param: '' }]
+  } else {
+    delete d.specials
+  }
 }
 
 /** 归一化战斗卡牌：把旧 `【望】：a | b | c` 单条字符串迁移进 `hope` 字段，并从效果列表移除。 */
@@ -952,7 +1020,7 @@ export interface BattleSystemInfo {
   keepHand: boolean
   /** 额外卡牌区描述（如 LOB 的 EGO 栏）；缺省表示未录入。 */
   extraDeckZone?: string
-  /** 队伍容量（单场接待的常规上阵人数）。 */
+  /** 队伍容量（单场剧目的常规上阵人数）。 */
   teamCapacity?: string
   /** 卡组区配置：编辑器/预览按此渲染（combat+special 为通用区，其余系统专属）。 */
   deckZones: DeckZoneInfo[]
@@ -986,7 +1054,7 @@ export type LibrarianRole =
   | 'internal'
   | 'director'
 
-/** 附加单位的稀有度前缀；'' 表示常规司书。 */
+/** 附加单位的稀有度前缀；'' 表示常规馆员。 */
 export type LibrarianRarity = '' | 'N' | 'R' | 'SR' | 'SSR' | 'RR' | 'UR'
 
 export const RARITIES: ReadonlyArray<Exclude<LibrarianRarity, ''>> = ['N', 'R', 'SR', 'SSR', 'RR', 'UR']
@@ -1007,7 +1075,7 @@ export interface Floor {
   artwork: string
   /** 楼层元素属性（1~3 个）：ELEMENT_TYPES 值；空槽 = ELEMENT_EMPTY。 */
   attributes: string[]
-  /** 最近编辑时间（ISO 字符串；楼层自身及所属司书/异常实体的增删改由后端盖章，排序不盖章）；'' = 从未编辑。 */
+  /** 最近编辑时间（ISO 字符串；楼层自身及所属馆员/异常实体的增删改由后端盖章，排序不盖章）；'' = 从未编辑。 */
   updatedAt: string
 }
 
@@ -1031,11 +1099,11 @@ export interface Librarian {
   department: DepartmentId
   role: LibrarianRole
   floorId: number | null
-  /** 附加单位稀有度前缀（'' = 常规司书）。 */
+  /** 附加单位稀有度前缀（'' = 常规馆员）。 */
   rarity: string
   /** 星级（0/缺省 = 未评级；1~LIBRARIAN_STAR_MAX = 星数）。 */
   stars?: number
-  /** 附加单位所属的正式司书 ID；null/缺省 = 尚未绑定宿主；ANOMALY_HOST_ID = 异常实体宿主。 */
+  /** 附加单位所属的正式馆员 ID；null/缺省 = 尚未绑定宿主；ANOMALY_HOST_ID = 异常实体宿主。 */
   hostLibrarianId?: number | null
   /** 立绘异形适配开关：1 = 启用异形适配（默认），0 = 原版强行适配（contain）。 */
   portraitAdapt?: number
@@ -1065,7 +1133,7 @@ export interface CorePage {
 
 /**
  * 附加单位「宿主 = 异常实体」的哨兵值。hostLibrarianId 为 null = 未绑定、
- * 正整数 = 具体司书宿主、本常量 = 笼统的「异常实体」宿主（情感书页/EGO 卡变出来的单位，
+ * 正整数 = 具体馆员宿主、本常量 = 笼统的「异常实体」宿主（情感书页/EGO 卡变出来的单位，
  * 不指向某个具体异常实体）。真实 librarian 主键恒为正整数，永不冲突。
  */
 export const ANOMALY_HOST_ID = -1
@@ -1808,7 +1876,7 @@ export const BATTLE_SYSTEMS: Record<BattleSystemId, BattleSystemInfo> = {
       { key: 'special', label: '特殊卡牌' },
     ],
     floorTabs: [
-      { key: 'librarians', label: '司书列表', icon: '📖' },
+      { key: 'librarians', label: '馆员列表', icon: '📖' },
       { key: 'extras', label: '附加单位', icon: '⭐' },
     ],
     cardPrefixes: ['V.', 'GX.', 'EX.', 'DEF.'],
@@ -1857,7 +1925,7 @@ export const BATTLE_SYSTEMS: Record<BattleSystemId, BattleSystemInfo> = {
       { key: 'ego', label: 'EGO 卡牌', hint: '仅 LOB 系统使用；情感等级达到Ⅲ/Ⅳ/Ⅴ级时从中抽取' },
     ],
     floorTabs: [
-      { key: 'librarians', label: '司书列表', icon: '📖' },
+      { key: 'librarians', label: '馆员列表', icon: '📖' },
       { key: 'extras', label: '附加单位', icon: '⭐' },
       { key: 'abnormalEntities', label: '情感书页', icon: '📙', hint: 'LOB 专属：异常实体 = 名称 + 1~9 张情感书页 + EGO卡牌' },
     ],
@@ -1911,7 +1979,7 @@ export const BATTLE_SYSTEMS: Record<BattleSystemId, BattleSystemInfo> = {
       { key: 'energy', label: '能量卡牌', hint: 'PKM 宝可梦的能量区：携带奇迹能量的能量卡牌' },
     ],
     floorTabs: [
-      { key: 'librarians', label: '司书列表', icon: '📖' },
+      { key: 'librarians', label: '馆员列表', icon: '📖' },
       { key: 'extras', label: '附加单位', icon: '⭐' },
       { key: 'reserved', label: '预留', icon: '🗃', hint: '该系统的专属子模块将在后续版本补充' },
     ],
@@ -1978,7 +2046,7 @@ export const BATTLE_SYSTEMS: Record<BattleSystemId, BattleSystemInfo> = {
       { key: 'modules', label: '模组卡牌', hint: 'RHD 专属模组区，定位同 LOB 的 EGO 栏' },
     ],
     floorTabs: [
-      { key: 'librarians', label: '司书列表', icon: '📖' },
+      { key: 'librarians', label: '馆员列表', icon: '📖' },
       { key: 'extras', label: '附加单位', icon: '⭐' },
       { key: 'reserved', label: '预留', icon: '🗃', hint: '该系统的专属子模块将在后续版本补充' },
     ],

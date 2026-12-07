@@ -117,7 +117,7 @@ async function saveFloor(payload: Record<string, unknown>): Promise<void> {
   } catch (reason) { error.value = reason instanceof Error ? reason.message : String(reason) } finally { saving.value = false }
 }
 async function removeFloor(floor: Floor): Promise<void> {
-  if (!window.confirm(`确定删除楼层「${floor.code || floorName(floor)}」吗？所属司书和异常实体会保留为未分配。`)) return
+  if (!window.confirm(`确定删除楼层「${floor.code || floorName(floor)}」吗？所属馆员和异常实体会保留为未分配。`)) return
   try { await api.remove('floors', floor.id); showToast('楼层已删除'); await load() } catch (reason) { error.value = reason instanceof Error ? reason.message : String(reason) }
 }
 
@@ -132,7 +132,7 @@ async function saveLibrarian(payload: Record<string, unknown>): Promise<void> {
       const order = payload.rarity ? extrasOf(floorId).length : regularOf(floorId).length
       await api.create('librarians', { ...payload, sortOrder: order })
     }
-    showToast(libModal.value.librarian ? '司书已保存' : '司书已创建')
+    showToast(libModal.value.librarian ? '馆员已保存' : '馆员已创建')
     libModal.value = { open: false, librarian: null, floorId: null, rarity: '' }
     await load()
   } catch (reason) { error.value = reason instanceof Error ? reason.message : String(reason) } finally { saving.value = false }
@@ -224,7 +224,7 @@ onMounted(load)
 <template>
   <div class="molten-page molten-floors">
     <header class="floor-title">
-      <div><span>CANTILEVERED STRATA · SUBMODULES</span><h2>楼层与司书</h2><p>正式编制、附属核心与异常档案共用同一座塔楼。</p></div>
+      <div><span>CANTILEVERED STRATA · SUBMODULES</span><h2>楼层与馆员</h2><p>正式编制、附属核心与异常档案共用同一座塔楼。</p></div>
       <div class="title-actions"><button type="button" :class="{ active: reorderMode }" @click="reorderMode = !reorderMode">{{ reorderMode ? '完成排序' : '调整排序' }}</button><button type="button" class="primary" @click="openFloorCreate">＋ 新建楼层</button></div>
     </header>
     <p v-if="error" class="molten-error">{{ error }}</p>
@@ -249,7 +249,7 @@ onMounted(load)
             @drop.prevent="onFloorDrop(floor.id)"
           >
             <img v-if="floor.artwork" :src="floor.artwork" alt="" /><span class="stratum-shade"></span>
-            <span class="stratum-code">{{ floor.code || '—' }}</span><span class="stratum-name">{{ floorName(floor) }}</span><span class="stratum-theme">{{ floor.theme }}{{ floorAttrs(floor).length ? ' · ' + floorAttrs(floor).join(' · ') : '' }}</span><span class="stratum-count"><b>{{ regularOf(floor.id).length }}</b> 人</span><span class="stratum-mark">{{ floor.id === selectedFloorId ? '当前接待层' : '进入楼层' }}</span>
+            <span class="stratum-code">{{ floor.code || '—' }}</span><span class="stratum-name">{{ floorName(floor) }}</span><span class="stratum-theme">{{ floor.theme }}{{ floorAttrs(floor).length ? ' · ' + floorAttrs(floor).join(' · ') : '' }}</span><span class="stratum-count"><b>{{ regularOf(floor.id).length }}</b> 人</span><span class="stratum-mark">{{ floor.id === selectedFloorId ? '当前剧目层' : '进入楼层' }}</span>
           </button>
         </div>
         <div class="tower-base"><span>LIBRARY FOUNDATION</span><div class="tower-sort"><button type="button" :disabled="!canMoveFloorUp" title="上移当前楼层" aria-label="上移当前楼层" @click="moveFloor(1)">▲</button><button type="button" :disabled="!canMoveFloorDown" title="下移当前楼层" aria-label="下移当前楼层" @click="moveFloor(-1)">▼</button></div><b>图书馆基座 · {{ floors.length }} 层</b></div>
@@ -264,13 +264,13 @@ onMounted(load)
         </header>
         <div class="detail-status">
           <div class="detail-tabs" role="tablist" aria-label="楼层编制类型">
-            <button v-for="tab in ([['librarians', '司书列表'], ['extras', '附加单位'], ['anomalies', '异常实体']] as const)" :key="tab[0]" type="button" role="tab" :aria-selected="activeTab === tab[0]" :class="{ active: activeTab === tab[0] }" @click="activeTab = tab[0]">{{ tab[1] }} <b>{{ countOf(currentFloor.id, tab[0]) }}</b></button>
+            <button v-for="tab in ([['librarians', '馆员列表'], ['extras', '附加单位'], ['anomalies', '异常实体']] as const)" :key="tab[0]" type="button" role="tab" :aria-selected="activeTab === tab[0]" :class="{ active: activeTab === tab[0] }" @click="activeTab = tab[0]">{{ tab[1] }} <b>{{ countOf(currentFloor.id, tab[0]) }}</b></button>
           </div>
-          <span>{{ reorderMode ? '拖动楼层或司书卡调整顺序' : activeTab === 'extras' ? '真实宿主关系 / 可留空' : activeTab === 'anomalies' ? '异常档案 / 完整索引' : '正式核心书页编制' }}</span>
+          <span>{{ reorderMode ? '拖动楼层或馆员卡调整顺序' : activeTab === 'extras' ? '真实宿主关系 / 可留空' : activeTab === 'anomalies' ? '异常档案 / 完整索引' : '正式核心书页编制' }}</span>
         </div>
 
         <template v-if="activeTab === 'librarians'">
-          <div class="roster-heading"><div><span>CORE PAGE ASSIGNMENT</span><h3>正式核心书页编制</h3></div><button type="button" @click="openLibCreate(currentFloor.id)">＋ 添加司书 <b>{{ currentRegular.length }}</b></button></div>
+          <div class="roster-heading"><div><span>CORE PAGE ASSIGNMENT</span><h3>正式核心书页编制</h3></div><button type="button" @click="openLibCreate(currentFloor.id)">＋ 添加馆员 <b>{{ currentRegular.length }}</b></button></div>
           <LibrarianGrid :librarians="currentRegular" :roman-map="romanMap" :reorder-mode="reorderMode" @edit="openLibEdit" @preview="openPreview" @remove="removeLibrarian" @reorder="reorderLibrarians" />
         </template>
         <Attachments v-else-if="activeTab === 'extras'" :regular="currentRegular" :extras="currentExtras" :roman-map="romanMap" :saving-host-id="savingHostId" @create="openLibCreate(currentFloor.id, 'RR')" @edit="openLibEdit" @preview="openPreview" @remove="removeLibrarian" @host-change="changeHost" />
@@ -281,7 +281,7 @@ onMounted(load)
     <div v-else class="floor-loading">尚无楼层，请先新建楼层。</div>
 
     <section v-if="orphanLibs.length" class="orphan-roster">
-      <header><div><span>UNASSIGNED CORE PAGES</span><h2>未分配楼层</h2></div><button type="button" @click="openLibCreate(null)">＋ 添加司书</button></header>
+      <header><div><span>UNASSIGNED CORE PAGES</span><h2>未分配楼层</h2></div><button type="button" @click="openLibCreate(null)">＋ 添加馆员</button></header>
       <LibrarianGrid :librarians="orphanLibs" :roman-map="romanMap" empty-text="暂无未分配单位" @edit="openLibEdit" @preview="openPreview" @remove="removeLibrarian" />
     </section>
 

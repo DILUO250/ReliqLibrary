@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { BattleCard } from '@rtl/shared'
-import { diceEffects, diceRangeLabel, pkmTypeColor, parseCardZones } from '@rtl/shared'
+import { diceEffects, diceRangeLabel, diceSpecials, pkmTypeColor, parseCardZones } from '@rtl/shared'
 import RenderedText from '../terms/RenderedText.vue'
 import SpecialZone from '@/app/pages/utility/turris/card/SpecialZone.vue'
+import DiceSpecialTag from '@/app/pages/utility/turris/terms/DiceSpecialTag.vue'
 import { refPalette } from '@/app/pages/utility/turris/card/refPalette'
 import { formatToCss, readableColor } from '@/features/turris/terms/format'
+import { useSpecialDiceMap } from '@/features/turris/terms/useSpecialDice'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
 
 const props = withDefaults(defineProps<{
@@ -136,6 +138,10 @@ const flavorSplit = computed(() => extractFlavorEffects(zoneParse.value.rest))
 const displayEffects = computed(() => flavorSplit.value.rules)
 const hasEffects = computed(() => displayEffects.value.some((e) => e.trim()))
 const hasFlavors = computed(() => flavorSplit.value.flavors.length > 0)
+
+// 特殊骰子：颜色/下划线取词典「特殊骰子」分区（QOL #17），一颗骰子可挂多个。
+const specialDiceMap = useSpecialDiceMap()
+const diceSpecialList = (index: number) => diceSpecials(props.card.dice[index] ?? { baseType: '', specialType: '', effects: [] })
 </script>
 
 <template>
@@ -205,7 +211,13 @@ const hasFlavors = computed(() => flavorSplit.value.flavors.length > 0)
           <div v-for="(d, i) in card.dice" :key="i" class="dice-item">
             <div class="dice-row">
               <span class="dice-base">{{ d.baseType }}</span>
-              <span v-if="d.specialType" class="dice-special">{{ d.specialType }}</span>
+              <DiceSpecialTag
+                v-for="(sp, si) in diceSpecialList(i)"
+                :key="si"
+                :special="sp"
+                :map="specialDiceMap"
+                :on-light="isLight"
+              />
               <span v-if="diceRangeLabel(d)" class="dice-range">{{ diceRangeLabel(d) }}</span>
             </div>
             <div v-if="diceEffects(d).length" class="dice-effects">
@@ -434,10 +446,10 @@ const hasFlavors = computed(() => flavorSplit.value.flavors.length > 0)
   font-weight: 700;
   color: var(--c-ink);
 }
-.dice-special {
-  color: var(--c-dice-special);
-  text-decoration: underline;
-  text-decoration-style: dotted;
+/* 特殊骰子的颜色/下划线改由 DiceSpecialTag 取词典格式（QOL #17），
+   这里只管间距 —— 多个特殊骰子并排时用 flex gap，不再靠 margin。 */
+.dice-row > .dice-special + .dice-special {
+  margin-left: 4px;
 }
 .dice-range {
   font-family: var(--font-display);

@@ -11,7 +11,7 @@ const meta = {
   armarium: {
     zh: MODULE_LABELS.armarium,
     latin: 'Armarium Absconditorum',
-    desc: '研究司书 · 专注于对馆藏书籍进行深度解析与知识挖掘。',
+    desc: '研究馆员 · 专注于对馆藏书籍进行深度解析与知识挖掘。',
     tabs: [
       { to: '/armarium', label: '总览' },
       { to: '/armarium/librarians', label: '书库管理员' },
@@ -23,7 +23,7 @@ const meta = {
   turris: {
     zh: MODULE_LABELS.turris,
     latin: 'Turris Librorum Adventantium',
-    desc: '战斗司书 · 驻守图书馆最前线，迎击挑战者与入侵者。',
+    desc: '战斗馆员 · 驻守图书馆最前线，迎击挑战者与入侵者。',
     tabs: [
       { to: '/turris', label: '总览' },
       { to: '/turris/floors', label: '楼层' },
@@ -35,7 +35,7 @@ const meta = {
   collegium: {
     zh: MODULE_LABELS.collegium,
     latin: 'Collegium Quaerendorum Librorum',
-    desc: '探索司书 · 主动深入外界与底层，侦测并收集流散的情报、知识碎片与潜在威胁。',
+    desc: '探索馆员 · 主动深入外界与底层，侦测并收集流散的情报、知识碎片与潜在威胁。',
     tabs: [
       { to: '/collegium', label: '总览' },
       { to: '/collegium/explorers', label: '求索者与墨工' },

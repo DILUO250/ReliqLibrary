@@ -1,5 +1,5 @@
 /**
- * 私人词典（司书/异常实体自带的机制名）→ 渲染器可用的 PrivateTerm。
+ * 私人词典（馆员/异常实体自带的机制名）→ 渲染器可用的 PrivateTerm。
  *
  * 私人词条与通用词条的区别：它们不落 `term_entries`，只存在于 sheet JSON
  * （`librarians.sheet.mechanisms` / `anomaly_entities.sheet.pages[].mechanisms` / `systemData.mind`）。
@@ -68,7 +68,7 @@ export function privateTermFromMind(mind: PrivateMindLike | null | undefined): P
   }
 }
 
-/** 私人词库来源（司书/实体 sheet）。 */
+/** 私人词库来源（馆员/实体 sheet）。 */
 export interface PrivateTermSource {
   /** 形态列表（多形态 QOL #7：机制已下沉到形态）。 */
   forms?: ReadonlyArray<{ mechanisms?: readonly PrivateMechanismLike[] | null }> | null

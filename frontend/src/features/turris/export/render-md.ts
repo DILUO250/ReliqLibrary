@@ -67,6 +67,7 @@ function cardLines(card: DocCard): string[] {
   const bits = [card.cost, card.type].filter(Boolean).join(' · ')
   const lines: string[] = ['', `**${card.badge} ${card.name}**${bits ? `　${bits}` : ''}`]
   if (card.tags.length) lines.push('', card.tags.map((t) => `\`${t}\``).join(' '))
+  if (card.hope) lines.push('', `**【望】** 上限 ${card.hope.count} ｜ 消耗 ${card.hope.cost} ｜ 效果 ${card.hope.effect}`)
   if (card.effects.length) {
     if (!card.tags.length) lines.push('')
     for (const eff of card.effects) {
@@ -75,16 +76,11 @@ function cardLines(card: DocCard): string[] {
   }
   if (card.dice.length) {
     lines.push('')
-    for (const dice of card.dice) {
-      const m = /^(\D+?)\s*(\d+\s*-\s*\d+|\d+)\s*(.*)$/.exec(dice)
-      if (m) {
-        const label = (m[1] ?? '').trim()
-        const range = (m[2] ?? '').replace(/\s+/g, '')
-        const rest = m[3] ?? ''
-        lines.push(`- **${label}${range ? ` ${range}` : ''}**${rest ? `　${rest}` : ''}`)
-      } else {
-        lines.push(`- ${dice}`)
-      }
+    for (const die of card.dice) {
+      // 结构化读取（QOL #17）：不再用正则反解字符串 —— 特殊骰子带 `×3` 会被误认成点数。
+      const typeStr = [die.base, ...die.specials].filter(Boolean).join(' ')
+      const label = [typeStr, die.range].filter(Boolean).join(' ')
+      lines.push(`- **${label || '骰子'}**${die.effects ? `　${die.effects}` : ''}`)
     }
   }
   lines.push(...flavorBlock(card.flavors))
@@ -116,7 +112,7 @@ export function renderPage(page: DocPage, headingLevel: number): string[] {
   return out
 }
 
-/** 司书 → Markdown。 */
+/** 馆员 → Markdown。 */
 export function renderLibDocMarkdown(doc: LibDoc, opts: { headingLevel?: number } = {}): string {
   const hl = Math.max(1, Math.min(5, opts.headingLevel ?? 2))
   const out: string[] = []

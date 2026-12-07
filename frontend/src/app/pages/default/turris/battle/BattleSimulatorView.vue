@@ -34,7 +34,7 @@ const entering = ref(false)
 
 const byId = computed(() => new Map(ready.value.map((r) => [r.id, r])))
 
-/* ---------- 分组与排序（楼层 sortOrder → 司书 sortOrder） ---------- */
+/* ---------- 分组与排序（楼层 sortOrder → 馆员 sortOrder） ---------- */
 const groups = computed<FloorGroup[]>(() => {
   const floorOrder = new Map<number, number>()
   for (const f of floorMap.value.values()) floorOrder.set(f.id, f.sortOrder)
@@ -69,7 +69,7 @@ function onPick(id: number): void {
     pinned.value = true
     return
   }
-  // 再点一次已选中的司书 = 撤销
+  // 再点一次已选中的馆员 = 撤销
   if (allyPick.value === id) {
     allyPick.value = null
     activeSlot.value = 'ally'
@@ -218,7 +218,7 @@ const enemyObj = computed(() => (enemyPick.value != null ? byId.value.get(enemyP
 
     <!-- 加载中 -->
     <div v-if="loading" class="loading">
-      <div class="loading-text">正在调取迎书楼司书名册…</div>
+      <div class="loading-text">正在调取迎书楼馆员名册…</div>
     </div>
 
     <!-- 加载失败 -->
@@ -227,9 +227,9 @@ const enemyObj = computed(() => (enemyPick.value != null ? byId.value.get(enemyP
       <button class="btn" @click="load">重试</button>
     </div>
 
-    <!-- 无可出战司书 -->
+    <!-- 无可出战馆员 -->
     <div v-else-if="ready.length === 0" class="loading">
-      <div class="loading-text">当前没有可出战的迎书楼司书（需要常规司书 + 立绘 + 至少 1 张战斗卡）</div>
+      <div class="loading-text">当前没有可出战的迎书楼馆员（需要常规馆员 + 立绘 + 至少 1 张战斗卡）</div>
       <button class="btn" @click="onBack">返回迎书楼</button>
     </div>
 
@@ -267,7 +267,7 @@ const enemyObj = computed(() => (enemyPick.value != null ? byId.value.get(enemyP
     <Transition name="enter">
       <div v-if="entering" class="enter-veil">
         <div class="enter-word">RECEPTIO</div>
-        <div class="enter-sub">接待 开 始</div>
+        <div class="enter-sub">剧目 开 始</div>
       </div>
     </Transition>
   </div>

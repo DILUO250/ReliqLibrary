@@ -1,7 +1,7 @@
 /**
  * 迎书楼（turris）素材审计模块。
  *
- * 管 `art/turris/` 这一棵树：司书立绘、缩略图、楼层背景、战斗系统机制图，
+ * 管 `art/turris/` 这一棵树：馆员立绘、缩略图、楼层背景、战斗系统机制图，
  * 以及纯粹由前端常量引用的 UI 贴图（属性/星级/稀有度/卡组图标）。
  *
  * 与藏书阁（armarium）严格分家：PVZ 之类的项目资产约定一律不进这个文件。
@@ -28,7 +28,7 @@ const TURRIS_CODE_REFS: CodeRefRule[] = [
   },
   {
     match: (rel) => rel.startsWith('turris/deck_icons/'),
-    reason: '司书卡组图标（deck1~deckN）',
+    reason: '馆员卡组图标（deck1~deckN）',
     source: 'repentance/turris/components/LibrarianGrid.vue → DECK_ICONS',
   },
   {
@@ -58,7 +58,7 @@ function suggestTurris(rel: string): Suggestion {
   if (rel.startsWith(PORTRAITS)) {
     return {
       action: '建议入回收站',
-      reason: '未被任何司书引用：上传后被替换、或选了图但没保存（延迟上传通道的残留）',
+      reason: '未被任何馆员引用：上传后被替换、或选了图但没保存（延迟上传通道的残留）',
     }
   }
   if (rel.startsWith(PREVIEWS)) {

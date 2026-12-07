@@ -9,7 +9,7 @@ const execFileP = promisify(execFile)
 
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif'])
 
-// 迎书楼用户素材目录：司书全图 / 司书缩略图 / 楼层背景图，各自独立存放（对齐 features/ 分模块逻辑）
+// 迎书楼用户素材目录：馆员全图 / 馆员缩略图 / 楼层背景图，各自独立存放（对齐 features/ 分模块逻辑）
 const TURRIS_DIRS = {
   portrait: 'librarian-portraits',
   preview: 'librarian-previews',
@@ -62,7 +62,7 @@ function runArk(args: string[]): Promise<string> {
 }
 
 export async function registerTurrisArtRoutes(app: FastifyInstance): Promise<void> {
-  // 迎书楼素材上传：kind=portrait(司书全图) | preview(司书缩略图) | floor(楼层背景)
+  // 迎书楼素材上传：kind=portrait(馆员全图) | preview(馆员缩略图) | floor(楼层背景)
   app.post('/api/turris/upload', async (req, reply) => {
     const kind = ((req.query as { kind?: string }).kind ?? '') as UploadKind
     if (!(kind in TURRIS_DIRS)) {
@@ -91,7 +91,7 @@ export async function registerTurrisArtRoutes(app: FastifyInstance): Promise<voi
     return reply.code(400).send({ error: 'no file uploaded' })
   })
 
-  // AI 生成图：arkcli 产出按 kind 落入对应素材目录（portrait=司书全图, floor=楼层背景）
+  // AI 生成图：arkcli 产出按 kind 落入对应素材目录（portrait=馆员全图, floor=楼层背景）
   app.post('/api/turris/art/generate', async (req, reply) => {
     const kind = ((req.query as { kind?: string }).kind ?? 'portrait') as UploadKind
     if (!(kind in TURRIS_DIRS)) {

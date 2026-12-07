@@ -1,5 +1,5 @@
 /**
- * 一次性迁移：司书正文里的旧风味引注 `‘…’` → 三重单引号 `'''…'''`。
+ * 一次性迁移：馆员正文里的旧风味引注 `‘…’` → 三重单引号 `'''…'''`。
  *
  * 默认 dry-run（只统计、出清单、不写库）：
  *   npm run migrate:flavor
@@ -251,7 +251,7 @@ async function main(): Promise<void> {
     `模式：${APPLY ? '已写库' : 'dry-run（未写库）'}`,
     '',
     `- 扫描区域（被动能力 / 特殊机制 / 卡牌效果）：**${areasScanned}** 段`,
-    `- 变更司书：**${changes.length}** 名`,
+    `- 变更馆员：**${changes.length}** 名`,
     `- 合并风味块：**${blockTotal}** 个（覆盖 **${lineTotal}** 行原文）`,
     `- 句内单引号（未迁移，待人工确认）：**${outOfScope.length}** 处`,
     '',
@@ -268,7 +268,7 @@ async function main(): Promise<void> {
     md.push('---', '')
   }
   if (outOfScope.length) {
-    md.push('## 未迁移：句内 / 范围外单引号', '', '| 司书 | 位置 | 片段 |', '|---|---|---|')
+    md.push('## 未迁移：句内 / 范围外单引号', '', '| 馆员 | 位置 | 片段 |', '|---|---|---|')
     for (const hit of outOfScope) md.push(`| #${hit.id} ${hit.name} | ${hit.where} | ${hit.snippet.replace(/\|/g, '\\|')} |`)
     md.push('')
   }
@@ -300,7 +300,7 @@ async function main(): Promise<void> {
     'utf8',
   )
 
-  console.log(`扫描区域 ${areasScanned} 段；变更司书 ${changes.length} 名；风味块 ${blockTotal} 个（${lineTotal} 行）`)
+  console.log(`扫描区域 ${areasScanned} 段；变更馆员 ${changes.length} 名；风味块 ${blockTotal} 个（${lineTotal} 行）`)
   console.log(`句内/范围外单引号 ${outOfScope.length} 处（未迁移，见清单）`)
   console.log(`清单 → ${reviewPath}`)
   console.log(`报告 → ${reportPath}`)

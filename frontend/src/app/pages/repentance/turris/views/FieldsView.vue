@@ -60,11 +60,11 @@ async function saveEdit(f: FieldInfo): Promise<void> {
 
 const GROUP_ORDER = ['FUN', 'SORT', 'CCTV', 'CT', 'KV']
 const GROUP_NOTE: Record<string, string> = {
-  FUN: '决定司书是谁、带着什么来',
+  FUN: '决定馆员是谁、带着什么来',
   SORT: '给核心书页与技能组定性分类',
   CCTV: '棋局可能性：同一步棋的不同走向与升变',
   CT: '核心书页系统：EGO / 扭曲 / 心',
-  KV: '神明对司书的诠释',
+  KV: '神明对馆员的诠释',
 }
 
 const query = defineModel<string>('query', { default: '' })

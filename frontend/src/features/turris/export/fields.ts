@@ -6,7 +6,7 @@
  * 分组标题用代号（FUN / SORT / CCTV / CT / KV），与文档一致。
  */
 import type { FieldSeed } from '@rtl/shared'
-import { formatMultiline, s } from './md'
+import { formatMultiline, s, splitFlavor } from './md'
 import { esc, renderCollectionHtml } from './render-html'
 
 export interface FieldDocOptions {
@@ -39,8 +39,8 @@ export function groupFields(fields: readonly FieldSeed[]): Array<[string, FieldS
 function renderFieldMd(lines: string[], field: FieldSeed): void {
   const name = s(field.name) || s(field.key) || '未命名字段'
   lines.push('', `${name} ::`, '')
-  const summary = formatMultiline(s(field.summary))
-  const rule = formatMultiline(s(field.rule))
+  const summary = formatMultiline(splitFlavor(s(field.summary)).body)
+  const rule = formatMultiline(splitFlavor(s(field.rule)).body)
   if (summary) lines.push(`> 简介：${summary}`, '')
   if (rule) lines.push(`> 规律：${rule}`, '')
   if (!summary && !rule) lines.push('> *(暂未填写简介与规律)*', '')
@@ -85,8 +85,8 @@ const GROUP_LABEL: Record<string, string> = {
 
 function fieldRowHtml(field: FieldSeed): string {
   const name = s(field.name) || s(field.key) || '未命名字段'
-  const summary = s(field.summary)
-  const rule = s(field.rule)
+  const summary = splitFlavor(s(field.summary)).body
+  const rule = splitFlavor(s(field.rule)).body
   const key = s(field.key)
   return `<div class="field-row">
 <div class="field-name">${esc(name)}<small>${esc(key)} :: 实例</small></div>

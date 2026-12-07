@@ -23,7 +23,7 @@
         - generic [ref=e18]:
           - paragraph [ref=e19]: TURRIS LIBRORUM ADVENTANTIUM / 03
           - heading "迎书楼 / 01" [level=1] [ref=e20]
-          - paragraph [ref=e21]: 战斗司书驻守最前线，以接待与试炼扩充馆藏。
+          - paragraph [ref=e21]: 战斗馆员驻守最前线，以剧目与试炼扩充馆藏。
         - generic "最坚硬的树干" [ref=e22]:
           - generic [ref=e23]:
             - strong [ref=e24]: 最坚硬的树干
@@ -891,7 +891,7 @@
                     - text: 一般
                   - generic [ref=e807]: 能力
                   - paragraph [ref=e809]:
-                    - generic [ref=e810]: 通过某种手段使得2名司书单位合二为一的机制； - 发起合体的司书被称作“主体”，另一名司书被称作“附体”； - 合体后的单位继承主体的被动能力与状态效果，额外获得附体的费用上限与战斗卡牌，默认情况下速度骰子+2，手牌上限+2，费用上限+3； - 部分合体单位获得额外被动能力与卡牌
+                    - generic [ref=e810]: 通过某种手段使得2名馆员单位合二为一的机制； - 发起合体的馆员被称作“主体”，另一名馆员被称作“附体”； - 合体后的单位继承主体的被动能力与状态效果，额外获得附体的费用上限与战斗卡牌，默认情况下速度骰子+2，手牌上限+2，费用上限+3； - 部分合体单位获得额外被动能力与卡牌
                   - button "编辑词条 合体" [ref=e811] [cursor=pointer]: 编辑
                 - article [ref=e812]:
                   - generic [ref=e813]: "353"

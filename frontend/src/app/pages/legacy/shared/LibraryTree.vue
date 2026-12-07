@@ -31,15 +31,15 @@ const zones: Zone[] = [
     to: '/director',
     zh: MODULE_LABELS.director,
     latin: 'Director Floor',
-    desc: '申瑟 · 白石庄园 · 内务司书 · 属兽',
-    stats: [{ key: 'librarians', label: '司书总数' }],
+    desc: '申瑟 · 白石庄园 · 内务馆员 · 属兽',
+    stats: [{ key: 'librarians', label: '馆员总数' }],
   },
   {
     id: 'trunk-left',
     to: '/turris',
     zh: MODULE_LABELS.turris,
     latin: 'Turris Librorum Adventantium',
-    desc: '战斗司书 · 以战养藏 · 楼层试炼',
+    desc: '战斗馆员 · 以战养藏 · 楼层试炼',
     stats: [
       { key: 'floors', label: '楼层' },
       { key: 'guests', label: '来宾' },
@@ -50,7 +50,7 @@ const zones: Zone[] = [
     to: '/armarium',
     zh: MODULE_LABELS.armarium,
     latin: 'Armarium Absconditorum',
-    desc: '研究司书 · SCL 协议 · 书库体系',
+    desc: '研究馆员 · SCL 协议 · 书库体系',
     stats: [
       { key: 'books', label: '馆藏' },
       { key: 'anomalies', label: '异常实体' },
@@ -63,7 +63,7 @@ const zones: Zone[] = [
     to: '/collegium',
     zh: MODULE_LABELS.collegium,
     latin: 'Collegium Quaerendorum Librorum',
-    desc: '探索司书 · 折射轨道 · 生木髓',
+    desc: '探索馆员 · 折射轨道 · 生木髓',
     stats: [
       { key: 'stations', label: '轨道站点' },
       { key: 'energyTotal', label: '生木髓总量' },

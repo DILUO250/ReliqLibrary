@@ -193,11 +193,28 @@ export function numBadge(i: number): string {
   return i >= 1 && i <= CIRCLED.length ? CIRCLED[i - 1]! : `(${i})`
 }
 
-const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
+const ROMAN_TABLE: ReadonlyArray<[number, string]> = [
+  [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'],
+  [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'],
+  [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I'],
+]
 
-/** 形态/书页序号：1→I。超过 10 回退阿拉伯数字。 */
+/**
+ * 形态/书页序号：1→I、11→XI、28→XXVIII。
+ * 之前只硬编码到 10，第 11 名开始掉成阿拉伯数字（`## 11`），而楼层单位动辄 20+。
+ */
 export function roman(n: number): string {
-  return ROMAN[n - 1] ?? String(n)
+  if (!Number.isFinite(n) || n < 1) return String(n)
+  if (n >= 4000) return String(n)
+  let rest = Math.floor(n)
+  let out = ''
+  for (const [value, symbol] of ROMAN_TABLE) {
+    while (rest >= value) {
+      out += symbol
+      rest -= value
+    }
+  }
+  return out
 }
 
 /** 文件名清洗：去掉 Windows 非法字符，压空白，限长 80。 */

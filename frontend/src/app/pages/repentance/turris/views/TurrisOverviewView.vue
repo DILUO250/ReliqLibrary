@@ -56,7 +56,7 @@ function enterFloor(f: Floor): void { void router.push({ path: '/turris/floors',
 
 // ---------------------------------------------------------------------------
 // 导出终端（2026-12 导出功能大更新）
-// 粒度与局部按钮一致：楼层 / 司书 / 术语 / 字段 / 全量。词典数据在点击时按需拉原始表，
+// 粒度与局部按钮一致：楼层 / 馆员 / 术语 / 字段 / 全量。词典数据在点击时按需拉原始表，
 // 不在首页加载里加负担；anomaly_entities 只用于楼层导出的清单摘要。
 // ---------------------------------------------------------------------------
 type ExportKind = 'all' | 'floors' | 'librarians' | 'terms' | 'fields'
@@ -122,8 +122,8 @@ async function runExport(kind: ExportKind): Promise<void> {
     }
     if (kind === 'librarians') {
       const files = buildLibrarianEntries(dataset, stamp)
-      downloadZip(`迎书楼司书_${slug}`, files)
-      showToast(`已导出 ${files.length / 2} 份司书档案（HTML + Markdown）`)
+      downloadZip(`迎书楼馆员_${slug}`, files)
+      showToast(`已导出 ${files.length / 2} 份馆员档案（HTML + Markdown）`)
       return
     }
     const files = buildFullEntries(dataset, stamp)
@@ -137,9 +137,9 @@ async function runExport(kind: ExportKind): Promise<void> {
 }
 
 const exportItems: ReadonlyArray<{ kind: ExportKind; title: string; sub: string; cta: string }> = [
-  { kind: 'all', title: '全量导出', sub: '楼层 + 司书 + 术语 + 字段，一个 zip', cta: 'ZIP' },
+  { kind: 'all', title: '全量导出', sub: '楼层 + 馆员 + 术语 + 字段，一个 zip', cta: 'ZIP' },
   { kind: 'floors', title: '全部楼层', sub: '每层一份（含本层单位与异常清单）', cta: 'ZIP' },
-  { kind: 'librarians', title: '全部司书', sub: '按楼层分目录，每位单位一份', cta: 'ZIP' },
+  { kind: 'librarians', title: '全部馆员', sub: '按楼层分目录，每位单位一份', cta: 'ZIP' },
   { kind: 'terms', title: '术语词典', sub: '可见分区 + 逐分区', cta: 'HTML+MD' },
   { kind: 'fields', title: '字段词典', sub: '五组公共字段', cta: 'HTML+MD' },
 ]
@@ -150,10 +150,10 @@ const exportItems: ReadonlyArray<{ kind: ExportKind; title: string; sub: string;
     <div v-if="error" class="molten-error">{{ error }}</div>
     <div class="overview__lead">
       <section class="molten-panel cycle-panel">
-        <div class="molten-heading"><div><h2>以战养藏</h2><p>EX BELLO LIBERI</p></div><span>● 接待体系待命</span></div>
+        <div class="molten-heading"><div><h2>以战养藏</h2><p>EX BELLO LIBERI</p></div><span>● 剧目体系待命</span></div>
         <p class="cycle-panel__intro">将每一个挑战图书馆的存在转化为新的书籍。馆藏再经加工提取为核心书页，使战斗与传承形成完整循环。</p>
         <div class="cycle-panel__seal">
-          <svg viewBox="0 0 280 220" role="img" aria-label="接待、胜利、成书、馆藏构成的三角循环">
+          <svg viewBox="0 0 280 220" role="img" aria-label="剧目、胜利、成书、馆藏构成的三角循环">
             <path class="seal-outer" d="M140 20 252 190H28Z"/><path class="seal-inner" d="M140 55 216 172H64Z"/>
             <circle cx="140" cy="20" r="3"/><circle cx="28" cy="190" r="3"/><circle cx="252" cy="190" r="3"/>
             <text x="140" y="125" class="seal-title">以战养藏</text><text x="140" y="147" class="seal-sub">EX BELLO LIBERI</text>
@@ -161,7 +161,7 @@ const exportItems: ReadonlyArray<{ kind: ExportKind; title: string; sub: string;
           </svg>
         </div>
         <div class="overview__stats">
-          <div><strong>{{ librarianCount }}<small>人</small></strong><span>迎书楼司书</span></div>
+          <div><strong>{{ librarianCount }}<small>人</small></strong><span>迎书楼馆员</span></div>
           <div><strong>{{ anomalyEntities.length }}<small>体</small></strong><span>异常实体</span></div>
           <div><strong>{{ floors.length }}<small>层</small></strong><span>战斗楼层</span></div>
         </div>
@@ -177,7 +177,7 @@ const exportItems: ReadonlyArray<{ kind: ExportKind; title: string; sub: string;
             <strong>{{ f.designation || f.name }}</strong>
             <span class="tower-floor__theme">{{ f.theme.replace(/[、，]/g, ' · ') || '主题待补' }}</span>
             <span class="tower-floor__system">{{ f.battleSystem.toUpperCase() }}</span>
-            <span class="tower-floor__count"><b>{{ libCounts.get(f.id) ?? 0 }}</b> 司书</span>
+            <span class="tower-floor__count"><b>{{ libCounts.get(f.id) ?? 0 }}</b> 馆员</span>
             <span class="tower-floor__arrow">›</span>
           </button>
           <div v-if="loading && !floors.length" class="tower-loading">正在读取楼层剖面…</div>
@@ -188,15 +188,15 @@ const exportItems: ReadonlyArray<{ kind: ExportKind; title: string; sub: string;
 
     <div class="overview__lower">
       <section class="molten-panel process-panel">
-        <div class="molten-heading"><div><h2>接待流程</h2><p>ORDO RECEPTIONIS</p></div><span>05 STAGES</span></div>
+        <div class="molten-heading"><div><h2>剧目流程</h2><p>ORDO RECEPTIONIS</p></div><span>05 STAGES</span></div>
         <ol class="process-list">
-          <li v-for="(step, i) in ['寄出邀请函', '签下姓名 · 传送抵达', '选择楼层 · 接受接待', '通过试炼 · 取走奖励', '陨落者化为书籍']" :key="step"><span>{{ String(i + 1).padStart(2, '0') }}</span><b>{{ step }}</b><i>△</i></li>
+          <li v-for="(step, i) in ['寄出邀请函', '签下姓名 · 传送抵达', '选择楼层 · 接受剧目', '通过试炼 · 取走奖励', '陨落者化为书籍']" :key="step"><span>{{ String(i + 1).padStart(2, '0') }}</span><b>{{ step }}</b><i>△</i></li>
         </ol>
       </section>
       <section class="molten-panel archive-panel">
         <div class="molten-heading"><div><h2>馆藏终端</h2><p>ARCHIVE STATUS</p></div><RouterLink to="/turris/dictionary">进入词典 ↗</RouterLink></div>
         <RouterLink class="archive-row" to="/turris/dictionary"><strong>{{ termCount }}</strong><span>可见术语词条<small>完整连续编目 · {{ terms.visibleSections.length }} 个分区</small></span><b>↗</b></RouterLink>
-        <RouterLink class="archive-row" to="/turris/invitations"><strong>{{ invitations.length }}</strong><span>邀请函与来宾<small>接待档案与来宾记录</small></span><b>↗</b></RouterLink>
+        <RouterLink class="archive-row" to="/turris/invitations"><strong>{{ invitations.length }}</strong><span>邀请函与来宾<small>剧目档案与来宾记录</small></span><b>↗</b></RouterLink>
         <RouterLink class="archive-row" to="/turris/systems"><strong>04</strong><span>战斗系统档案<small>数值 · 机制 · 六维属性</small></span><b>↗</b></RouterLink>
       </section>
     </div>

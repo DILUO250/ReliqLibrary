@@ -9,7 +9,7 @@ withDefaults(defineProps<{
   romanMap: Map<number, string>
   reorderMode?: boolean
   emptyText?: string
-}>(), { reorderMode: false, emptyText: '本楼层暂无正式司书' })
+}>(), { reorderMode: false, emptyText: '本楼层暂无正式馆员' })
 
 const emit = defineEmits<{
   edit: [librarian: Librarian]

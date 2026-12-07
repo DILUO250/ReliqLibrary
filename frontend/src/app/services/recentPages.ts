@@ -25,7 +25,7 @@ const PAGE_TITLES: Record<string, string> = {
   'armarium-entities': '异常实体',
   'armarium-spaces': '超自然空间',
   'armarium-projects': '在研项目',
-  'armarium-librarians': '司书名录',
+  'armarium-librarians': '馆员名录',
   'armarium-entity-report': '异常实体报告单',
   'armarium-entity-edit': '异常实体编辑',
   'armarium-space-report': '空间报告单',

@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onMounted, watch } from 'vue'
-import type { BattleCard } from '@rtl/shared'
-import { normalizeCard, parseCardZones, PKM_TYPES } from '@rtl/shared'
+import type { BattleCard, DiceSpecial } from '@rtl/shared'
+import { DICE_SPECIAL_MAX, diceSpecials, normalizeCard, parseCardZones, PKM_TYPES } from '@rtl/shared'
 import type { ZoneModel } from '@rtl/shared'
 import MarkInserter from './MarkInserter.vue'
 import SpecialZoneEditor from './SpecialZoneEditor.vue'
 import { resolveCard } from '@/app/theme/resolve'
 import { ensureTermIndex } from '@/features/turris/terms/renderer'
 import { useTermsStore } from '@/features/turris/store/terms'
+import { formatToCss } from '@/features/turris/terms/format'
+import { lookupSpecialDice, stripParamSuffix } from '@/features/turris/terms/diceSpecials'
+import { useSpecialDiceMap } from '@/features/turris/terms/useSpecialDice'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
 import FieldNameHint from '@/features/turris/fields/FieldNameHint.vue'
 
@@ -57,8 +60,62 @@ const prefixNames = computed(() => {
   return allow
 })
 const baseDiceNames = computed(() => sectionNames('基础骰子'))
-const specialDiceNames = computed(() => sectionNames('特殊骰子'))
+/**
+ * 特殊骰子下拉选项：**去参数位后缀**的名字（`多重攻击 X次` → `多重攻击`）。
+ * 落库与显示都按去后缀的名字走，否则会出现「多重攻击 X次x2」（QOL #17）。
+ */
+const specialDiceNames = computed(() => sectionNames('特殊骰子').map((n) => stripParamSuffix(n)))
 const tagNames = computed(() => [...sectionNames('基础标签'), ...sectionNames('泛用标签')])
+
+// ── 特殊骰子（QOL #17）：一颗骰子至多 2 个，格式取词典（见 terms/diceSpecials.ts）──
+const specialDiceMap = useSpecialDiceMap()
+/** 词条是否带参数位（带参数才出数值输入框）。 */
+function specialHasParam(name: string): boolean {
+  return !!lookupSpecialDice(specialDiceMap.value, name)?.hasParam
+}
+/** 该词条在词典里的颜色预览（给下拉旁边的色块用）。 */
+function specialPreviewCss(name: string): Record<string, string> {
+  const e = lookupSpecialDice(specialDiceMap.value, name)
+  return e ? formatToCss(e.format, false) : {}
+}
+/** 骰子当前的特殊骰子列表（读口径统一走 diceSpecials；编辑时写回 specials）。 */
+function diceSpecialSlots(d: BattleCard['dice'][number]): DiceSpecial[] {
+  const list = diceSpecials(d)
+  // 补足到 2 个空槽，让「加第二个」的入口始终存在
+  return [list[0] ?? { name: '', param: '' }, list[1] ?? { name: '', param: '' }]
+}
+/** 写回：空槽不落库，全空则删掉 specials（保持老数据形态）。 */
+function syncDiceSpecials(d: BattleCard['dice'][number], slots: DiceSpecial[]): void {
+  const filled = slots
+    .map((sp) => ({
+      // 名字一律去参数位后缀落库 —— 显示是 `多重攻击×3`，库里也存 `多重攻击`。
+      name: stripParamSuffix((sp.name ?? '').trim()),
+      param: (sp.param ?? '').toString().trim(),
+    }))
+    .filter((sp) => sp.name)
+    .slice(0, DICE_SPECIAL_MAX)
+  if (filled.length) d.specials = filled
+  else delete d.specials
+  // 旧字段同步保留（导出/旧读取路径仍认它）：取第一个
+  d.specialType = filled[0]?.name ?? ''
+}
+/** 改某个槽位的词条名；换了词条就清掉旧参数（参数语义随词条变）。 */
+function setSpecialName(d: BattleCard['dice'][number], slot: number, rawName: string): void {
+  const slots = diceSpecialSlots(d)
+  const cur = slots[slot]
+  if (!cur) return
+  // 兜底剥一次参数位后缀：任何路径传进来的都不该是 `多重攻击 X次` 这种词典原名。
+  const name = stripParamSuffix(rawName)
+  slots[slot] = { name, param: cur.name === name ? cur.param : '' }
+  syncDiceSpecials(d, slots)
+}
+function setSpecialParam(d: BattleCard['dice'][number], slot: number, param: string): void {
+  const slots = diceSpecialSlots(d)
+  const cur = slots[slot]
+  if (!cur) return
+  slots[slot] = { name: cur.name, param }
+  syncDiceSpecials(d, slots)
+}
 
 const zoneParse = computed(() => parseCardZones(props.card.effects ?? [], props.card.tags ?? []))
 const zoneEditorKey = computed(() => `${props.card.name}|${props.card.prefix ?? ''}`)
@@ -266,10 +323,28 @@ normalizeCard(props.card)
               <option value="">基础骰</option>
               <option v-for="n in baseDiceNames" :key="n" :value="n">{{ n }}</option>
             </select>
-            <select v-model="d.specialType" class="bw">
-              <option value="">特殊</option>
-              <option v-for="n in specialDiceNames" :key="n" :value="n">{{ n }}</option>
-            </select>
+            <!-- 特殊骰子：至多 2 个（不可摧毁 + 重复投掷 这类叠加）；颜色/下划线取词典 -->
+            <span v-for="(sp, slot) in diceSpecialSlots(d)" :key="slot" class="special-slot">
+              <select
+                :value="sp.name"
+                class="bw"
+                @change="setSpecialName(d, slot, ($event.target as HTMLSelectElement).value)"
+              >
+                <option value="">{{ slot === 0 ? '特殊' : '+ 第二特殊' }}</option>
+                <option v-for="n in specialDiceNames" :key="n" :value="n">{{ n }}</option>
+              </select>
+              <span v-if="sp.name" class="special-chip" :style="specialPreviewCss(sp.name)">{{ sp.name }}</span>
+              <input
+                v-if="sp.name && specialHasParam(sp.name)"
+                :value="sp.param"
+                class="special-param"
+                type="text"
+                inputmode="numeric"
+                placeholder="次数"
+                title="参数值，如 3 → 显示为 ×3"
+                @input="setSpecialParam(d, slot, ($event.target as HTMLInputElement).value)"
+              />
+            </span>
             <div class="rng-wrap">
               <input v-model.number="d.rangeMin" type="number" class="rng" placeholder="最小" />
               <span class="rng-sep">-</span>
@@ -454,6 +529,21 @@ normalizeCard(props.card)
 }
 .bw {
   width: 150px;
+}
+/* 特殊骰子槽（QOL #17）：下拉 + 词典色预览 chip + 参数输入框 */
+.special-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.special-chip {
+  font-size: 12px;
+  white-space: nowrap;
+  /* 颜色/下划线由内联 style 取词典格式；这里只保证在深底上可读 */
+  color: var(--color-ink);
+}
+.special-param {
+  width: 56px;
 }
 .rng {
   width: 72px;

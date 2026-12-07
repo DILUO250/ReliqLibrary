@@ -137,14 +137,14 @@ async function main(): Promise<void> {
     `生成时间：${new Date().toISOString()}`,
     `模式：${APPLY ? '已写库' : 'dry-run（未写库）'}`,
     '',
-    `- 扫描司书：**${rows.length}** 名（跳过 ${skipped}）`,
+    `- 扫描馆员：**${rows.length}** 名（跳过 ${skipped}）`,
     `- 待迁移：**${plans.length}** 名（其中多形态 ${multi.length} 名）`,
     `- 机制副本写入：**${mechCopies}** 个形态`,
     `- 属性副本写入：**${attrCopies}** 个形态`,
     '',
     '> 策略 a：每个形态各拿一份**独立深拷贝**，迁移后视觉与迁移前完全一致；之后在编辑器里按形态删减。',
     '',
-    '## 多形态司书（重点核对）',
+    '## 多形态馆员（重点核对）',
     '',
   ]
   for (const p of multi) {
@@ -157,7 +157,7 @@ async function main(): Promise<void> {
     }
     md.push('')
   }
-  md.push('## 单形态司书（统一下沉，体积不变）', '')
+  md.push('## 单形态馆员（统一下沉，体积不变）', '')
   md.push('| # | 名称 | 机制数 | 属性 |', '|---|---|---|---|')
   for (const p of plans.filter((x) => x.formCount < 2)) {
     md.push(`| ${p.id} | ${p.name} | ${p.legacyMech} | ${attrText(p.legacyAttrs)} |`)

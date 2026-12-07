@@ -9,7 +9,7 @@
  * 面向前端渲染管线，不面向人读。
  */
 import type { TermEntry, TermSection } from '@rtl/shared'
-import { formatMultiline, s } from './md'
+import { formatMultiline, s, splitFlavor } from './md'
 import { esc, renderCollectionHtml } from './render-html'
 
 export interface TermDocOptions {
@@ -57,7 +57,7 @@ function formatEntry(entry: TermEntry): string {
   const name = s(entry.name) || '未命名词条'
   const param = paramSuffix(entry)
   const tags = parseTags(entry.tags)
-  const desc = formatMultiline(s(entry.description), '  ')
+  const desc = formatMultiline(splitFlavor(s(entry.description)).body, '  ')
   const head = `- ${name}${param}：`
   const tagStr = tags.join(' ')
   if (desc && tagStr) return `${head}${tagStr} ${desc}`
@@ -127,7 +127,7 @@ function renderSectionHtml(section: TermSection, entries: readonly TermEntry[], 
       currentGroup = null
     }
     const tags = parseTags(entry.tags)
-    const desc = s(entry.description)
+    const desc = splitFlavor(s(entry.description)).body
     rows.push(
       `<div class="term-row">` +
         `<span class="term-name">${esc(s(entry.name) || '未命名词条')}${esc(paramSuffix(entry))}</span>` +

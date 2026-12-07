@@ -149,7 +149,7 @@ function pickUiVersion(id: UiVersionId): void {
           @click="pickUiVersion('repentance')"
         >
           <span class="theme-card__name">忏悔</span>
-          <span class="theme-card__meta">VisualCard 卡牌 · 馆树实况仪表盘 · 全屏司书预览 · 词条带小点</span>
+          <span class="theme-card__meta">VisualCard 卡牌 · 馆树实况仪表盘 · 全屏馆员预览 · 词条带小点</span>
         </button>
         <button
           type="button"
@@ -158,7 +158,7 @@ function pickUiVersion(id: UiVersionId): void {
           @click="pickUiVersion('legacy')"
         >
           <span class="theme-card__name">原初</span>
-          <span class="theme-card__meta">StsCard 卡牌 · 馆树剪影仪表盘 · 双栏司书预览 · 词条无小点</span>
+          <span class="theme-card__meta">StsCard 卡牌 · 馆树剪影仪表盘 · 双栏馆员预览 · 词条无小点</span>
         </button>
       </div>
     </section>

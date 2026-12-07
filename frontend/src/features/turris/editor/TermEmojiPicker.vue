@@ -4,7 +4,7 @@ import { MARK_PRESETS, iconMarkStyle, normalizeMark, parseMark } from '@/feature
 import { useFloatingPanel } from './useFloatingPanel'
 
 /**
- * 私人词条图标选择器（司书特殊机制 / 异常实体机制 / LOB「心」共用）。
+ * 私人词条图标选择器（馆员特殊机制 / 异常实体机制 / LOB「心」共用）。
  *
  * 面板形态（2026-11 重做）：**按分类分块**，不再把上千个 emoji 横着铺成一条。
  * - 顶部：分组速跳 chip（点一下滚到那一类，滚动时高亮跟随）；

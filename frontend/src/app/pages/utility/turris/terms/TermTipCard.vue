@@ -39,7 +39,7 @@ const EDGE = 8
 
 /**
  * 描述行内的词条渲染结果（词典索引在面板出现前必然已就绪）。
- * 必须带上调用方的私人词典：私人词条的描述里常引用同一司书的其它私人词条
+ * 必须带上调用方的私人词典：私人词条的描述里常引用同一馆员的其它私人词条
  * （如雷横「猛虎标弹」→ 特殊“虎标弹”），不传就会退化成未收录。
  */
 const descSegs = computed(() => (props.tip?.desc ? renderTermText(props.tip.desc, props.privateTerms ?? []) : []))

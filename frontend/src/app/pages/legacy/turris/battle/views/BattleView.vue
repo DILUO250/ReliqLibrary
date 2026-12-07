@@ -345,7 +345,7 @@ async function nextTurn(): Promise<void> {
 function onSurrender(): void {
   if (phase.value !== 'equip' || playing.value) return
   surrendered.value = true
-  pushLog(`${ally.value.name} 选择投降，本场接待以战败结束`, 'dmg')
+  pushLog(`${ally.value.name} 选择投降，本场剧目以战败结束`, 'dmg')
   emit('battle-end', 'enemy', false, props.state.turn)
 }
 

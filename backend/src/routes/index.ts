@@ -46,7 +46,7 @@ const TEXT_PK_TABLES: ReadonlySet<string> = new Set(['pvz_keywords'])
 const TOUCH_UPDATED_AT: ReadonlySet<string> = new Set(['floors'])
 
 // 楼层子表 → 归属外键。通用 CRUD 不认识表间业务关系，必须在这里显式登记，
-// 才能在子数据增删改时刷新父楼层的 updatedAt（否则改司书/异常实体不会影响
+// 才能在子数据增删改时刷新父楼层的 updatedAt（否则改馆员/异常实体不会影响
 // 主页"最近编辑"排序）。
 const FLOOR_CHILD_TABLES: Readonly<Record<string, string>> = {
   librarians: 'floorId',
@@ -65,7 +65,7 @@ function touchUpdatedAt(
   db.prepare(`UPDATE ${table} SET updatedAt = ? WHERE id = ?`).run(new Date().toISOString(), id)
 }
 
-/** 子表写入后刷新父楼层：旧楼层与新楼层都算（司书移动楼层时两层内容都变了）。 */
+/** 子表写入后刷新父楼层：旧楼层与新楼层都算（馆员移动楼层时两层内容都变了）。 */
 function touchFloorsForChild(table: string, ...floorIds: unknown[]): void {
   if (!FLOOR_CHILD_TABLES[table]) return
   const db = getDb()
@@ -160,7 +160,7 @@ function trashRowImages(table: string, id: number | string): void {
 }
 
 // DELETE 级联置空钩子表：删除上级记录时，将子表外键置空（保留子数据，归入"未分配"区）。
-// 金贵数据（司书/书页/卡牌/来宾/书中世界等）一律置空保留，禁止凭空消失。
+// 金贵数据（馆员/书页/卡牌/来宾/书中世界等）一律置空保留，禁止凭空消失。
 const DELETE_NULLIFY_HOOKS: Record<string, Array<{ table: string; fk: string }>> = {
   floors: [
     { table: 'librarians', fk: 'floorId' },
@@ -312,7 +312,7 @@ function validateLibrarianHost(
   const hostId = body.hostLibrarianId
   if (typeof hostId !== 'number' || !Number.isInteger(hostId)) return '宿主核心编号无效'
   // 哨兵值：宿主为笼统的「异常实体」（情感书页/EGO 卡变出来的单位），
-  // 不指向具体司书，直接放行，跳过下方的存在性/楼层/正式单位校验。
+  // 不指向具体馆员，直接放行，跳过下方的存在性/楼层/正式单位校验。
   if (hostId === ANOMALY_HOST_ID) return null
   if (id != null && Number(id) === hostId) return '附加单位不能将自己设为宿主'
   const host = db.prepare('SELECT floorId, rarity FROM librarians WHERE id = ?').get(hostId) as

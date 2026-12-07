@@ -164,7 +164,7 @@ async function generateArt(): Promise<void> {
     </div>
 
     <label class="fullline">描述</label>
-    <textarea v-model="form.description" rows="4" placeholder="楼层风格描述、场地氛围、司书出身等"></textarea>
+    <textarea v-model="form.description" rows="4" placeholder="楼层风格描述、场地氛围、馆员出身等"></textarea>
 
     <label class="fullline">背景图</label>
     <div class="art">

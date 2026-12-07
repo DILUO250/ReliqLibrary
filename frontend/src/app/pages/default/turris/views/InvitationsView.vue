@@ -15,7 +15,7 @@ import BattleEntryCard from '@/app/pages/utility/turris/components/BattleEntryCa
 
     <BattleEntryCard
       title="迎书楼战斗模拟器 v1"
-      subtitle="调用迎书楼司书数据，按接待规则进行一对一模拟对局"
+      subtitle="调用迎书楼馆员数据，按剧目规则进行一对一模拟对局"
       to="/turris/battle"
     />
 

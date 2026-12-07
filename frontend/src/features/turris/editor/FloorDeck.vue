@@ -84,7 +84,7 @@ const libsByFloor = computed<Map<number, Librarian[]>>(() => {
   return map
 })
 
-/** 常规司书（rarity 为空）。 */
+/** 常规馆员（rarity 为空）。 */
 const regLibsByFloor = computed<Map<number, Librarian[]>>(() => {
   const map = new Map<number, Librarian[]>()
   for (const [floorId, arr] of libsByFloor.value) {
@@ -244,7 +244,7 @@ function systemCode(row: Librarian): string {
 function floorTabsOf(f: Floor): FloorTabInfo[] {
   return (
     BATTLE_SYSTEMS[f.battleSystem]?.floorTabs ?? [
-      { key: 'librarians', label: '司书列表', icon: '📖' },
+      { key: 'librarians', label: '馆员列表', icon: '📖' },
       { key: 'extras', label: '附加单位', icon: '⭐' },
       { key: 'reserved', label: '预留', icon: '🗃', hint: '该系统的专属子模块将在后续版本补充' },
     ]
@@ -267,14 +267,14 @@ async function load(): Promise<void> {
     if (!Number.isNaN(presetFloorId) && fl.some((f) => f.id === presetFloorId)) {
       expandedId.value = presetFloorId
     }
-    // 司书预览直达：?librarian=<id>（战斗模拟器结算页「了解详情」跳转过来）。
-    // 展开该司书所属楼层并自动打开预览弹窗；参数非法时静默忽略。
+    // 馆员预览直达：?librarian=<id>（战斗模拟器结算页「了解详情」跳转过来）。
+    // 展开该馆员所属楼层并自动打开预览弹窗；参数非法时静默忽略。
     const presetLibId = Number.parseInt(String(route.query.librarian ?? ''), 10)
     if (!Number.isNaN(presetLibId)) {
       const target = lib.find((l) => l.id === presetLibId)
       if (target) {
         if (target.floorId != null) expandedId.value = target.floorId
-        // 等下一帧（楼层展开渲染出司书列表）再打开预览，确保弹窗正常挂载
+        // 等下一帧（楼层展开渲染出馆员列表）再打开预览，确保弹窗正常挂载
         setTimeout(() => {
           preview.value = { open: true, librarian: target }
         }, 0)
@@ -322,7 +322,7 @@ async function saveFloor(payload: Record<string, unknown>): Promise<void> {
   }
 }
 async function removeFloor(f: Floor): Promise<void> {
-  if (!window.confirm(`确定删除楼层「${f.code || f.name}」及其司书吗？`)) return
+  if (!window.confirm(`确定删除楼层「${f.code || f.name}」及其馆员吗？`)) return
   try {
     await api.remove('floors', f.id)
     await load()
@@ -356,7 +356,7 @@ async function saveLibrarian(payload: Record<string, unknown>): Promise<void> {
       const withOrder = { ...payload, sortOrder: raw ?? order }
       await api.create('librarians', withOrder)
     }
-    showToast(libModal.value.librarian ? '司书已保存' : '司书已创建')
+    showToast(libModal.value.librarian ? '馆员已保存' : '馆员已创建')
     await load()
     libModal.value = { open: false, librarian: null, floorId: null }
   } catch (e) {
@@ -366,7 +366,7 @@ async function saveLibrarian(payload: Record<string, unknown>): Promise<void> {
   }
 }
 async function removeLibrarian(l: Librarian): Promise<void> {
-  if (!window.confirm(`确定删除司书「${l.name}」吗？`)) return
+  if (!window.confirm(`确定删除馆员「${l.name}」吗？`)) return
   try {
     await api.remove('librarians', l.id)
     await load()
@@ -505,7 +505,7 @@ function onLibDrop(id: number): void {
   dragLibId.value = null
 }
 
-/* 新建司书时的默认编号：目标楼层现有常规司书数 + 1（未分配楼层同样独立计数）。 */
+/* 新建馆员时的默认编号：目标楼层现有常规馆员数 + 1（未分配楼层同样独立计数）。 */
 const nextRoman = computed(() => {
   const floorId = libModal.value.floorId
   const list = floorId == null ? orphanLibs.value : (libsByFloor.value.get(floorId) ?? [])
@@ -526,7 +526,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
       <div class="page-header__eyebrow latin">Contignationes</div>
       <h1 class="page-header__title">楼层</h1>
       <p class="page-header__desc">
-        点击楼层卡片展开该楼层司书，拖动卡片角落的小三角可调整排序，编号会随展示顺序动态变化。
+        点击楼层卡片展开该楼层馆员，拖动卡片角落的小三角可调整排序，编号会随展示顺序动态变化。
       </p>
     </header>
 
@@ -580,7 +580,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
             <div class="floor-card__meta">
               <span class="chip chip--accent">{{ f.code || '未编号' }}</span>
               <span class="chip">{{ BATTLE_SYSTEMS[f.battleSystem]?.code ?? f.battleSystem }}</span>
-              <span class="chip">司书 {{ regLibsByFloor.get(f.id)?.length ?? 0 }}</span>
+              <span class="chip">馆员 {{ regLibsByFloor.get(f.id)?.length ?? 0 }}</span>
               <span class="chip">附加单位 {{ extraLibsByFloor.get(f.id)?.length ?? 0 }}</span>
               <span class="chip">异常实体 {{ entitiesByFloor.get(f.id)?.length ?? 0 }}</span>
             </div>
@@ -608,7 +608,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
             <div class="subnav">
               <!-- 楼层子模块：按战斗系统 floorTabs 配置渲染（librarians/extras 通用，abnormalEntities=LOB，其余预留） -->
               <template v-for="tab in floorTabsOf(f)" :key="tab.key + '-' + f.id">
-              <!-- ===== 子模块：司书列表 ===== -->
+              <!-- ===== 子模块：馆员列表 ===== -->
               <div v-if="tab.key === 'librarians'" class="submenu">
                 <button type="button" class="submenu__head" @click="togglePanel(`libs-${f.id}`)">
                   <span class="submenu__icon">{{ tab.icon }}</span>
@@ -620,11 +620,11 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
                 </button>
                 <div v-show="openPanels.has(`libs-${f.id}`)" class="submenu__body">
                   <div class="submenu__actions">
-                    <button class="btn btn--primary btn--sm" @click="openLibCreate(f.id)">＋ 添加司书</button>
-                    <span class="submenu__note">常规司书 · 拖动卡片可调整顺序 · 编号动态生成</span>
+                    <button class="btn btn--primary btn--sm" @click="openLibCreate(f.id)">＋ 添加馆员</button>
+                    <span class="submenu__note">常规馆员 · 拖动卡片可调整顺序 · 编号动态生成</span>
                   </div>
                   <div v-if="(regLibsByFloor.get(f.id)?.length ?? 0) === 0" class="empty-state empty-state--sm">
-                    <div class="empty-state__title">本楼层暂无司书</div>
+                    <div class="empty-state__title">本楼层暂无馆员</div>
                   </div>
                   <div v-else class="lib-grid">
                     <article
@@ -638,7 +638,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
                         type="button"
                         class="drag-handle drag-handle--sm"
                         draggable="true"
-                        title="按住拖动调整司书顺序"
+                        title="按住拖动调整馆员顺序"
                         @click.stop
                         @dragstart.prevent="dragLibId = l.id"
                         @dragend="dragLibId = null"
@@ -687,7 +687,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
                 <div v-show="openPanels.has(`extra-${f.id}`)" class="submenu__body">
                   <div class="submenu__actions">
                     <button class="btn btn--primary btn--sm" @click="openLibCreate(f.id, 'RR')">＋ 添加附加单位</button>
-                    <span class="submenu__note">带稀有度前缀的司书 · 被动/机制/卡组编辑与常规司书完全一致</span>
+                    <span class="submenu__note">带稀有度前缀的馆员 · 被动/机制/卡组编辑与常规馆员完全一致</span>
                   </div>
                   <div v-if="(extraLibsByFloor.get(f.id)?.length ?? 0) === 0" class="empty-state empty-state--sm">
                     <div class="empty-state__title">本楼层暂无附加单位</div>
@@ -859,7 +859,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
           <div class="floor-card__body">
             <div class="floor-card__meta">
               <span class="chip chip--accent">未分配</span>
-              <span class="chip">司书 {{ orphanLibs.length }}</span>
+              <span class="chip">馆员 {{ orphanLibs.length }}</span>
             </div>
             <h2 class="floor-card__name">未分配楼层</h2>
           </div>
@@ -870,7 +870,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
         <Transition name="fd-fade">
           <div v-if="expandedId === -1" class="floor-detail">
             <div class="floor-actions">
-              <button class="btn btn--primary" @click="openLibCreate(null)">＋ 添加司书</button>
+              <button class="btn btn--primary" @click="openLibCreate(null)">＋ 添加馆员</button>
             </div>
             <div class="lib-grid">
               <article v-for="l in orphanLibs" :key="l.id" class="lib-card">
@@ -1504,7 +1504,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
 }
 .epage__effect {
   margin: 2px 0 0;
-  /* 悬挂缩进：首行顶格，第二行起缩进 2 字符（与司书预览对齐） */
+  /* 悬挂缩进：首行顶格，第二行起缩进 2 字符（与馆员预览对齐） */
   padding-left: 2em;
   text-indent: -2em;
   white-space: pre-wrap;
@@ -1617,7 +1617,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
   font-family: var(--font-kai);
 }
 
-/* ========== 司书卡片网格（原有） ========== */
+/* ========== 馆员卡片网格（原有） ========== */
 .lib-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

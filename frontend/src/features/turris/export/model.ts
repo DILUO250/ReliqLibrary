@@ -1,5 +1,5 @@
 /**
- * 司书解析层（2026-12 导出可读性重做）。
+ * 馆员解析层（2026-12 导出可读性重做）。
  *
  * 这里只做「sheet JSON → 文档模型」，**不做任何排版**。
  * 排版交给两个渲染器：`md.ts`（纯文本，给版本管理/存档）与 `html.ts`（富文本，带颜色字号）。
@@ -12,7 +12,7 @@
  * - 二级单位三项全 0 = 同化/侵蚀/超频：体力 INHERIT、失衡与速度 `—`（与预览页同口径）。
  */
 import type { Librarian } from '@rtl/shared'
-import { diceEffects, diceRangeLabel, formAttributes, formMechanisms, isInheritingForm, isSecondaryUnit } from '@rtl/shared'
+import { diceEffects, diceRangeLabel, diceSpecialLabel, diceSpecials, formAttributes, formMechanisms, isInheritingForm, isSecondaryUnit } from '@rtl/shared'
 import { parseJson, roman, s, splitFlavor, type Json } from './md'
 
 export interface LibrarianLike extends Omit<Librarian, 'sheet'> {
@@ -53,6 +53,20 @@ export interface DocEntry {
   note: string
 }
 
+export interface DocDie {
+  /** 基础骰子（斩击/打击/突刺/招架/闪避）。 */
+  base: string
+  /**
+   * 特殊骰子（2026-12 QOL #17）：一颗骰子可挂多个（不可摧毁 + 重复投掷），
+   * 每项已拼好显示文本（`多重攻击×3`）。
+   */
+  specials: string[]
+  /** 点数区间（`4-8`）；无则空串。 */
+  range: string
+  /** 命中时效果（已清洗，顿号连接）。 */
+  effects: string
+}
+
 export interface DocCard {
   badge: string
   name: string
@@ -60,8 +74,15 @@ export interface DocCard {
   type: string
   tags: string[]
   effects: string[]
-  dice: string[]
+  /**
+   * 骰子行。**结构化**而非字符串：旧版把整行压成字符串再由 md/html 用正则
+   * `^(\D+?)\s*(\d+…)` 反解 label/range，特殊骰子带上 `×3` 后那个 `3` 会被
+   * 误认成点数区间（2026-12 QOL #17 修掉的坑）。现在渲染器直接读字段。
+   */
+  dice: DocDie[]
   flavors: string[]
+  /** SHM 卡的【望】区块：上限 / 消耗 / 效果。 */
+  hope?: { count: string; cost: string; effect: string }
 }
 
 export interface DocSection {
@@ -126,7 +147,7 @@ function buildResistTable(resist: unknown): DocTable {
   const rows: string[][] = []
   for (const [key, label] of [
     ['physic', '物理'],
-    ['chaos', '混乱'],
+    ['chaos', '失衡'],
   ] as const) {
     const group = r[key]
     if (!group || typeof group !== 'object') continue
@@ -136,15 +157,24 @@ function buildResistTable(resist: unknown): DocTable {
   return { head, rows }
 }
 
-function buildStatTable(form: Json, inherit: boolean): DocTable {
-  const head = ['体力', '混乱抗性', '速度', '重量']
-  if (inherit) return { head, rows: [['INHERIT', '—', '—', s(form.weight) || '—']] }
+function buildStatTable(form: Json, inherit: boolean, capacity?: number): DocTable {
+  // 字段名跟正文术语对齐：全库被动/卡牌写的是「失衡抗性」，不是「混乱抗性」。
+  const head = ['体力', '失衡抗性', '速度', '重量']
+  const hasCap = typeof capacity === 'number' && Number.isFinite(capacity)
+  if (hasCap) head.push('召唤物容量')
+  if (inherit) {
+    const row = ['INHERIT', '—', '—', s(form.weight) || '—']
+    if (hasCap) row.push(String(capacity))
+    return { head, rows: [row] }
+  }
   const hp = form.hp ?? 0
   const stagger = form.stagger ?? 0
   const spdMin = form.speedMin ?? 0
   const spdMax = form.speedMax ?? 0
   const weight = form.weight ?? '—'
-  return { head, rows: [[String(hp), String(stagger), `${spdMin}~${spdMax}`, String(weight)]] }
+  const row = [String(hp), String(stagger), `${spdMin}~${spdMax}`, String(weight)]
+  if (hasCap) row.push(String(capacity))
+  return { head, rows: [row] }
 }
 
 // ---------------------------------------------------------------------------
@@ -271,8 +301,10 @@ function buildSystemEntries(systemData: Json | undefined, startAt: number): DocE
       ['panicLow', '士气低落'],
       ['panicPanic', '陷入恐慌'],
     ] as const) {
-      const v = s(systemData[k])
-      if (v) subs.push(`**${label}**：${v}`)
+      const raw = s(systemData[k])
+      if (!raw) continue
+      const text = splitFlavor(raw).body
+      if (text) subs.push(`**${label}**：${text}`)
     }
     n += 1
     out.push({
@@ -288,15 +320,17 @@ function buildSystemEntries(systemData: Json | undefined, startAt: number): DocE
   return out
 }
 
-function formatDiceLine(d: Json): string {
-  const base = s(d.baseType)
-  const special = s(d.specialType)
-  const typeStr = base && special ? `${base}${special}` : base || special
-  const range = diceRangeLabel(d as never)
+function formatDiceLine(d: Json): DocDie {
+  const specials = diceSpecials(d as never).map((sp) => diceSpecialLabel(sp))
   const effects = diceEffects(d as never)
     .filter((e) => typeof e === 'string' && e.trim())
     .map((e) => s(e))
-  return [typeStr, range, effects.join('；')].filter(Boolean).join(' ')
+  return {
+    base: s(d.baseType),
+    specials,
+    range: diceRangeLabel(d as never),
+    effects: effects.join('；'),
+  }
 }
 
 export function buildCards(list: unknown): DocCard[] {
@@ -321,6 +355,14 @@ export function buildCards(list: unknown): DocCard[] {
       if (parts.body) effects.push(parts.body)
       flavors.push(...parts.flavors)
     }
+    const hopeRaw = c.hope
+    const hope = hopeRaw && typeof hopeRaw === 'object'
+      ? {
+          count: s((hopeRaw as Json).count) || '-',
+          cost: s((hopeRaw as Json).cost) || '-',
+          effect: s((hopeRaw as Json).effect) || '-',
+        }
+      : undefined
     n += 1
     out.push({
       badge: badgeOf(n),
@@ -329,8 +371,9 @@ export function buildCards(list: unknown): DocCard[] {
       type: s(c.type),
       tags,
       effects,
-      dice: dice.map(formatDiceLine).filter(Boolean),
+      dice: dice.map(formatDiceLine).filter((d) => d.base || d.specials.length || d.range || d.effects),
       flavors,
+      ...(hope ? { hope } : {}),
     })
   }
   return out
@@ -397,13 +440,12 @@ function collectExtras(container: Json, known: Set<string>): Array<{ key: string
 function buildPageMeta(lib: LibrarianLike, sheet: Json, formIdx: number): Array<{ label: string; value: string }> {
   const meta: Array<{ label: string; value: string }> = []
 
-  // 书页名（title）与司书名（name）是两回事：标题用姓名，书页名单独列一行，
+  // 书页名（title）与馆员名（name）是两回事：标题用姓名，书页名单独列一行，
   // 单文件导出时也不至于只剩一个「xx之页」看不出是谁。
   // 「名字 + 之页」这种纯派生写法不重复输出（邵 / 邵之页）。
   const pageTitle = s(lib.title)
   const displayName = s(lib.name)
-  const derived = displayName && (pageTitle === displayName || pageTitle === `${displayName}之页`)
-  if (pageTitle && !derived) meta.push({ label: '书页', value: pageTitle })
+  if (pageTitle && pageTitle !== displayName) meta.push({ label: '书页', value: pageTitle })
 
   const attrs = formAttributes(sheet as never, formIdx)
     .map((a) => s(a))
@@ -417,7 +459,10 @@ function buildPageMeta(lib: LibrarianLike, sheet: Json, formIdx: number): Array<
 
   if (s(lib.rarity)) meta.push({ label: '稀有度', value: s(lib.rarity) })
   if (lib.stars != null && Number(lib.stars) > 0) meta.push({ label: '星级', value: String(lib.stars) })
-  if (lib.hostLibrarianId != null) meta.push({ label: '宿主', value: s(lib.hostName) || `#${lib.hostLibrarianId}` })
+  if (lib.hostLibrarianId != null) {
+    const host = s(lib.hostName) || (Number(lib.hostLibrarianId) === -1 ? '无固定宿主' : `#${lib.hostLibrarianId}`)
+    meta.push({ label: '宿主', value: host })
+  }
   return meta
 }
 
@@ -481,14 +526,18 @@ export function buildLibrarianDoc(lib: LibrarianLike, opts: LibrarianRenderOpts 
 
     return {
       index: roman(startIndex + formIdx),
-      // 标题用**司书姓名**（找人的第一标识）；书页名在 meta 里单列。
+      // 标题用**馆员姓名**（找人的第一标识）；书页名在 meta 里单列。
       title: formIdx === 0 ? (s(lib.name) || s(lib.title) || '未命名') : `${s(lib.name) || '未命名'} · ${formName}`,
       formName,
       formOrdinal: forms.length > 1 ? roman(formIdx + 1) : '',
-      stats: buildStatTable(form, inherit),
+      stats: buildStatTable(
+        form,
+        inherit,
+        isSecondaryUnit(lib) && typeof form.summonCapacity === 'number' ? form.summonCapacity : undefined,
+      ),
       resist: buildResistTable(form.resist),
       meta: buildPageMeta({ ...lib, hostName }, sheet, formIdx),
-      intro: s(lib.description),
+      intro: splitFlavor(s(lib.description)).body,
       sections,
     }
   })

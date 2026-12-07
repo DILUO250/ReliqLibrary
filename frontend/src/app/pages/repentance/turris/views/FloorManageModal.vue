@@ -2,7 +2,7 @@
 /**
  * 楼层管理面板（2026-11 导出 QOL）：挂在楼层详情页「管理」按钮下。
  * 两个功能：
- * 1. 一键显示/隐藏隐藏属性：批量 PUT 本楼层全部司书（含附加单位）的 showHiddenAttrs；
+ * 1. 一键显示/隐藏隐藏属性：批量 PUT 本楼层全部馆员（含附加单位）的 showHiddenAttrs；
  * 2. 导出楼层数据：复用 features/turris/export/floorExport.ts 生成 Markdown 并下载
  *    （口径同 backend/data/export_floors.py 单楼层输出，含异常实体小节）。
  */
@@ -28,7 +28,7 @@ const floorAnoms = computed(() => props.anomalies.filter((a) => a.floorId === pr
 const busy = ref(false)
 const progress = ref('')
 
-/** 批量设置本楼层全部司书的 showHiddenAttrs（含附加单位）。 */
+/** 批量设置本楼层全部馆员的 showHiddenAttrs（含附加单位）。 */
 async function setAllHidden(hidden: 0 | 1): Promise<void> {
   if (busy.value) return
   const targets = floorLibs.value.filter((l) => l.showHiddenAttrs !== hidden)
