@@ -1,0 +1,54 @@
+{
+  "at": "2026-12-07T08:13:08.336Z",
+  "apply": false,
+  "diceScanned": 3257,
+  "diceChanged": 0,
+  "rowsChanged": 0,
+  "alreadyReverse": 179,
+  "skipped": [
+    {
+      "id": 67,
+      "name": "蜘蛛蕾",
+      "where": "闪烁眼瞳 combat#3 骰0",
+      "reason": "特殊类型已满 2 个，加逆向会超限",
+      "detail": "反击 + 不可摧毁"
+    },
+    {
+      "id": 67,
+      "name": "蜘蛛蕾",
+      "where": "闪烁眼瞳 combat#3 骰1",
+      "reason": "特殊类型已满 2 个，加逆向会超限",
+      "detail": "反击 + 不可摧毁"
+    },
+    {
+      "id": 67,
+      "name": "蜘蛛蕾",
+      "where": "闪烁眼瞳 combat#3 骰2",
+      "reason": "特殊类型已满 2 个，加逆向会超限",
+      "detail": "反击 + 不可摧毁"
+    },
+    {
+      "id": 67,
+      "name": "蜘蛛蕾",
+      "where": "闪烁眼瞳 combat#4 骰0",
+      "reason": "特殊类型已满 2 个，加逆向会超限",
+      "detail": "反击 + 不可摧毁"
+    },
+    {
+      "id": 67,
+      "name": "蜘蛛蕾",
+      "where": "闪烁眼瞳 combat#4 骰1",
+      "reason": "特殊类型已满 2 个，加逆向会超限",
+      "detail": "反击 + 不可摧毁"
+    },
+    {
+      "id": 67,
+      "name": "蜘蛛蕾",
+      "where": "闪烁眼瞳 combat#4 骰2",
+      "reason": "特殊类型已满 2 个，加逆向会超限",
+      "detail": "反击 + 不可摧毁"
+    }
+  ],
+  "floors": {},
+  "rows": []
+}

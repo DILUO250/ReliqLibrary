@@ -7425,7 +7425,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#eceaf2",
+              "color": "#9b9b9d",
               "bold": false,
               "italic": false,
               "underline": "double"
@@ -7438,7 +7438,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#eceaf2",
+              "color": "#9b9b9d",
               "bold": false,
               "italic": false,
               "underline": "double"
@@ -7451,7 +7451,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#eceaf2",
+              "color": "#9b9b9d",
               "bold": false,
               "italic": false,
               "underline": "double"
@@ -7464,7 +7464,7 @@ export const generatedVisibleSections = [
             "tagColors": [],
             "tagFormats": [],
             "format": {
-              "color": "#eceaf2",
+              "color": "#9b9b9d",
               "bold": false,
               "italic": false,
               "underline": "double"
@@ -7548,6 +7548,19 @@ export const generatedVisibleSections = [
               "underline": "double"
             },
             "desc": "“压制”骰子拼点胜利后将摧毁目标卡牌所有剩余骰子"
+          },
+          {
+            "name": "逆向",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#34495e",
+              "bold": false,
+              "italic": false,
+              "underline": "double"
+            },
+            "desc": "“逆向”骰子的最大值与最小值的大小关系倒置，左侧的最小值数值更大，右侧的最大值数值更小"
           }
         ]
       }
@@ -8350,6 +8363,19 @@ export const generatedVisibleSections = [
               "underline": "none"
             },
             "desc": "部分单位造成“[追击]”时使用的专属卡牌"
+          },
+          {
+            "name": "无差别攻击",
+            "tags": [],
+            "tagColors": [],
+            "tagFormats": [],
+            "format": {
+              "color": "#eee2cb",
+              "bold": false,
+              "italic": false,
+              "underline": "none"
+            },
+            "desc": "“无差别攻击”的卡牌可以选取友方单位作为攻击目标，并用进攻型骰子造成伤害"
           }
         ]
       }

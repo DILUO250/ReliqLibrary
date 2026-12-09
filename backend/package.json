@@ -27,6 +27,7 @@
     "migrate:forms": "tsx src/scripts/migrateForms.ts",
     "migrate:terms": "tsx src/scripts/migrateTermsRename.ts",
     "migrate:quotes": "tsx src/scripts/migrateQuotes.ts",
+    "migrate:reverse-dice": "tsx src/scripts/migrateReverseDice.ts",
     "migrate:drop-legacy-mech": "tsx src/scripts/migrateDropLegacyMech.ts"
   },
   "dependencies": {

@@ -2,10 +2,15 @@
 import CardIcon from '@/app/pages/utility/turris/card/CardIcon.vue'
 import type { CardBadge, CardBuff } from '@/app/pages/utility/turris/card/cardPresentation'
 
-withDefaults(defineProps<{ artwork: string; buffs?: CardBuff[]; badges?: CardBadge[] }>(), { buffs: () => [], badges: () => [] })
+const props = withDefaults(defineProps<{
+  artwork: string
+  buffs?: CardBuff[]
+  badges?: CardBadge[]
+  badgePosition?: 'left' | 'right'
+}>(), { buffs: () => [], badges: () => [], badgePosition: 'right' })
 
-// 角标统一布局：锚定卡图右上角（viewBox 320×184），按 tags 顺序从左往右堆砌。
-// 单个 40×40、间距 6；3 个并排总宽 132 ≈ 卡面宽度 41.25%，落在 40%~48% 标准内。
+// 角标布局：默认锚定卡图右上角；精装卡使用左上角，给右侧骰子轨让位。
+// 单个 40×40、间距 6；按 tags 顺序依次排列。
 const BADGE_SIZE = 40
 const BADGE_GAP = 6
 const BADGE_RIGHT = 12
@@ -13,7 +18,7 @@ const BADGE_TOP = 10
 
 function badgeOffset(index: number, count: number): string {
   const total = count * BADGE_SIZE + (count - 1) * BADGE_GAP
-  const startX = 320 - BADGE_RIGHT - total
+  const startX = props.badgePosition === 'left' ? BADGE_RIGHT : 320 - BADGE_RIGHT - total
   const x = startX + index * (BADGE_SIZE + BADGE_GAP)
   return `translate(${x} ${BADGE_TOP})`
 }

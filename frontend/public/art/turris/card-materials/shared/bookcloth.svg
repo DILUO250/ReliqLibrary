@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="8" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .12"/></feComponentTransfer></filter>
+  <rect width="16" height="16" filter="url(#grain)" opacity=".55"/>
+  <path d="M0 2h16M0 6h16M0 10h16M0 14h16" stroke="#fff" stroke-opacity=".055" stroke-width=".65"/>
+  <path d="M2 0v16M6 0v16M10 0v16M14 0v16" stroke="#000" stroke-opacity=".1" stroke-width=".55"/>
+</svg>

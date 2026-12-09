@@ -5,6 +5,7 @@
 export const COLOR_THEME_KEY = 'rtl.color-theme'
 export const DESIGN_THEME_KEY = 'rtl.design-theme'
 export const UI_VERSION_KEY = 'rtl.ui-version'
+export const CARD_FINISH_KEY = 'rtl.card-finish'
 
 export interface ColorThemeOption {
   id: ColorThemeId
@@ -40,6 +41,7 @@ export type DesignThemeId =
   | 'sticker'
   | 'office'
 export type UiVersionId = 'legacy' | 'repentance'
+export type CardFinishId = 'paperback' | 'hardcover'
 
 // null = 默认基线（暖色夜间 · 图书馆纸墨 / 0 号现有设计，tokens.css）
 export type ThemeSelection = ColorThemeId | null
@@ -70,6 +72,7 @@ const VALID_DESIGN_IDS: readonly DesignThemeId[] = [
 ]
 
 const VALID_UI_VERSION_IDS: readonly UiVersionId[] = ['legacy', 'repentance']
+const VALID_CARD_FINISH_IDS: readonly CardFinishId[] = ['paperback', 'hardcover']
 
 export const COLOR_THEMES: readonly ColorThemeOption[] = [
   {
@@ -227,5 +230,15 @@ export function loadUiVersion(): UiVersionId {
  *  主题树由路由/解析层按 loadUiVersion() 选定，切换后整页刷新即可，无需跳转。 */
 export function applyUiVersion(id: UiVersionId): void {
   write(UI_VERSION_KEY, id)
+  location.reload()
+}
+
+/** 卡牌工艺仅在忏悔主题生效；默认保持原有平装卡面。 */
+export function loadCardFinish(): CardFinishId {
+  return readValid(CARD_FINISH_KEY, VALID_CARD_FINISH_IDS) ?? 'paperback'
+}
+
+export function applyCardFinish(id: CardFinishId): void {
+  write(CARD_FINISH_KEY, id)
   location.reload()
 }

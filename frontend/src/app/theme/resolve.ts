@@ -3,7 +3,7 @@
 // 禁止在任何组件/视图里散落版本判断。
 
 import type { AsyncComponentLoader } from 'vue'
-import { loadUiVersion } from './theme'
+import { loadCardFinish, loadUiVersion } from './theme'
 
 type ThemeId = 'legacy' | 'repentance' | 'default'
 
@@ -29,7 +29,20 @@ export function themeLoader(relPath: string): AsyncComponentLoader {
 }
 
 // —— 叶子解析：功能组件（编辑器、battle）取当前主题的样式叶子 ——
-export const resolveCard = (): AsyncComponentLoader => themeLoader('turris/card/Card.vue')
+function useHardcover(): boolean {
+  return currentTheme() === 'repentance' && loadCardFinish() === 'hardcover'
+}
+
+export const resolveCard = (): AsyncComponentLoader =>
+  themeLoader(useHardcover() ? 'turris/card/hardcover/Card.vue' : 'turris/card/Card.vue')
+export const resolveMiniCard = (): AsyncComponentLoader =>
+  useHardcover()
+    ? themeLoader('turris/card/hardcover/TicketThumb.vue')
+    : (() => import('../pages/utility/turris/card/MiniCard.vue')) as AsyncComponentLoader
+export const resolveSecondaryCard = (): AsyncComponentLoader =>
+  useHardcover() ? themeLoader('turris/card/hardcover/TicketCard.vue') : resolveCard()
+export const resolveAnomalies = (): AsyncComponentLoader =>
+  themeLoader(useHardcover() ? 'turris/components/hardcover/Anomalies.vue' : 'turris/components/Anomalies.vue')
 export const resolvePreview = (): AsyncComponentLoader => themeLoader('turris/editor/PreviewModal.vue')
 export const resolveTermsText = (): AsyncComponentLoader => themeLoader('turris/terms/RenderedText.vue')
 

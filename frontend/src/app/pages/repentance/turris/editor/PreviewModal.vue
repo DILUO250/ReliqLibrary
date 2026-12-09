@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Librarian, LibrarianSheet, Mechanism, BattleCard } from '@rtl/shared'
 import {
   parseSheet,
@@ -13,7 +13,9 @@ import {
   isSecondaryUnit,
   isInheritingForm,
 } from '@rtl/shared'
-import VisualCard from '../card/Card.vue'
+import { resolveCard } from '@/app/theme/resolve'
+
+const VisualCard = defineAsyncComponent(resolveCard())
 import StatGlyph from '../components/StatGlyph.vue'
 import RenderedText from '../terms/RenderedText.vue'
 import TermMarkIcon from '@/app/pages/utility/turris/terms/TermMarkIcon.vue'

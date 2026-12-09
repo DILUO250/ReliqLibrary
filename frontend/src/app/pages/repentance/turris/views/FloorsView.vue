@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { AnomalyEntity, BattleSystemId, Floor, Librarian } from '@rtl/shared'
 import { BATTLE_SYSTEMS, toRoman, parseSheet, parseFloorAttributes, elementAttributeDisplay, elementIconUrl } from '@rtl/shared'
@@ -12,7 +12,9 @@ import DeckPreviewModal from '../editor/PreviewModal.vue'
 import FloorManageModal from './FloorManageModal.vue'
 import LibrarianGrid from '../components/LibrarianGrid.vue'
 import Attachments from '../components/Attachments.vue'
-import Anomalies from '../components/Anomalies.vue'
+import { resolveAnomalies } from '@/app/theme/resolve'
+
+const Anomalies = defineAsyncComponent(resolveAnomalies())
 
 type FloorTab = 'librarians' | 'extras' | 'anomalies'
 const route = useRoute()

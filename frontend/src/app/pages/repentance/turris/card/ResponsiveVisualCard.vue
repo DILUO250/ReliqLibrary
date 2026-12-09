@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { BattleCard } from '@rtl/shared'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
-import VisualCard from './Card.vue'
+import { resolveCard } from '@/app/theme/resolve'
+
+const VisualCard = defineAsyncComponent(resolveCard())
 
 defineProps<{ card: BattleCard; privateTerms?: PrivateTerm[] }>()
 const host = ref<HTMLElement | null>(null)

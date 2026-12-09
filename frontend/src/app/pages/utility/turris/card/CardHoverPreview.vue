@@ -15,7 +15,7 @@
  */
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { BattleCard } from '@rtl/shared'
-import { resolveCard } from '@/app/theme/resolve'
+import { resolveCard, resolveSecondaryCard } from '@/app/theme/resolve'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
 
 const props = defineProps<{
@@ -24,9 +24,13 @@ const props = defineProps<{
   x: number
   y: number
   privateTerms?: PrivateTerm[]
+  secondary?: boolean
+  source?: string
 }>()
 
-const CardComponent = defineAsyncComponent(resolveCard())
+const PrimaryCard = defineAsyncComponent(resolveCard())
+const SecondaryCard = defineAsyncComponent(resolveSecondaryCard())
+const CardComponent = computed(() => props.secondary ? SecondaryCard : PrimaryCard)
 
 const MARGIN = 16
 const MAX_W = 300
@@ -130,6 +134,7 @@ watch([() => props.x, () => props.y], place)
         cost-label="光芒"
         :render-terms="true"
         :private-terms="privateTerms"
+        :source="secondary ? source : undefined"
       />
     </div>
   </Teleport>

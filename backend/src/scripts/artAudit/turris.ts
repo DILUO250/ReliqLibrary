@@ -47,6 +47,11 @@ const TURRIS_CODE_REFS: CodeRefRule[] = [
     source: 'utility/turris/components/LibrarianStars.vue；shared/src/index.ts → LIBRARIAN_STAR_MAX',
   },
   {
+    match: (rel) => rel.startsWith('turris/card-materials/'),
+    reason: '精装卡牌材质（卡框、内层、规则区、骰片、费用与共享纸纹）',
+    source: 'repentance/turris/card/hardcover/materials.ts → CARD_MATERIALS',
+  },
+  {
     match: (rel) => rel.startsWith('turris/icons/'),
     reason: '词条前缀自制图标（1em 方槽，按属性/词条名映射）',
     source: 'frontend/src/features/turris/terms/termMarks.ts → I() 规则表（含私人词条 emoji 字段里的路径）',

@@ -14,10 +14,9 @@ import FloorEditorModal from './FloorEditorModal.vue'
 import AnomalyCodeLink from '@/app/pages/utility/shared/AnomalyCodeLink.vue'
 import LibrarianEditorModal from './LibrarianEditorModal.vue'
 import AnomalyEntityEditorModal from './AnomalyEntityEditorModal.vue'
-import { resolveCard, resolvePreview, resolveTermsText } from '@/app/theme/resolve'
+import { resolveCard, resolveMiniCard, resolvePreview, resolveTermsText } from '@/app/theme/resolve'
 import CardCarousel from '@/app/pages/utility/turris/card/CardCarousel.vue'
 import CarouselNav from '@/app/pages/utility/turris/card/CarouselNav.vue'
-import MiniCard from '@/app/pages/utility/turris/card/MiniCard.vue'
 
 const floors = ref<Floor[]>([])
 const librarians = ref<Librarian[]>([])
@@ -29,6 +28,7 @@ const expandedId = ref<number | null>(null)
 
 // 卡牌/预览/词条样式叶子由解析器按当前主题注入。
 const CardComponent = defineAsyncComponent(resolveCard())
+const MiniCard = defineAsyncComponent(resolveMiniCard())
 const PreviewModal = defineAsyncComponent(resolvePreview())
 const RenderedText = defineAsyncComponent(resolveTermsText())
 
@@ -777,7 +777,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
                               <div v-if="p.cards?.length" class="epage-cards">
                                 <span class="epage-cards__label">关联卡牌</span>
                                 <div class="epage-cards__row">
-                                  <MiniCard v-for="(pc, pci) in p.cards" :key="pci" :card="pc" />
+                                  <MiniCard v-for="(pc, pci) in p.cards" :key="pci" :card="pc" :source="`${e.name} / ${p.name}`" />
                                 </div>
                               </div>
                             </div>

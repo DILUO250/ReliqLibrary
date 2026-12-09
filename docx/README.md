@@ -192,6 +192,8 @@ frontend\
 
 **铁律：功能层（`features/`）之间禁止互相 import；视觉层三棵主题树（`default/legacy/repentance`）之间也互不 import。** 功能逻辑放 `features/`，主题无关共享视觉零件放 `app/pages/utility/`，主题组件由 `app/theme/resolve.ts` 按 `loadUiVersion()` 解析（legacy/repentance，缺失回退 default）。
 
+**卡牌工艺（2026-12）**：忏悔主题下另有「平装 / 精装」选择，存于 `rtl.card-finish`，默认平装。平装继续使用原 `VisualCard`；精装组件位于 `repentance/turris/card/hardcover/` 与 `repentance/turris/components/hardcover/`，覆盖全前缀一级材质卡、二级票根缩略/悬浮/Modal、异常母页与 EGO 双工作区。解析统一走 `resolveCard()`、`resolveMiniCard()`、`resolveSecondaryCard()`、`resolveAnomalies()`；原初主题自动使用平装，但保留用户的工艺选择。精装纹理由 `npm run assets:card-materials` 从 16.5 草稿生成到 `public/art/turris/card-materials/`，该目录已登记为代码引用素材。
+
 ### 5.2 迎书楼 turris 重点导览（战斗系统主场）
 
 ```
