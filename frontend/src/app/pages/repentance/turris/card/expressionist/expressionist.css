@@ -1,0 +1,935 @@
+/* v3.1 表现主义精装版：同步 17.3 当前评审稿。
+   分色相框、内陷内容面、骰轨便签、版尾与条件式附页均由表现主义版本独占。 */
+
+/* ── 一级卡：外圈负责封装，内圈负责分区，骰轨位于相框之上 ────────────── */
+.visual-card.expressionist-card[data-material] {
+  --ink: var(--mat-ink);
+  --muted: var(--mat-ink-dim);
+  --c-ink: var(--mat-ink);
+  --c-ink-dim: var(--mat-ink-dim);
+  --c-ink-faint: var(--mat-ink-dim);
+  color: var(--mat-ink);
+  background: var(--mat-art-edge);
+  border: 2px solid var(--mat-art-edge);
+  border-right-color: transparent;
+  outline: 2px solid var(--mat-art-edge);
+  outline-offset: 0;
+  border-radius: .18em;
+  box-shadow: none;
+}
+.visual-card.expressionist-card[data-material]::before {
+  inset: .43em;
+  border: 1px solid var(--mat-accent);
+  border-right-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+.visual-card.expressionist-card[data-material]::after {
+  content: '';
+  inset: 1.15em auto 1.15em .2em;
+  width: .3em;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+  background: repeating-linear-gradient(0deg, var(--mat-accent) 0 .48em, transparent .48em .82em);
+  box-shadow: none;
+  z-index: 6;
+  pointer-events: none;
+}
+.expressionist-card[data-material] .r5-face {
+  background: var(--mat-surface-base);
+  box-shadow: inset 0 .2em 0 var(--mat-rules-base), inset 0 -.2em 0 color-mix(in srgb, var(--mat-surface-base) 82%, #11100f);
+  text-shadow: none;
+}
+.expressionist-card[data-material] .r5-face::before {
+  content: '';
+  position: absolute;
+  inset: .65em;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--mat-surface-base);
+  border: 2px solid var(--mat-art-edge);
+  border-right-color: transparent;
+  border-radius: 0;
+  box-shadow: .2em .2em 0 color-mix(in srgb, var(--mat-accent) 72%, #11100f);
+}
+.expressionist-card[data-material] .r5-face > :not(.r5-flip) { position: relative; z-index: 1; }
+
+/* ── 卡头与费用：恢复第二次版本的套色接触层 ─────────────────────────── */
+.expressionist-card[data-material] .vc-top { text-shadow: none; }
+.expressionist-card[data-material] .vc-name {
+  color: var(--mat-ink);
+  font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  font-weight: 900;
+  letter-spacing: 0;
+  text-shadow: none;
+}
+.expressionist-card[data-material] .vc-prefix {
+  color: var(--mat-surface-base);
+  background: var(--mat-art-edge);
+  border: 2px solid var(--mat-accent);
+  border-radius: 0;
+  box-shadow: .16em .16em 0 var(--mat-accent);
+  font-family: Arial, sans-serif;
+  font-weight: 900;
+}
+.expressionist-card[data-material] .vc-kicker,
+.expressionist-card[data-material] .vc-foot,
+.expressionist-card[data-material] .vc-label { color: var(--mat-ink-dim); text-shadow: none; }
+.expressionist-card[data-material] .vc-tag {
+  color: var(--mat-ink-dim);
+  background: transparent;
+  border: 1px solid var(--mat-ink-dim);
+  border-radius: 0;
+}
+.expressionist-card[data-material] .vc-tag--attr,
+.expressionist-card[data-material] .vc-tag--override { color: var(--mat-accent); border-color: var(--mat-accent); }
+.expressionist-card[data-material] .fs { border-radius: 0; box-shadow: .12em .12em 0 #11100f; }
+.expressionist-card[data-material] .vc-cost {
+  color: var(--mat-on-cost);
+  background: var(--mat-art-edge);
+  border: 2px solid var(--mat-accent);
+  border-radius: 0;
+  clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%);
+  box-shadow: .26em .26em 0 var(--mat-accent);
+  text-shadow: none;
+  transform: rotate(-2deg);
+}
+.expressionist-card[data-material] .vc-cost b,
+.expressionist-card[data-material] .vc-cost small { color: var(--mat-on-cost); }
+.expressionist-card[data-material] .vc-cost b {
+  font-family: Arial, sans-serif;
+  font-weight: 900;
+  letter-spacing: -.06em;
+}
+.expressionist-card[data-material='gold'] .vc-cost { background: var(--mat-rules-base); color: var(--mat-on-cost); }
+.expressionist-card[data-material='def'] .vc-cost { background: var(--mat-accent); color: var(--mat-on-cost); }
+.expressionist-card[data-material='ex'] .vc-cost { background: #11100f; color: var(--mat-on-cost); }
+
+/* ── 卡图：无 v3.1 附加层；恢复第二次版本的紫色/专色右下叠层 ─────────── */
+.expressionist-card[data-material] .r5-artregion {
+  border: 1px solid var(--mat-art-edge);
+  border-right-color: transparent;
+  border-radius: 0;
+  outline: none;
+  box-shadow: .28em .28em 0 var(--mat-accent);
+}
+.expressionist-card[data-material] .r5-artlayers { border-radius: 0; }
+.expressionist-card[data-material] .mat-art-finish { display: none !important; }
+.expressionist-card[data-material] .mat-field-watermark {
+  color: var(--mat-accent);
+  opacity: .32;
+  filter: none;
+}
+.expressionist-card[data-material].is-foil .r5-artregion { border-color: var(--mat-accent); }
+.expressionist-card[data-material] .r5-track { filter: none; }
+.expressionist-card[data-material] .r5-flip { filter: drop-shadow(0 1px 0 rgba(255,255,255,.18)); }
+
+/* ── 普通规则：连续单色阅读区，保留第二次版本的侧向色条 ─────────────── */
+.expressionist-card[data-material] .vc-label {
+  color: var(--mat-ink-dim);
+  font-weight: 900;
+  text-shadow: none;
+}
+.expressionist-card[data-material] .vc-label::after {
+  height: 1px;
+  background: var(--mat-accent);
+}
+.expressionist-card[data-material] .vc-effects {
+  position: relative;
+  color: var(--mat-ink);
+  background: var(--mat-rules-base);
+  border: 1px solid var(--mat-art-edge);
+  border-radius: 0;
+  box-shadow: inset .22em 0 0 var(--mat-accent);
+}
+.expressionist-card[data-material] .vc-effects::before { display: none; }
+.expressionist-card[data-material] .vc-effect,
+.expressionist-card[data-material] .vc-effect.threshold,
+.expressionist-card[data-material] .vc-effect.stack {
+  color: var(--mat-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--mat-ink) 30%, transparent);
+  border-radius: 0;
+}
+.expressionist-card[data-material] .vc-trigger,
+.expressionist-card[data-material] .vc-effect.threshold .vc-trigger,
+.expressionist-card[data-material] .vc-effect.stack .vc-trigger {
+  color: var(--mat-accent);
+  background: transparent;
+  border: 0;
+  font-weight: 900;
+  text-shadow: none;
+}
+.expressionist-card[data-material] .vc-effect-text,
+.expressionist-card[data-material] .dc-name,
+.expressionist-card[data-material] .dc-special { text-shadow: none; }
+.expressionist-card[data-material] .r5-diefx-no { color: var(--mat-diefx-no); font-weight: 900; text-shadow: none; }
+.expressionist-card[data-material] .r5-diefx-lines { border-left: 1px solid var(--mat-diefx-no); }
+.expressionist-card[data-material] .vc-flavor {
+  background: transparent;
+  border-top: 1px solid var(--mat-accent);
+  border-radius: 0;
+}
+
+/* ── 骰片：恢复第二次版本的活字片与序号叠层 ─────────────────────────── */
+.expressionist-card[data-material] .dc-chip {
+  color: var(--mat-ink);
+  background-color: var(--mat-rules-base);
+  background-image: var(--mat-pattern-image);
+  background-size: 20px 20px;
+  border: 2px solid var(--mat-chip-edge);
+  border-right: 0;
+  border-radius: 0;
+  box-shadow: -.18em .18em 0 #11100f;
+}
+.expressionist-card[data-material] .dc-icon {
+  color: var(--mat-chip-icon);
+  background: var(--mat-surface-base);
+  border: 1px solid var(--mat-chip-edge);
+  border-radius: 0;
+  box-shadow: none;
+}
+.expressionist-card[data-material] .dc-no {
+  color: var(--mat-on-cost);
+  background: var(--mat-art-edge);
+  border: 1px solid var(--mat-accent);
+  border-radius: 0;
+  box-shadow: .1em .1em 0 var(--mat-accent);
+  font-family: Arial, sans-serif;
+  font-weight: 900;
+  text-shadow: none;
+  transform: rotate(-4deg);
+}
+.expressionist-card[data-material='gold'] .dc-no {
+  color: #11100f;
+  background: #f0dfad;
+  border-color: #11100f;
+  box-shadow: .1em .1em 0 #11100f;
+}
+.expressionist-card[data-material] .dc-range {
+  color: var(--mat-chip-range);
+  font-family: Arial, sans-serif;
+  font-weight: 900;
+  text-shadow: none;
+}
+.expressionist-card[data-material='relic'] .dc-chip,
+.expressionist-card[data-material='ego'] .dc-chip,
+.expressionist-card[data-material='dst'] .dc-chip,
+.expressionist-card[data-material='gx'] .dc-chip,
+.expressionist-card[data-material='elit1'] .dc-chip,
+.expressionist-card[data-material='elit2'] .dc-chip { background-color: var(--mat-surface-base); }
+
+/* ── 特殊区：独立剧目指令板，保留专色叠层 ───────────────────────────── */
+.expressionist-card[data-material] .sz {
+  --sz-head-ink: #f2e6cf;
+  color: var(--mat-ink);
+  background: var(--mat-rules-base);
+  border: 2px solid var(--mat-art-edge);
+  border-radius: 0;
+  box-shadow: .18em .18em 0 var(--mat-accent), inset 0 .12em .25em rgba(0,0,0,.06);
+}
+.expressionist-card[data-material] .sz-head {
+  color: var(--sz-head-ink);
+  background: var(--sz-accent);
+  border-bottom: 2px solid var(--mat-art-edge);
+  font-weight: 900;
+}
+.expressionist-card[data-material] .sz-head b { font-weight: 900; }
+.expressionist-card[data-material] .sz-sub {
+  color: var(--mat-art-edge);
+  background: var(--mat-surface-base);
+  border: 1px solid var(--mat-art-edge);
+  border-radius: 0;
+}
+.expressionist-card[data-material] .sz-body {
+  color: var(--mat-ink);
+  background: color-mix(in srgb, var(--mat-rules-base) 88%, var(--mat-accent));
+}
+.expressionist-card[data-material] .sz-body::before {
+  width: 3px;
+  background: var(--sz-accent);
+}
+.expressionist-card[data-material] .sz-row { color: var(--mat-ink); }
+.expressionist-card[data-material] .sz-dot {
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+.expressionist-card[data-material] .sz--light {
+  --sz-ink: var(--mat-ink);
+  --sz-muted: var(--mat-ink-dim);
+  --sz-bg: var(--mat-rules-base);
+}
+.expressionist-card[data-material] .sz--duality .sz-head {
+  color: #f2e6cf;
+  background: linear-gradient(90deg, var(--sz-accent) 0 52%, #11100f 52% 100%);
+}
+.expressionist-card[data-material] .sz--switch .sz-head {
+  color: var(--sz-accent);
+  background: #11100f;
+  border-top: .3em solid var(--sz-accent);
+}
+.expressionist-card[data-material] .sz--switch .sz-body { background: var(--mat-rules-base); }
+.expressionist-card[data-material] .sz--switch .sw-no {
+  color: var(--mat-art-edge);
+  background: var(--sz-accent);
+  border-radius: 0;
+}
+
+/* ── 望：独立黑金计数器，保留原有组件接触阴影 ───────────────────────── */
+.expressionist-card[data-material] .vc-hope {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  color: #f0dfad;
+  background: #11100f;
+  border: 3px double #a66f08;
+  border-radius: 0;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -.2em .35em rgba(104,61,3,.12), 0 .14em .25em rgba(0,0,0,.15);
+}
+.expressionist-card[data-material] .vc-hope-title {
+  margin: 0;
+  padding: .5em .65em;
+  color: #11100f;
+  background: #ddb638;
+  border-bottom: 2px solid #11100f;
+  font-weight: 900;
+}
+.expressionist-card[data-material] .vc-hope-title span:first-child { font-weight: 900; }
+.expressionist-card[data-material] .vc-hope-title span:last-child {
+  padding: .08em .32em;
+  color: #11100f;
+  border: 1px solid #11100f;
+  font-weight: 700;
+}
+.expressionist-card[data-material] .vc-hope-grid {
+  padding: .5em;
+  gap: .4em;
+}
+.expressionist-card[data-material] .vc-hope-grid > div {
+  padding: .45em .42em;
+  background: #1c1a13;
+  border: 1px solid #a66f08;
+}
+.expressionist-card[data-material] .vc-hope-grid > div:first-child { border-left: 1px solid #a66f08; }
+.expressionist-card[data-material] .vc-hope-grid small { color: #ddb638; }
+.expressionist-card[data-material] .vc-hope-grid b { color: #f0dfad; }
+
+/* ── 二级票根：内部叠层保留，文末补充封装外沿与厚度光影 ────────────── */
+body .expressionist-ticket.expressionist-ticket {
+  color: #11100f;
+  background: #e6dcc5;
+  border: 3px solid #11100f;
+  outline: 2px solid #11100f;
+  outline-offset: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+body .expressionist-ticket.expressionist-ticket::before { background: none; }
+body .expressionist-ticket.expressionist-ticket .ticket-name,
+body .expressionist-ticket.expressionist-ticket .ticket-no { font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif; font-weight: 900; }
+body .expressionist-ticket.expressionist-ticket .ticket-stamp {
+  color: #e6dcc5;
+  background: #11100f;
+  border: 2px solid var(--ticket-accent);
+  border-radius: 0;
+  box-shadow: .16em .16em 0 var(--ticket-accent);
+}
+body .expressionist-ticket.expressionist-ticket .ticket-source { border-bottom: 2px solid #11100f; }
+body .expressionist-ticket.expressionist-ticket .ticket-effect { border-bottom: 1px solid #11100f; }
+body .expressionist-ticket.expressionist-ticket .ticket-stub {
+  background: #d5cbb6;
+  border-left: 2px dashed #11100f;
+  box-shadow: inset .25em 0 .45em -.3em rgba(57,39,23,.5);
+}
+body .expressionist-ticket.expressionist-ticket .ticket-stub::before,
+body .expressionist-ticket.expressionist-ticket .ticket-stub::after { box-shadow: inset .12em 0 .16em rgba(0,0,0,.25); }
+body .expressionist-ticket.expressionist-ticket .ticket-cost {
+  color: #e6dcc5;
+  background: #11100f;
+  border: 2px solid var(--ticket-accent);
+  border-radius: 0;
+  box-shadow: .2em .2em 0 var(--ticket-accent);
+  transform: rotate(-3deg);
+}
+body .expressionist-ticket.expressionist-ticket .ticket-cost b,
+body .expressionist-ticket.expressionist-ticket .ticket-die-top b { font-family: Arial, sans-serif; font-weight: 900; }
+body .expressionist-ticket.expressionist-ticket .ticket-die { border-bottom: 1px solid #11100f; }
+
+/* ── 异常母页：内部层次保留，文末补充封装外沿与厚度光影 ────────────── */
+body .expressionist-anomaly .expressionist-anomaly-page {
+  color: #11100f;
+  background: #e6dcc5;
+  border: 3px solid #11100f;
+  outline: 2px solid #11100f;
+  outline-offset: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+body .expressionist-anomaly .expressionist-anomaly-page::before { background: none; }
+body .expressionist-anomaly .expressionist-anomaly-page::after {
+  background: repeating-linear-gradient(0deg, #11100f 0 1.2em, var(--entity-color) 1.2em 1.55em, #11100f 1.55em 2.2em);
+  box-shadow: 2px 0 0 var(--entity-color);
+}
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-contamination {
+  opacity: .7;
+  background: linear-gradient(155deg, transparent 0 82%, color-mix(in srgb, var(--entity-color) 40%, transparent) 82% 100%);
+}
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-head,
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-identity,
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-rules h3,
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-derivatives-head,
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-foot { border-color: #11100f; }
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-identity h2,
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-rules > h1,
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-ticket b { font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif; font-weight: 900; }
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-cost {
+  color: #e6dcc5;
+  background: #11100f;
+  border: 2px solid var(--entity-color);
+  border-radius: 0;
+  box-shadow: .2em .2em 0 var(--entity-color);
+  transform: rotate(-2deg);
+}
+body .expressionist-anomaly .expressionist-anomaly-page.negative .anomaly-cost,
+body .expressionist-anomaly .expressionist-anomaly-page.positive .anomaly-cost,
+body .expressionist-anomaly .expressionist-anomaly-page.neutral .anomaly-cost,
+body .expressionist-anomaly .expressionist-anomaly-page.dual .anomaly-cost { background: #11100f; }
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-seal { border: 2px solid currentColor; border-radius: 0; }
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-effect {
+  background: #eee5d2;
+  border: 2px solid #11100f;
+  box-shadow: .22em .22em 0 #11100f;
+}
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-mechanism { border-bottom: 1px solid #11100f; }
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-derivatives {
+  background: #d5cbb6;
+  border-left: 2px dashed #11100f;
+}
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-ticket {
+  color: #11100f;
+  background: #e6dcc5;
+  border: 2px solid #11100f;
+  border-radius: 0;
+  box-shadow: .16em .16em 0 #11100f;
+}
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-ticket:hover { outline: 2px solid var(--entity-color); }
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-ticket > i { border-left: 2px solid #11100f; }
+
+
+/* ── 第三轮增量：实体边缘、骰片破版与空白驱动版尾 ───────────────────── */
+.visual-card.expressionist-card[data-material] { overflow: visible; }
+
+/* 卡图位置不变，只让既有骰子轨冲出书封。 */
+.expressionist-card[data-material] .r5-track {
+  right: calc(-2.1 * var(--r5-card-em, 1em));
+}
+
+/* 窄纸板边口与裁切油墨；当前外廓光影由文末表现主义规则统一管理。 */
+.expressionist-card[data-material] .r5-face::after {
+  content: '';
+  position: absolute;
+  z-index: 8;
+  left: .42em;
+  right: .18em;
+  bottom: .2em;
+  height: .32em;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 .72em, color-mix(in srgb, var(--mat-art-edge) 58%, transparent) .72em .78em, transparent .78em 1.08em),
+    linear-gradient(90deg, var(--mat-art-edge) 0 7%, var(--mat-surface-base) 7% 19%, var(--mat-art-edge) 19% 21%, var(--mat-surface-base) 21% 76%, var(--mat-accent) 76% 100%);
+  border-top: 1px solid var(--mat-art-edge);
+  clip-path: polygon(0 0, 100% 0, 99.6% 68%, 98.4% 45%, 97.2% 100%, 94% 100%, 93.4% 64%, 92.8% 100%, 70% 100%, 69.5% 58%, 69% 100%, 24% 100%, 23.6% 62%, 23.1% 100%, 0 100%);
+  opacity: .92;
+}
+
+/* 版尾只占据排版完成后的真实空白；absolute 不参与正文测量。 */
+.expressionist-card[data-material] .r5-body { position: relative; }
+.expressionist-card[data-material] .r5-body > * { position: relative; z-index: 1; }
+.expressionist-card[data-colophon='brief'] .r5-body::after,
+.expressionist-card[data-colophon='full'] .r5-body::after {
+  content: attr(data-colophon-line);
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  right: 0;
+  bottom: var(--colophon-bottom, .2em);
+  padding-top: .45em;
+  color: var(--mat-ink-dim);
+  border-top: 1px solid var(--mat-accent);
+  font: 700 .58em Arial, sans-serif;
+  letter-spacing: .12em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.expressionist-card[data-colophon='full'] .r5-body::before {
+  content: attr(data-colophon-mark);
+  position: absolute;
+  z-index: 0;
+  right: .08em;
+  bottom: calc(var(--colophon-bottom, .35em) + .15em);
+  color: transparent;
+  -webkit-text-stroke: 1px var(--mat-accent);
+  font: 900 6em/1 Arial, sans-serif;
+  letter-spacing: -.06em;
+  opacity: .2;
+  pointer-events: none;
+}
+.expressionist-card[data-colophon='none'] .r5-body::before,
+.expressionist-card[data-colophon='none'] .r5-body::after { display: none; }
+
+
+/* 破版后骰片已是独立出界组件：恢复右封边，避免右侧开口悬空。 */
+.expressionist-card[data-material] .dc-chip { border-right: 2px solid var(--mat-chip-edge); }
+
+
+/* 只在末颗芯片下露出一枚小纸角，不添加整条背纸或底座。 */
+.expressionist-card[data-material] .r5-track::before { display: none; }
+.expressionist-card[data-material] .r5-track::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: auto;
+  right: .06em;
+  top: calc(100% - .1em);
+  width: .7em;
+  height: .7em;
+  pointer-events: none;
+  background-color: color-mix(in srgb, var(--mat-rules-base) 72%, #817764);
+  background-image: linear-gradient(135deg, transparent 47%, color-mix(in srgb, var(--mat-chip-edge) 60%, transparent) 47% 52%, transparent 52%);
+  border: 0;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  box-shadow: none;
+  filter: drop-shadow(1px 1px 0 var(--mat-chip-edge));
+}
+
+
+/* 特殊区标题响应卡牌配方；骰片右封边与末颗折痕保持不变。 */
+.expressionist-card[data-material] .sz-head {
+  color: var(--mat-special-head-ink);
+  background: var(--mat-special-head);
+  border-bottom-color: var(--mat-art-edge);
+}
+.expressionist-card[data-material] .sz-sub {
+  color: var(--mat-special-head-ink);
+  background: color-mix(in srgb, var(--mat-special-head-ink) 12%, transparent);
+  border-color: currentColor;
+}
+.expressionist-card[data-material] .sz--duality .sz-head {
+  color: var(--mat-special-head-ink);
+  background: linear-gradient(90deg, var(--mat-special-head) 0 52%, #11100f 52% 100%);
+}
+.expressionist-card[data-material] .sz--switch .sz-head {
+  color: var(--mat-accent);
+  background: #11100f;
+  border-top-color: var(--mat-accent);
+}
+.expressionist-card[data-material] .sz--switch .sz-sub {
+  color: var(--mat-accent);
+  background: transparent;
+  border-color: var(--mat-accent);
+}
+
+
+/* ── 条件式卡背：独立阅读页与纸页折角 ───────────────────────────────── */
+.expressionist-card[data-material] .r5-face--back {
+  padding: 1.15em 1.15em .85em;
+}
+.expressionist-card[data-material] .r5-face--back .vc-top {
+  flex: none;
+  min-height: 3.35em;
+  padding: 0 2.2em .55em 0;
+  border-bottom: 3px solid var(--mat-art-edge);
+}
+.expressionist-card[data-material] .r5-face--back .vc-cost { display: none; }
+.expressionist-card[data-material] .r5-face--back .vc-head-row {
+  min-height: 0;
+  margin-bottom: .25em;
+}
+.expressionist-card[data-material] .r5-face--back .vc-name {
+  font-size: 1.05em;
+  line-height: 1.3;
+}
+.expressionist-card[data-material] .r5-face--back .vc-title::after {
+  content: 'VERSO / 剧目附页';
+  display: block;
+  margin-top: .18em;
+  color: var(--mat-accent);
+  font: 900 .55em Arial, sans-serif;
+  letter-spacing: .18em;
+}
+.expressionist-card[data-material] .r5-back-body {
+  position: relative;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: .85em;
+  padding: .9em 1em 1.05em;
+  color: var(--mat-ink);
+  background: var(--mat-rules-base);
+  border: 1px solid var(--mat-art-edge);
+  border-left: .35em solid var(--mat-accent);
+  border-radius: 0;
+  box-shadow: .2em .2em 0 var(--mat-accent);
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-size: calc(var(--r5-card-em, 1em) * 1.02);
+  font-style: normal;
+  line-height: 1.85;
+  scrollbar-color: var(--mat-accent) var(--mat-rules-base);
+}
+.expressionist-card[data-material] .r5-back-body::-webkit-scrollbar { width: .35em; }
+.expressionist-card[data-material] .r5-back-body::-webkit-scrollbar-track { background: var(--mat-rules-base); }
+.expressionist-card[data-material] .r5-back-body::-webkit-scrollbar-thumb { background: var(--mat-accent); border: 0; }
+.expressionist-card[data-material] .r5-back-body::before,
+.expressionist-card[data-material] .r5-back-body::after { display: none; }
+.expressionist-card[data-material] .r5-back-body .vc-label {
+  margin: 0 0 .8em;
+  padding-bottom: .4em;
+  color: var(--mat-accent);
+  border-bottom: 1px solid var(--mat-accent);
+  font-family: 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  font-size: .68em;
+  letter-spacing: .18em;
+}
+.expressionist-card[data-material] .r5-back-body .vc-label::after { display: none; }
+.expressionist-card[data-material] .r5-back-body .vc-flavor,
+.expressionist-card[data-material] .r5-back-body .r5-back-block,
+.expressionist-card[data-material] .r5-back-body .r5-back-short {
+  margin: 0;
+  padding: 0;
+  color: var(--mat-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.expressionist-card[data-material] .r5-back-body .vc-flavor-line,
+.expressionist-card[data-material] .r5-back-body .rt-flavor,
+.expressionist-card[data-material] .r5-back-body .rt-flavor__body,
+.expressionist-card[data-material] .r5-back-body .rt-flavor-block,
+.expressionist-card[data-material] .r5-back-body .rt-flavor-block__body {
+  color: var(--mat-ink);
+  font-family: inherit;
+  font-size: 1em;
+  font-style: normal;
+  line-height: 1.85;
+  text-shadow: none;
+}
+.expressionist-card[data-material] .r5-back-body .rt-flavor,
+.expressionist-card[data-material] .r5-back-body .rt-flavor-block {
+  display: block;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.expressionist-card[data-material] .r5-back-body .rt-flavor > .rt-ico,
+.expressionist-card[data-material] .r5-back-body .rt-flavor-block > .rt-ico { display: none; }
+.expressionist-card[data-material] .r5-back-body .r5-reading { gap: 0; }
+.expressionist-card[data-material] .r5-back-body .r5-reading-block { margin-bottom: 1.25em; }
+.expressionist-card[data-material] .r5-back-body .r5-reading-block:last-child { margin-bottom: 0; }
+.expressionist-card[data-material] .r5-back-body .rt-flavor-block__body { color: inherit; }
+.expressionist-card[data-material] .r5-face--back .vc-foot {
+  flex: none;
+  margin-top: .75em;
+  padding: .5em .1em 0;
+  color: var(--mat-ink-dim);
+  border-top: 1px solid var(--mat-accent);
+  font-family: Arial, sans-serif;
+  letter-spacing: .12em;
+}
+
+/* 折角只在 data-r5-back=1 时出现；透明方区扩大命中范围。 */
+.expressionist-card[data-material] .r5-flip {
+  top: 0;
+  right: 0;
+  z-index: 20;
+  width: 2.8em;
+  height: 2.8em;
+  padding: 0;
+  color: var(--mat-special-head-ink);
+  background: transparent;
+  border: 0;
+  transform: none;
+  filter: none;
+  transition: transform .12s steps(2, end);
+}
+.expressionist-card[data-material] .r5-flip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--mat-accent);
+  border: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  filter: drop-shadow(-2px 2px 0 var(--mat-art-edge));
+}
+.expressionist-card[data-material] .r5-flip::after {
+  content: '附页';
+  position: absolute;
+  top: .25em;
+  right: .22em;
+  color: var(--mat-special-head-ink);
+  font: 900 .52em/1.1 'Noto Sans SC', sans-serif;
+  letter-spacing: .04em;
+  writing-mode: vertical-rl;
+}
+.expressionist-card[data-material] .r5-flip--back { transform: none; }
+.expressionist-card[data-material] .r5-flip--back::before {
+  background: var(--mat-special-head);
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+  filter: drop-shadow(2px 2px 0 var(--mat-art-edge));
+}
+.expressionist-card[data-material] .r5-flip--back::after { content: '返回'; }
+.expressionist-card[data-material] .r5-flip:hover { transform: translate(-.12em, .12em); }
+.expressionist-card[data-material] .r5-flip:focus-visible {
+  outline: 2px solid var(--mat-special-head-ink);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .expressionist-card[data-material] .r5-flip { transition: none; }
+}
+
+
+/* 附页符号只落在实测空白中；长文占满或滚动时不出现。 */
+.expressionist-card[data-verso-ornament='full'] .r5-back-body::before {
+  content: attr(data-verso-mark);
+  display: block;
+  position: absolute;
+  z-index: 0;
+  right: .22em;
+  bottom: .12em;
+  color: transparent;
+  -webkit-text-stroke: 1px var(--mat-accent);
+  font: 900 5.2em/1 Arial, sans-serif;
+  letter-spacing: -.06em;
+  opacity: .2;
+  pointer-events: none;
+}
+
+
+/* 卡背不展示浏览器滚动条；极端长文仍可用滚轮续读。 */
+.expressionist-card[data-material] .r5-back-body { scrollbar-width: none; }
+.expressionist-card[data-material] .r5-back-body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.expressionist-card[data-material][data-r5-back-scroll='1'] .r5-face--back .vc-foot span:last-child { font-size: 0; }
+.expressionist-card[data-material][data-r5-back-scroll='1'] .r5-face--back .vc-foot span:last-child::after {
+  content: '续读 ↓';
+  font-size: .75rem;
+}
+
+/* 📄 式折页：纸面轮廓与斜折角，不再使用实心大色块或文字。 */
+.expressionist-card[data-material] .r5-flip,
+.expressionist-card[data-material] .r5-flip--back {
+  top: 0;
+  right: 0;
+  width: 2.8em;
+  height: 2.8em;
+  padding: 0;
+  color: var(--mat-ink);
+  background: transparent;
+  border: 0;
+  transform: none;
+  filter: none;
+}
+.expressionist-card[data-material] .r5-flip::before,
+.expressionist-card[data-material] .r5-flip--back::before {
+  content: '';
+  position: absolute;
+  inset: .28em;
+  width: auto;
+  height: auto;
+  background: var(--mat-rules-base);
+  border: 0;
+  clip-path: polygon(0 0, 58% 0, 100% 42%, 100% 100%, 0 100%);
+  filter: drop-shadow(1px 1px 0 var(--mat-art-edge));
+}
+.expressionist-card[data-material] .r5-flip::after,
+.expressionist-card[data-material] .r5-flip--back::after {
+  content: '';
+  position: absolute;
+  top: .28em;
+  right: .28em;
+  left: auto;
+  width: 42%;
+  height: 42%;
+  color: transparent;
+  background: color-mix(in srgb, var(--mat-rules-base) 72%, var(--mat-art-edge));
+  border-left: 1px solid var(--mat-art-edge);
+  border-bottom: 1px solid var(--mat-art-edge);
+  clip-path: polygon(0 0, 0 100%, 100% 100%);
+  font: inherit;
+  writing-mode: initial;
+  filter: none;
+}
+.expressionist-card[data-material] .r5-flip:hover,
+.expressionist-card[data-material] .r5-flip--back:hover { transform: translate(-.08em, .08em); }
+.expressionist-card[data-material] .r5-flip:focus-visible {
+  outline: 2px solid var(--mat-accent);
+  outline-offset: 1px;
+}
+
+
+/* 只画卡角本身：三角折片 + 对角折痕，不画完整文档图标。 */
+.expressionist-card[data-material] .r5-flip,
+.expressionist-card[data-material] .r5-flip--back {
+  top: 0;
+  right: 0;
+  width: 2.35em;
+  height: 2.35em;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  transform: none;
+  filter: none;
+}
+.expressionist-card[data-material] .r5-flip::before,
+.expressionist-card[data-material] .r5-flip--back::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, var(--mat-rules-base) 0 48%, color-mix(in srgb, var(--mat-rules-base) 72%, var(--mat-art-edge)) 48% 100%);
+  border: 0;
+  clip-path: polygon(0 0, 0 100%, 100% 100%);
+  filter: drop-shadow(-1px 1px 0 var(--mat-art-edge));
+  transition: transform .12s steps(2, end);
+}
+.expressionist-card[data-material] .r5-flip::after,
+.expressionist-card[data-material] .r5-flip--back::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: auto;
+  width: 142%;
+  height: 1px;
+  background: var(--mat-art-edge);
+  border: 0;
+  clip-path: none;
+  transform: rotate(45deg);
+  transform-origin: 0 0;
+  filter: none;
+}
+.expressionist-card[data-material] .r5-flip:hover,
+.expressionist-card[data-material] .r5-flip--back:hover { transform: none; }
+.expressionist-card[data-material] .r5-flip:hover::before,
+.expressionist-card[data-material] .r5-flip--back:hover::before { transform: translate(.1em, .1em); }
+
+
+/* 半尺寸双纸折角：外缘露出同皮肤色空白内纸，内侧为折下纸片。 */
+.expressionist-card[data-material] .r5-flip,
+.expressionist-card[data-material] .r5-flip--back {
+  width: 2.35em;
+  height: 2.35em;
+  overflow: visible;
+  background: transparent;
+  transform: none;
+}
+.expressionist-card[data-material] .r5-flip::before,
+.expressionist-card[data-material] .r5-flip--back::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: 50%;
+  height: 50%;
+  background: var(--mat-surface-base);
+  border: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+  filter: none;
+  transform: none;
+}
+.expressionist-card[data-material] .r5-flip::after,
+.expressionist-card[data-material] .r5-flip--back::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: 50%;
+  height: 50%;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--mat-surface-base) 88%, var(--mat-art-edge)) 0 48%, var(--mat-art-edge) 48% 51%, var(--mat-surface-base) 51% 100%);
+  border: 0;
+  clip-path: polygon(0 0, 0 100%, 100% 100%);
+  filter: drop-shadow(-1px 1px 0 var(--mat-art-edge));
+  transform: none;
+}
+.expressionist-card[data-material] .r5-flip:hover::before,
+.expressionist-card[data-material] .r5-flip--back:hover::before,
+.expressionist-card[data-material] .r5-flip:hover::after,
+.expressionist-card[data-material] .r5-flip--back:hover::after { transform: none; }
+
+.expressionist-card .r5-body[data-has-flavor='1']::after { display: none; }
+
+
+/* ── 当前 17.3：分色相框、内陷内容面与贴在框上的骰轨便签 ─────────────── */
+.visual-card.expressionist-card[data-material] {
+  --mat-outer-edge: var(--mat-frame-outer);
+  --mat-inner-line: color-mix(in srgb, var(--mat-art-edge) 48%, var(--mat-surface-base));
+  --mat-cut-light: color-mix(in srgb, var(--mat-rules-base) 72%, #ffffff);
+  background: var(--mat-frame-base);
+  border-color: var(--mat-frame-outer);
+  border-right-color: var(--mat-frame-outer);
+  outline: 4px solid var(--mat-frame-outer);
+  outline-offset: 0;
+  box-shadow: 0 .28em 0 rgba(0, 0, 0, .7), 0 .7em 1.1em rgba(0, 0, 0, .38);
+}
+.visual-card.expressionist-card[data-material]::before {
+  inset: 0;
+  z-index: 9;
+  border: .56em solid var(--mat-frame-base);
+  border-radius: .18em;
+  border-image: linear-gradient(135deg, var(--mat-frame-highlight) 0 10%, var(--mat-frame-base) 10% 78%, var(--mat-frame-recess) 78% 100%) 1;
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+.visual-card.expressionist-card[data-material]::after { z-index: 10; }
+.expressionist-card[data-material] .r5-face {
+  box-shadow:
+    inset .2em .22em 0 color-mix(in srgb, var(--mat-frame-recess) 42%, transparent),
+    inset -.12em -.12em 0 color-mix(in srgb, var(--mat-frame-highlight) 24%, transparent),
+    inset 0 .2em 0 var(--mat-rules-base),
+    inset 0 -.2em 0 color-mix(in srgb, var(--mat-surface-base) 82%, #11100f);
+}
+.expressionist-card[data-material] .r5-face::before {
+  border: 1px solid var(--mat-inner-line);
+  border-right-color: transparent;
+}
+.expressionist-card[data-material] .r5-artregion {
+  border-color: var(--mat-inner-line);
+  border-right-color: transparent;
+}
+.expressionist-card[data-material] .vc-effects,
+.expressionist-card[data-material] .r5-back-body { border-color: var(--mat-inner-line); }
+.expressionist-card[data-material] .sz { border: 1px solid var(--mat-inner-line); }
+.expressionist-card[data-material] .sz-head { border-bottom: 1px solid var(--mat-inner-line); }
+.expressionist-card[data-material] .r5-face--back .vc-top { border-bottom-width: 2px; }
+.expressionist-card[data-material] .r5-face > .r5-artregion { z-index: auto; }
+.expressionist-card[data-material] .r5-track { z-index: 12; }
+.expressionist-card[data-material] .r5-flip { z-index: 15; }
+
+body .expressionist-ticket.expressionist-ticket {
+  border-color: #6e5b4d;
+  outline: 4px solid #6e5b4d;
+  outline-offset: 0;
+  box-shadow: inset 1px 1px 0 rgba(255, 250, 235, .72), 0 .28em 0 rgba(0, 0, 0, .7), 0 .7em 1.1em rgba(0, 0, 0, .38);
+}
+body .expressionist-ticket.expressionist-ticket .ticket-source,
+body .expressionist-ticket.expressionist-ticket .ticket-effect,
+body .expressionist-ticket.expressionist-ticket .ticket-die { border-color: #6b6154; }
+body .expressionist-ticket.expressionist-ticket .ticket-stub { border-left-width: 1px; }
+body .expressionist-anomaly .expressionist-anomaly-page {
+  border-color: #6e5b4d;
+  outline: 4px solid #6e5b4d;
+  outline-offset: 0;
+  box-shadow: inset 1px 1px 0 rgba(255, 250, 235, .72), 0 .28em 0 rgba(0, 0, 0, .7), 0 .7em 1.1em rgba(0, 0, 0, .38);
+}
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-head,
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-identity,
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-rules h3,
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-derivatives-head,
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-foot { border-color: #6b6154; }
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-effect { border: 1px solid #5d5549; }
+body .expressionist-anomaly .expressionist-anomaly-page .anomaly-derivatives { border-left-width: 1px; }

@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, watch } from 'vue'
-import type { BattleCard, DiceSpecial } from '@rtl/shared'
-import { DICE_SPECIAL_MAX, diceSpecials, normalizeCard, parseCardZones, PKM_TYPES } from '@rtl/shared'
+import { computed, onMounted, watch } from 'vue'
+import type { BattleCard, CardFinishId, DiceSpecial } from '@rtl/shared'
+import { DICE_SPECIAL_MAX, diceSpecials, normalizeCard, normalizeCardFinish, parseCardZones, PKM_TYPES } from '@rtl/shared'
 import type { ZoneModel } from '@rtl/shared'
 import MarkInserter from './MarkInserter.vue'
 import SpecialZoneEditor from './SpecialZoneEditor.vue'
-import { resolveCard } from '@/app/theme/resolve'
+import { cardComponent, supportsCardFinish } from '@/app/theme/resolve'
 import { ensureTermIndex } from '@/features/turris/terms/renderer'
 import { useTermsStore } from '@/features/turris/store/terms'
 import { formatToCss } from '@/features/turris/terms/format'
@@ -23,12 +23,14 @@ const props = withDefaults(
     prefixes?: string[]
     /** 是否显示卡牌属性编辑（BASE/PKM 模板开放）。 */
     showAttr?: boolean
+    /** 一级卡可独立选择装订版本；异常实体衍生卡与 EGO 由宿主统一决定。 */
+    showFinish?: boolean
     costLabel?: string
     /** 卡牌在卡组中是否可上移/下移（首尾禁用对应箭头）。 */
     canMoveUp?: boolean
     canMoveDown?: boolean
   }>(),
-  { prefixes: undefined, showAttr: false, costLabel: '费用' },
+  { prefixes: undefined, showAttr: false, showFinish: true, costLabel: '费用' },
 )
 const emit = defineEmits<{
   (e: 'duplicate'): void
@@ -37,8 +39,15 @@ const emit = defineEmits<{
   (e: 'move-down'): void
 }>()
 
-// 卡牌样式叶子由解析器按当前主题注入（legacy/repentance/default 各自独立文件）。
-const CardComponent = defineAsyncComponent(resolveCard())
+// 一级卡按自身 finish 渲染；二级卡由调用方显式关闭独立选择并改传宿主版本。
+const CardComponent = computed(() => cardComponent(props.card.finish))
+const showFinishPicker = computed(() => props.showFinish && supportsCardFinish())
+const FINISHES: Array<{ id: CardFinishId; label: string }> = [
+  { id: 'paperback', label: '平装' },
+  { id: 'realistic', label: '现实主义' },
+  { id: 'expressionist', label: '表现主义' },
+]
+if (props.showFinish) props.card.finish = normalizeCardFinish(props.card.finish)
 
 // 表单选项统一从术语词典（SQLite 经 store 缓存）读取 —— 单一术语源。
 const termsStore = useTermsStore()
@@ -148,6 +157,35 @@ function syncZones(zones: ZoneModel[], text: string): void {
 
 const DICE_EFFECT_MAX = 3
 
+const DICE_EFFECT_PREFIXES = [
+  '[命中]',
+  '[拼赢]',
+  '[拼输]',
+  '[平局]',
+  '[拼赢]/[平局]',
+  '[拼输]/[平局]',
+  '[暴击]',
+  '[击晕]',
+  '[最大值-命中]',
+  '[最小值-命中]',
+  '[单方面-命中]',
+  '[使用前]',
+  '[被用]',
+  '[未用]',
+  '[斩杀]',
+  '[斩杀]/[击晕]',
+  '[未摧毁-命中]',
+] as const
+const DICE_EFFECT_PREFIXES_BY_LENGTH = [...DICE_EFFECT_PREFIXES].sort((a, b) => b.length - a.length)
+
+function diceEffectPrefix(source: string): string {
+  return DICE_EFFECT_PREFIXES_BY_LENGTH.find((prefix) => source.startsWith(prefix)) ?? ''
+}
+function diceEffectBody(source: string): string {
+  const prefix = diceEffectPrefix(source)
+  return prefix ? source.slice(prefix.length).trimStart() : source
+}
+
 const isShm = computed(() => (props.card.prefix || '').trim().startsWith('SHM'))
 
 watch(
@@ -182,7 +220,7 @@ function insertAtEffect(i: number, text: string): void {
 }
 
 function addDice(): void {
-  props.card.dice.push({ baseType: '', specialType: '', rangeMin: undefined, rangeMax: undefined, effects: [''] })
+  props.card.dice.push({ baseType: '', specialType: '', rangeMin: undefined, rangeMax: undefined, effects: ['[命中] '] })
 }
 function removeDice(i: number): void {
   props.card.dice.splice(i, 1)
@@ -194,12 +232,24 @@ function ensureEffects(d: (typeof props.card.dice)[number]): string[] {
 function addDiceEffect(i: number): void {
   const d = props.card.dice[i]
   const effs = d && ensureEffects(d)
-  if (effs && effs.length < DICE_EFFECT_MAX) effs.push('')
+  if (effs && effs.length < DICE_EFFECT_MAX) effs.push('[命中] ')
 }
 function removeDiceEffect(i: number, j: number): void {
   const d = props.card.dice[i]
   const effs = d && ensureEffects(d)
   if (effs && effs.length > 1) effs.splice(j, 1)
+}
+function setDiceEffectPrefix(i: number, j: number, prefix: string): void {
+  const effs = props.card.dice[i] && ensureEffects(props.card.dice[i]!)
+  if (!effs) return
+  const body = diceEffectBody(effs[j] ?? '').trimStart()
+  effs[j] = prefix ? `${prefix} ${body}` : body
+}
+function setDiceEffectBody(i: number, j: number, body: string): void {
+  const effs = props.card.dice[i] && ensureEffects(props.card.dice[i]!)
+  if (!effs) return
+  const prefix = diceEffectPrefix(effs[j] ?? '')
+  effs[j] = prefix ? `${prefix}${body ? ` ${body}` : ''}` : body
 }
 function insertAtDiceEffect(i: number, j: number, text: string): void {
   const d = props.card.dice[i]
@@ -220,6 +270,16 @@ normalizeCard(props.card)
       <div class="ce-ops">
         <button type="button" class="mini" @click="emit('duplicate')">复制此卡</button>
         <button type="button" class="mini mini--danger" @click="emit('remove')">删除此卡</button>
+      </div>
+      <div v-if="showFinishPicker" class="finish-picker" role="group" aria-label="装订版本">
+        <span>装订版本</span>
+        <button
+          v-for="finish in FINISHES"
+          :key="finish.id"
+          type="button"
+          :class="{ active: card.finish === finish.id }"
+          @click="card.finish = finish.id"
+        >{{ finish.label }}</button>
       </div>
       <div class="row">
         <select v-model="card.prefix" class="mw-sm">
@@ -353,7 +413,21 @@ normalizeCard(props.card)
             <button type="button" class="x" @click="removeDice(i)">×</button>
           </div>
           <div v-for="(eff, j) in d.effects" :key="j" class="dice-eff">
-            <input v-model="d.effects[j]" :placeholder="`命中时效果 ${j + 1}`" class="w-full" />
+            <select
+              :value="diceEffectPrefix(d.effects[j] ?? '')"
+              class="dice-effect-prefix"
+              title="骰子效果前置条件"
+              @change="setDiceEffectPrefix(i, j, ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">无前缀 / 自定义</option>
+              <option v-for="prefix in DICE_EFFECT_PREFIXES" :key="prefix" :value="prefix">{{ prefix }}</option>
+            </select>
+            <input
+              :value="diceEffectBody(d.effects[j] ?? '')"
+              :placeholder="`效果正文 ${j + 1}`"
+              class="w-full"
+              @input="setDiceEffectBody(i, j, ($event.target as HTMLInputElement).value)"
+            />
             <MarkInserter @insert="(t) => insertAtDiceEffect(i, j, t)" />
             <button
               v-if="d.effects.length > 1"
@@ -370,7 +444,7 @@ normalizeCard(props.card)
             class="mini"
             @click="addDiceEffect(i)"
           >
-            + 添加命中效果
+            + 添加骰子效果
           </button>
         </div>
         <button type="button" class="mini" @click="addDice">+ 添加骰子</button>
@@ -392,6 +466,7 @@ normalizeCard(props.card)
 .card-editor__preview {
   flex-shrink: 0;
 }
+.card-editor__preview:has(.expressionist-card) { margin-right: 24px; }
 .card-editor__form {
   flex: 1;
   display: flex;
@@ -515,6 +590,11 @@ normalizeCard(props.card)
   gap: 8px;
   align-items: center;
 }
+.dice-effect-prefix {
+  flex: 0 0 164px;
+  box-sizing: border-box;
+  width: 164px;
+}
 .dice-eff:first-child {
   margin-top: 2px;
 }
@@ -627,4 +707,31 @@ normalizeCard(props.card)
   border-color: #d9766a;
   color: #e28074;
 }
+
+
+.finish-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.finish-picker > span {
+  margin-right: 4px;
+  color: var(--color-ink-dim);
+  font-size: 12px;
+}
+.finish-picker button {
+  padding: 5px 9px;
+  border: var(--bd-w) var(--bd-style) var(--bd-color);
+  background: transparent;
+  color: var(--color-ink-dim);
+  font-size: 12px;
+  cursor: pointer;
+}
+.finish-picker button.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 </style>

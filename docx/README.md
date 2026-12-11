@@ -192,7 +192,7 @@ frontend\
 
 **铁律：功能层（`features/`）之间禁止互相 import；视觉层三棵主题树（`default/legacy/repentance`）之间也互不 import。** 功能逻辑放 `features/`，主题无关共享视觉零件放 `app/pages/utility/`，主题组件由 `app/theme/resolve.ts` 按 `loadUiVersion()` 解析（legacy/repentance，缺失回退 default）。
 
-**卡牌工艺（2026-12）**：忏悔主题下另有「平装 / 精装」选择，存于 `rtl.card-finish`，默认平装。平装继续使用原 `VisualCard`；精装组件位于 `repentance/turris/card/hardcover/` 与 `repentance/turris/components/hardcover/`，覆盖全前缀一级材质卡、二级票根缩略/悬浮/Modal、异常母页与 EGO 双工作区。解析统一走 `resolveCard()`、`resolveMiniCard()`、`resolveSecondaryCard()`、`resolveAnomalies()`；原初主题自动使用平装，但保留用户的工艺选择。精装纹理由 `npm run assets:card-materials` 从 16.5 草稿生成到 `public/art/turris/card-materials/`，该目录已登记为代码引用素材。
+**卡牌工艺（2026-12）**：忏悔主题下的一级卡逐卡保存 `BattleCard.finish`，可选 `paperback`（平装 v2）/ `realistic`（现实主义 v3）/ `expressionist`（表现主义 v3.1），缺省与新建均为表现主义。平装使用原 `VisualCard`，现实主义使用 `turris/card/hardcover/`，表现主义使用 `turris/card/expressionist/`；后两者共享 v3 的布局、正文压缩与卡背引擎，现实主义组件与配方保持独立。二级卡不保存 `finish`，随宿主异常实体的 `anomaly_entities.finish` 整体切换；规则母页、衍生票根与实体 EGO 使用同一版本，无宿主二级卡以表现主义兜底。异常实体选择状态由 `AnomalyBrowserHost` 保持。解析统一走 `resolveCard(finish)`、`resolveMiniCard(finish)`、`resolveSecondaryCard(finish)`、`resolveAnomalies(finish)` 及对应 `*Component()` 缓存函数；设置页不再有全局卡牌工艺选项，`rtl.card-finish` 已退役。表现主义纹理由 `repentance/turris/card/expressionist/materials.ts` 与 `expressionist.css` 定义，框体/外沿/亮切面/内陷暗面由逐配方 `frame` 独立定义，内容面 < 相框 < 骰轨的层级不得颠倒；折角由表现主义专用对齐逻辑按真实外沿校正。排线与网屏位于 `public/art/turris/card-materials/shared/`，该目录已登记为代码引用素材。
 
 ### 5.2 迎书楼 turris 重点导览（战斗系统主场）
 

@@ -113,7 +113,16 @@ export interface BattleHope {
   effect: string
 }
 
+export type CardFinishId = 'paperback' | 'realistic' | 'expressionist'
+export const DEFAULT_CARD_FINISH: CardFinishId = 'expressionist'
+
+export function normalizeCardFinish(value?: string | null): CardFinishId {
+  return value === 'paperback' || value === 'realistic' || value === 'expressionist' ? value : DEFAULT_CARD_FINISH
+}
+
 export interface BattleCard {
+  /** 一级卡装订版本；缺省 = 表现主义。异常实体衍生卡不读此字段，跟随宿主实体。 */
+  finish?: CardFinishId
   prefix?: string
   name: string
   cost: number
@@ -1089,6 +1098,8 @@ export interface AnomalyEntity {
   name: string
   /** AnomalySheet 的 JSON 字符串。 */
   sheet: string
+  /** 整个异常实体的装订版本：规则母页、衍生二级卡与 EGO 工作区共用。 */
+  finish: CardFinishId
   sortOrder: number
 }
 

@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS anomaly_entities (
   code TEXT DEFAULT '',
   name TEXT DEFAULT '',
   sheet TEXT DEFAULT '',
+  finish TEXT NOT NULL DEFAULT 'expressionist',
   sortOrder INTEGER DEFAULT 0
 );
 
@@ -397,6 +398,8 @@ export function migrate(db: Database.Database): void {
   ensureColumn(db, 'term_entries', 'hasParam', 'INTEGER DEFAULT 0')
   ensureColumn(db, 'anomalies', 'report', "TEXT DEFAULT ''")
   ensureColumn(db, 'supernatural_spaces', 'report', "TEXT DEFAULT ''")
+  // 异常实体装订版本：整个规则母页、衍生二级卡与 EGO 工作区共用；缺省表现主义。
+  ensureColumn(db, 'anomaly_entities', 'finish', "TEXT NOT NULL DEFAULT 'expressionist'")
   // 2026-09 C组幽灵列清退（趁数据未进入这些列时删除，代价最低）：
   // - floors.receptionType：导数据遗留，界面无消费，设定已放弃
   // - pvz_plants.family：与 familyCode/familyName/familyIcon 双写同一信息

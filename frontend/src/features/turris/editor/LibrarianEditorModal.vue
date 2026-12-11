@@ -429,6 +429,7 @@ function removePortrait(): void {
 
     <LibrarianSheetEditor
       :sheet="form.sheet"
+      :unit-name="form.name"
       :host-sheet="hostSheet"
       :is-secondary="!!form.rarity || form.hostLibrarianId != null"
     />

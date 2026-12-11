@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Librarian, LibrarianSheet, Mechanism, BattleCard } from '@rtl/shared'
 import {
   parseSheet,
@@ -12,10 +12,9 @@ import {
   formAttributes,
   isSecondaryUnit,
   isInheritingForm,
+  normalizeCardFinish,
 } from '@rtl/shared'
-import { resolveCard } from '@/app/theme/resolve'
-
-const VisualCard = defineAsyncComponent(resolveCard())
+import { cardComponent } from '@/app/theme/resolve'
 import StatGlyph from '../components/StatGlyph.vue'
 import RenderedText from '../terms/RenderedText.vue'
 import TermMarkIcon from '@/app/pages/utility/turris/terms/TermMarkIcon.vue'
@@ -305,6 +304,11 @@ let deckResize: ResizeObserver | null = null
 const deckCardWidth = computed(() =>
   Math.max(150, Math.floor((deckWidth.value - SCROLLBAR_ALLOWANCE - DECK_GAP * 2) / 3)),
 )
+const EXPRESSIONIST_TRACK_ALLOWANCE = 24
+function cardWidthFor(card: BattleCard): number {
+  const allowance = normalizeCardFinish(card.finish) === 'expressionist' ? EXPRESSIONIST_TRACK_ALLOWANCE : 0
+  return Math.max(120, deckCardWidth.value - allowance)
+}
 onMounted(() => {
   deckResize = new ResizeObserver((entries) => {
     deckWidth.value = Math.floor(entries[0]?.contentRect.width ?? 0)
@@ -794,12 +798,13 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
                     <span>{{ zc.cards.length }} 张<template v-if="zc.zone.hint"> / {{ zc.zone.hint }}</template></span>
                   </div>
                   <div class="card-grid">
-                    <VisualCard
+                    <component
+                      :is="cardComponent(c.finish)"
                       v-for="(c, i) in zc.cards"
                       v-memo="[c, privateTerms, deckCardWidth]"
                       :key="zc.zone.key + '-c' + i"
                       :card="c"
-                      :width="deckCardWidth"
+                      :width="cardWidthFor(c)"
                       :cost-label="system?.costLabel ?? '费用'"
                       render-terms
                       :private-terms="privateTerms"
@@ -1970,6 +1975,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: auto;
   padding: 14px clamp(14px, 1.4vw, 20px) 20px;
 }
 .deck-empty {
@@ -1998,8 +2004,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', onPortraitResize))
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+  overflow: visible;
+}
+body .card-grid__item.expressionist-card {
+  content-visibility: visible;
 }
 .card-grid__item {
+  position: relative;
+  overflow: visible;
   min-width: 0;
   /* QOL #10：屏外卡面跳过布局/绘制（老师 20 张卡大多在可视区外）。
      auto 关键字让浏览器记住渲染过的真实尺寸，避免滚动条跳动。 */

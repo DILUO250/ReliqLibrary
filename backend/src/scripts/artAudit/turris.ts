@@ -48,8 +48,8 @@ const TURRIS_CODE_REFS: CodeRefRule[] = [
   },
   {
     match: (rel) => rel.startsWith('turris/card-materials/'),
-    reason: '精装卡牌材质（卡框、内层、规则区、骰片、费用与共享纸纹）',
-    source: 'repentance/turris/card/hardcover/materials.ts → CARD_MATERIALS',
+    reason: '卡牌材质与表现主义纹理（卡框、内层、规则区、骰片、费用、共享纸纹、排线与网屏）',
+    source: 'repentance/turris/card/hardcover/materials.ts → CARD_MATERIALS；repentance/turris/card/expressionist/materials.ts → EXPRESSIONIST_MATERIALS',
   },
   {
     match: (rel) => rel.startsWith('turris/icons/'),

@@ -2,8 +2,11 @@
 // loadUiVersion() 只允许在 theme.ts 与本文件出现；路由与功能组件一律经这里解析，
 // 禁止在任何组件/视图里散落版本判断。
 
+import { defineAsyncComponent } from 'vue'
 import type { AsyncComponentLoader } from 'vue'
-import { loadCardFinish, loadUiVersion } from './theme'
+import type { CardFinishId } from '@rtl/shared'
+import { DEFAULT_CARD_FINISH, normalizeCardFinish } from '@rtl/shared'
+import { loadUiVersion } from './theme'
 
 type ThemeId = 'legacy' | 'repentance' | 'default'
 
@@ -13,6 +16,8 @@ const THEME_MODULES = import.meta.glob('../pages/**/*.vue')
 function currentTheme(): ThemeId {
   return loadUiVersion() === 'legacy' ? 'legacy' : 'repentance'
 }
+
+export const supportsCardFinish = (): boolean => currentTheme() === 'repentance'
 
 /**
  * 给定主题树内相对路径（如 'turris/views/FloorsView.vue'），返回当前主题的懒加载器。
@@ -28,21 +33,48 @@ export function themeLoader(relPath: string): AsyncComponentLoader {
   throw new Error(`[theme] 找不到组件: ${relPath}`)
 }
 
-// —— 叶子解析：功能组件（编辑器、battle）取当前主题的样式叶子 ——
-function useHardcover(): boolean {
-  return currentTheme() === 'repentance' && loadCardFinish() === 'hardcover'
+// —— 叶子解析：按单张卡牌 / 当前异常实体的装订版本取组件。
+// 原初主题忽略装订版本，始终使用原有视觉。
+export const resolveCard = (finish: CardFinishId = DEFAULT_CARD_FINISH): AsyncComponentLoader => {
+  const id = normalizeCardFinish(finish)
+  if (currentTheme() !== 'repentance' || id === 'paperback') return themeLoader('turris/card/Card.vue')
+  return themeLoader(id === 'realistic' ? 'turris/card/hardcover/Card.vue' : 'turris/card/expressionist/Card.vue')
+}
+export const resolveMiniCard = (finish: CardFinishId = DEFAULT_CARD_FINISH): AsyncComponentLoader => {
+  const id = normalizeCardFinish(finish)
+  if (currentTheme() !== 'repentance' || id === 'paperback') {
+    return (() => import('../pages/utility/turris/card/MiniCard.vue')) as AsyncComponentLoader
+  }
+  return themeLoader(id === 'realistic' ? 'turris/card/hardcover/TicketThumb.vue' : 'turris/card/expressionist/TicketThumb.vue')
+}
+export const resolveSecondaryCard = (finish: CardFinishId = DEFAULT_CARD_FINISH): AsyncComponentLoader => {
+  const id = normalizeCardFinish(finish)
+  if (currentTheme() !== 'repentance' || id === 'paperback') return resolveCard(id)
+  return themeLoader(id === 'realistic' ? 'turris/card/hardcover/TicketCard.vue' : 'turris/card/expressionist/TicketCard.vue')
+}
+export const resolveAnomalies = (finish: CardFinishId = DEFAULT_CARD_FINISH): AsyncComponentLoader => {
+  const id = normalizeCardFinish(finish)
+  if (currentTheme() !== 'repentance' || id === 'paperback') return themeLoader('turris/components/Anomalies.vue')
+  return themeLoader(id === 'realistic' ? 'turris/components/hardcover/Anomalies.vue' : 'turris/components/expressionist/Anomalies.vue')
 }
 
-export const resolveCard = (): AsyncComponentLoader =>
-  themeLoader(useHardcover() ? 'turris/card/hardcover/Card.vue' : 'turris/card/Card.vue')
-export const resolveMiniCard = (): AsyncComponentLoader =>
-  useHardcover()
-    ? themeLoader('turris/card/hardcover/TicketThumb.vue')
-    : (() => import('../pages/utility/turris/card/MiniCard.vue')) as AsyncComponentLoader
-export const resolveSecondaryCard = (): AsyncComponentLoader =>
-  useHardcover() ? themeLoader('turris/card/hardcover/TicketCard.vue') : resolveCard()
-export const resolveAnomalies = (): AsyncComponentLoader =>
-  themeLoader(useHardcover() ? 'turris/components/hardcover/Anomalies.vue' : 'turris/components/Anomalies.vue')
+const componentCache = new Map<string, ReturnType<typeof defineAsyncComponent>>()
+function cached(key: string, loader: () => AsyncComponentLoader): ReturnType<typeof defineAsyncComponent> {
+  const existing = componentCache.get(key)
+  if (existing) return existing
+  const component = defineAsyncComponent(loader())
+  componentCache.set(key, component)
+  return component
+}
+
+export const cardComponent = (finish?: CardFinishId): ReturnType<typeof defineAsyncComponent> =>
+  cached(`card:${normalizeCardFinish(finish)}`, () => resolveCard(finish))
+export const miniCardComponent = (finish?: CardFinishId): ReturnType<typeof defineAsyncComponent> =>
+  cached(`mini:${normalizeCardFinish(finish)}`, () => resolveMiniCard(finish))
+export const secondaryCardComponent = (finish?: CardFinishId): ReturnType<typeof defineAsyncComponent> =>
+  cached(`secondary:${normalizeCardFinish(finish)}`, () => resolveSecondaryCard(finish))
+export const anomaliesComponent = (finish?: CardFinishId): ReturnType<typeof defineAsyncComponent> =>
+  cached(`anomalies:${normalizeCardFinish(finish)}`, () => resolveAnomalies(finish))
 export const resolvePreview = (): AsyncComponentLoader => themeLoader('turris/editor/PreviewModal.vue')
 export const resolveTermsText = (): AsyncComponentLoader => themeLoader('turris/terms/RenderedText.vue')
 

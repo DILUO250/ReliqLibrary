@@ -89,6 +89,7 @@
 .hardcover-card .r5-diefx-no { color:var(--mat-diefx-no); font-weight:800; line-height:1.65; white-space:nowrap; text-shadow:none; }
 .hardcover-card .r5-diefx-lines { display:grid; gap:.1em; min-width:0; padding-left:.5em; border-left:1px solid color-mix(in srgb,var(--mat-gilt) 32%,var(--line)); }
 .hardcover-card .r5-diefx-line { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.65; }
+.hardcover-card .rt-term__mark--dot { vertical-align:.12em; }
 .hardcover-card .vc-hope { margin:0; padding:.83em; background:linear-gradient(145deg,#f8e8ae,#e4bd59); border:1px solid #b48a32; border-radius:.67em; color:#3a2703; box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -.2em .35em rgba(104,61,3,.12),0 .14em .25em rgba(0,0,0,.15); }
 .hardcover-card .vc-hope-title { display:flex; justify-content:space-between; font-size:1em; font-weight:600; margin-bottom:.67em; }
 .hardcover-card .vc-hope-title span:last-child { font-size:.75em; font-weight:400; letter-spacing:1px; }

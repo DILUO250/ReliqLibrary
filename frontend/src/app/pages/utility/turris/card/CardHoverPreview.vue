@@ -13,9 +13,10 @@
  * 3. `pointer-events: none` —— 否则鼠标移到浮层上会立刻触发缩略图的 pointerleave，
  *    出现"浮层自己把自己关掉"的闪烁。
  */
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { BattleCard } from '@rtl/shared'
-import { resolveCard, resolveSecondaryCard } from '@/app/theme/resolve'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { BattleCard, CardFinishId } from '@rtl/shared'
+import { normalizeCardFinish } from '@rtl/shared'
+import { cardComponent, secondaryCardComponent } from '@/app/theme/resolve'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
 
 const props = defineProps<{
@@ -26,11 +27,15 @@ const props = defineProps<{
   privateTerms?: PrivateTerm[]
   secondary?: boolean
   source?: string
+  /** 二级卡由宿主实体传入；一级卡缺省读取 card.finish。 */
+  finish?: CardFinishId
 }>()
 
-const PrimaryCard = defineAsyncComponent(resolveCard())
-const SecondaryCard = defineAsyncComponent(resolveSecondaryCard())
-const CardComponent = computed(() => props.secondary ? SecondaryCard : PrimaryCard)
+const CardComponent = computed(() => {
+  const finish = props.finish ?? props.card.finish
+  return props.secondary ? secondaryCardComponent(finish) : cardComponent(finish)
+})
+const needsTrackAllowance = computed(() => !props.secondary && normalizeCardFinish(props.finish ?? props.card.finish) === 'expressionist')
 
 const MARGIN = 16
 const MAX_W = 300
@@ -59,7 +64,7 @@ function clampX(left: number, w: number): number {
 
 function place(): void {
   const vh = window.innerHeight
-  const w = width.value
+  const w = width.value + (needsTrackAllowance.value ? 24 : 0)
   const h = Math.min(measured.value || Math.round(w * 1.7), vh - MARGIN * 2)
 
   // 默认出现在指针右下；右侧放不下 → 翻到左侧
@@ -125,7 +130,7 @@ watch([() => props.x, () => props.y], place)
 
 <template>
   <Teleport to="body">
-    <div ref="host" class="card-hover" :style="style">
+    <div ref="host" class="card-hover" :class="{ 'has-track-overflow': needsTrackAllowance }" :style="style">
       <component
         :is="CardComponent"
         :card="card"
@@ -144,11 +149,12 @@ watch([() => props.x, () => props.y], place)
 .card-hover {
   position: fixed;
   z-index: 260;
-  overflow: hidden;
+  overflow: visible;
   pointer-events: none;
   filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.55));
   animation: card-hover-in 120ms ease-out;
 }
+.card-hover.has-track-overflow { padding-right: 24px; }
 @keyframes card-hover-in {
   from {
     opacity: 0;

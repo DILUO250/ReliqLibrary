@@ -9,21 +9,17 @@ import {
   applyDesignTheme,
   loadUiVersion,
   applyUiVersion,
-  loadCardFinish,
-  applyCardFinish,
 } from '@/app/theme'
-import type { CardFinishId, ColorThemeId, DesignThemeId, UiVersionId } from '@/app/theme'
+import type { ColorThemeId, DesignThemeId, UiVersionId } from '@/app/theme'
 
 const colorSelection = ref<ColorThemeId | null>(null)
 const designSelection = ref<DesignThemeId | null>(null)
 const uiVersion = ref<UiVersionId>('repentance')
-const cardFinish = ref<CardFinishId>('paperback')
 
 onMounted(() => {
   colorSelection.value = loadColorTheme()
   designSelection.value = loadDesignTheme()
   uiVersion.value = loadUiVersion()
-  cardFinish.value = loadCardFinish()
 })
 
 function pickColor(id: ColorThemeId | null): void {
@@ -39,11 +35,6 @@ function pickDesign(id: DesignThemeId | null): void {
 function pickUiVersion(id: UiVersionId): void {
   if (id === uiVersion.value) return
   applyUiVersion(id)
-}
-
-function pickCardFinish(id: CardFinishId): void {
-  if (id === cardFinish.value) return
-  applyCardFinish(id)
 }
 </script>
 
@@ -172,32 +163,6 @@ function pickCardFinish(id: CardFinishId): void {
       </div>
     </section>
 
-    <section v-if="uiVersion === 'repentance'" class="settings-group">
-      <h2 class="settings-group__title">卡牌工艺</h2>
-      <p class="settings-group__hint">
-        仅影响忏悔主题的规则卡。平装保留原卡牌布局；精装启用材质卡面、票根与横置异常母页。
-      </p>
-      <div class="settings-grid">
-        <button
-          type="button"
-          class="theme-card"
-          :class="{ 'is-active': cardFinish === 'paperback' }"
-          @click="pickCardFinish('paperback')"
-        >
-          <span class="theme-card__name">平装版</span>
-          <span class="theme-card__meta">原有 VisualCard、二级缩略卡与异常双栏布局</span>
-        </button>
-        <button
-          type="button"
-          class="theme-card"
-          :class="{ 'is-active': cardFinish === 'hardcover' }"
-          @click="pickCardFinish('hardcover')"
-        >
-          <span class="theme-card__name">精装版</span>
-          <span class="theme-card__meta">全前缀材质卡、票根详情与横置异常工作区</span>
-        </button>
-      </div>
-    </section>
   </section>
 </template>
 

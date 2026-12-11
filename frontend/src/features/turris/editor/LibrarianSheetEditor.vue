@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch 
 import type { LibrarianSheet, LibrarianForm, Passive, Mechanism, ResistValue, BattleCard, TermFormat, DeckZoneId } from '@rtl/shared'
 import {
   BATTLE_SYSTEMS,
+  DEFAULT_CARD_FINISH,
   speedPassiveTemplates,
   defaultSpeedPassive,
   passiveForForm,
@@ -13,12 +14,13 @@ import {
   ELEMENT_EMPTY,
   isInheritingForm,
 } from '@rtl/shared'
-import { resolveCard, resolveTermsText } from '@/app/theme/resolve'
+import { cardComponent, resolveTermsText } from '@/app/theme/resolve'
 import CardEditor from './CardEditor.vue'
 import MarkInserter from './MarkInserter.vue'
 import FormatEditor from './FormatEditor.vue'
 import ElementPicker from './ElementPicker.vue'
 import TermEmojiPicker from './TermEmojiPicker.vue'
+import MechanismTemplateModal from './MechanismTemplateModal.vue'
 import TermMarkIcon from '@/app/pages/utility/turris/terms/TermMarkIcon.vue'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
 import { ensureTermIndex } from '@/features/turris/terms/renderer'
@@ -30,6 +32,7 @@ import FieldNameHint from '@/features/turris/fields/FieldNameHint.vue'
 const props = defineProps<{
   sheet: LibrarianSheet
   readonly?: boolean
+  unitName?: string
   /** 宿主核心书页：附加单位继承其私人词库 */
   hostSheet?: LibrarianSheet | null
   /** 二级单位（衍生物/附加单位，QOL #15）：只有它们带「召唤物容量」。由调用方按行数据判定后透传。 */
@@ -42,8 +45,7 @@ const RESIST_VALUES: Array<{ v: ResistValue; label: string }> = [
   { v: 1.5, label: '脆弱' },
 ]
 
-// 卡牌/词条样式叶子由解析器按当前主题注入。
-const CardComponent = defineAsyncComponent(resolveCard())
+// 词条样式叶子由解析器按当前主题注入。
 const RenderedText = defineAsyncComponent(resolveTermsText())
 
 const system = computed(() => BATTLE_SYSTEMS[props.sheet.battleSystem])
@@ -230,6 +232,14 @@ const FORM_ROMAN = ['I', 'II', 'III', 'IV']
 function addMechanism(): void {
   mechList().push({ name: '', stack: '', type: '', desc: '' })
 }
+const mechanismTemplateOpen = ref(false)
+const activeMechanismNames = computed(() => activeMechanisms.value.map((mechanism) => mechanism.name))
+function applyMechanismTemplate(value: { mechanism: Mechanism; position: 'first' | 'last' }): void {
+  const list = mechList()
+  if (value.position === 'first') list.unshift(value.mechanism)
+  else list.push(value.mechanism)
+  mechanismTemplateOpen.value = false
+}
 function removeMechanism(i: number): void {
   mechList().splice(i, 1)
 }
@@ -280,6 +290,7 @@ function cardsFor(key: DeckZoneId): BattleCard[] {
 function addCard(key: DeckZoneId): void {
   const list = cardsFor(key)
   const card: BattleCard = {
+    finish: DEFAULT_CARD_FINISH,
     name: '',
     cost: 0,
     type: '',
@@ -361,6 +372,29 @@ function toggleSanity(e: Event): void {
     d.panicLow = undefined
     d.panicPanic = undefined
   })
+}
+const INHERIT_SANITY_RULES = {
+  erosion: '“侵蚀”状态下，“理智值”固定于-45；“超频”状态下，“理智值”固定于使用者之前的“理智值”',
+  assimilation: '同化状态没有"理智值"，若使用者持有"理智槽"则同化期间暂时移除"理智槽"，同化解除后"理智值"-30',
+} as const
+function fillInheritingUnit(kind: keyof typeof INHERIT_SANITY_RULES): void {
+  const form = activeForm.value
+  const data = sysData()
+  const rule = INHERIT_SANITY_RULES[kind]
+  const hasExisting = form.hp !== 0 || form.stagger !== 0 || form.speedMin !== 0 || form.speedMax !== 0
+    || (data.sanityMin ?? 0) !== 0 || (data.sanityMax ?? 0) !== 0
+    || (!!data.sanityGainCond && data.sanityGainCond !== rule)
+    || (kind === 'erosion' && (form.summonCapacity ?? 0) !== 0)
+  if (hasExisting && !window.confirm('将覆盖当前形态的基础数值与理智区已有内容，是否继续？')) return
+  form.hp = 0
+  form.stagger = 0
+  form.speedMin = 0
+  form.speedMax = 0
+  if (kind === 'erosion') form.summonCapacity = 0
+  data.hasSanity = true
+  data.sanityMin = 0
+  data.sanityMax = 0
+  data.sanityGainCond = rule
 }
 function toggleEgo(e: Event): void {
   const on = (e.target as HTMLInputElement).checked
@@ -522,6 +556,11 @@ onBeforeUnmount(() => {
           <label>法术抗性</label>
           <input v-model.number="sheet.systemData!.magicResist" type="number" min="0" placeholder="未填写" />
         </template>
+      </div>
+      <div v-if="isSecondary && system.id === 'lob'" class="inherit-fill">
+        <span>继承单位快速填充</span>
+        <button type="button" class="mini" @click="fillInheritingUnit('erosion')">侵蚀 / 超频</button>
+        <button type="button" class="mini" @click="fillInheritingUnit('assimilation')">同化</button>
       </div>
       <p v-if="isSecondary && inheritingForm" class="hint hint--inherit">
         已识别为同化 / 侵蚀 / 超频单位：体力、失衡抗性、速度区间全为 0，预览与导出将显示 INHERIT（数值继承宿主）。
@@ -751,7 +790,10 @@ onBeforeUnmount(() => {
           <FormatEditor :format="mechFormat(m)" />
         </div>
       </div>
-      <button type="button" class="mini" @click="addMechanism">+ 添加机制</button>
+      <div class="mech-actions">
+        <button type="button" class="mini" @click="addMechanism">+ 添加机制</button>
+        <button type="button" class="mini" @click="mechanismTemplateOpen = true">从模板添加</button>
+      </div>
     </section>
 
     <!-- 系统专属信息（按系统差异化模板） -->
@@ -975,7 +1017,7 @@ onBeforeUnmount(() => {
       <div class="deck-grid">
         <template v-for="z in zones" :key="z.key + '-zone'">
           <component
-            :is="CardComponent"
+            :is="cardComponent(c.finish)"
             v-for="(c, i) in cardsFor(z.key)"
             :key="z.key + '-d' + i"
             :card="c"
@@ -986,6 +1028,16 @@ onBeforeUnmount(() => {
         </template>
       </div>
     </section>
+
+    <MechanismTemplateModal
+      v-if="mechanismTemplateOpen"
+      :unit-name="unitName"
+      :distortion-name="sheet.systemData?.distortionName"
+      :ego-manifest="sheet.systemData?.egoManifest"
+      :existing-names="activeMechanismNames"
+      @close="mechanismTemplateOpen = false"
+      @apply="applyMechanismTemplate"
+    />
   </div>
 </template>
 
@@ -1141,6 +1193,11 @@ textarea:focus {
 .move-btn:disabled {
   opacity: 0.35;
   cursor: default;
+}
+.mech-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .mech-head,
 .mech-desc {
@@ -1436,6 +1493,18 @@ textarea:focus {
   color: var(--color-ink-faint);
   margin: 2px 0 8px;
 }
+.inherit-fill {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+}
+.inherit-fill > span {
+  margin-right: 4px;
+  color: var(--color-ink-dim);
+  font-size: 12px;
+}
 /* 同化 / 侵蚀 / 超频提示：绿色侧条说明，不进校验、不阻塞保存 */
 .hint--inherit {
   border-left: 2px solid var(--color-capacity, #3f8a4d);
@@ -1443,6 +1512,7 @@ textarea:focus {
   color: var(--color-ink-dim);
   line-height: 1.5;
 }
+.deck-grid > .expressionist-card { margin-right: 24px; }
 .deck-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));

@@ -153,7 +153,8 @@ art/
 - **文件在「保存」时才上传**（延迟上传）：选文件/裁剪只在本地暂存（File + objectURL），取消编辑即零服务器文件。服务端即时产出的通道（如 AI 生成）例外，其取消产生的孤儿由 `audit:art` 报告人工处置
 - 图片列登记在 `routes/index.ts` 的 `IMAGE_COLUMNS` 常量（单一来源，`auditArt.ts` 直接 import）：`{ floors: ['artwork'], librarians: ['portrait','portraitPreview'], armarium_projects: ['cover'] }`。**新表有图片列就往这里加，漏登记 = 孤儿资源回归。**
 - **词条自制图标（`art/turris/icons/`）的规格与管线（必须）**：成品**48×48、透明底、WebP**，源图放 `icons/src/`，用 `npm run icons:build` 裁边等比缩放生成（8KB/张上限，超标即报错）。理由：图标在界面上只占 1em（正文约 14px），塞 256px PNG 会让单张解码位图到 1MB、体积到 257KB，图标一多就是可见卡顿（实测一张 256.7KB PNG → 48px WebP 后 1.5KB，降 99%）。`icons/` 属**代码常量引用**目录（`termMarks.ts` 的 `I()` 规则表 + 词条 `emoji` 字段里的路径），已在 `backend/src/scripts/artAudit/turris.ts` 的 `TURRIS_CODE_REFS` 登记豁免；新增同类"代码拼路径"目录必须同样登记，否则审计必然误报孤儿。
-- **精装卡牌材质（`art/turris/card-materials/`）**：由 `npm run assets:card-materials` 从 `draft/16.5-一级卡牌材质母版/assets/` 生成，实际使用 PNG 转 WebP，候选与备份目录不带入产品；共享纸纹 SVG 放 `shared/`。配方唯一来源为 `repentance/turris/card/hardcover/materials.ts`，新增配方必须同步补素材并在 `TURRIS_CODE_REFS` 的该目录规则内引用，禁止把卡名、数值、规则正文或字段标志烘焙进材质。
+- **现实主义卡牌材质（`art/turris/card-materials/`）**：由 `npm run assets:card-materials` 从 `draft/16.5-一级卡牌材质母版/assets/` 生成，实际使用 PNG 转 WebP，候选与备份目录不带入产品；共享纸纹 SVG 放 `shared/`。配方唯一来源为 `repentance/turris/card/hardcover/materials.ts`，新增配方必须同步补素材并在 `TURRIS_CODE_REFS` 的该目录规则内引用，禁止把卡名、数值、规则正文或字段标志烘焙进材质。
+- **表现主义共享纹理（`art/turris/card-materials/shared/`）**：`hatch.svg` 与 `dots.svg` 来自 17.3 草稿，由 `repentance/turris/card/expressionist/materials.ts` 引用，仅用于表现主义骰片与印刷纹理；现实主义的既有材质配方不变。新增“代码拼路径”目录必须登记，禁止把卡名、数值、规则正文或字段标志烘焙进材质。
 - PVZ 用户素材（立绘/卡图/背景）的替换与删除统一走 `features/armarium/artRoutes.ts` 的 `pvzTrash()` → `art/armarium/_trash/`
 - `trashArt()` 回收目标跟随素材所属模块（URL 含模块段 → `art/<模块>/_trash/`，否则全局 `art/_trash/`）；只改名不删除，失败时静默保留原文件（防丢）。`_trash/` 由人工定期清理
 - **DB 里的图片 URL 即最终显示路径**（`/art/...` 开头，`/art/` 之外的 URL 一律禁止入库）——2026-09 资产迁家后 PVZ 的 `/assets/...`、`/features/...` 历史前缀已全部改写，前端不存在任何路径翻译层
@@ -291,7 +292,7 @@ DELETE 钩子会在删父行前 `UPDATE <子表> SET <fk> = NULL WHERE <fk> = ?`
 - **前端分两层**：`frontend/src/app/pages/`（视觉层，按主题分 `{default,legacy,repentance,utility}`）+ `frontend/src/features/`（功能/数据层，纯逻辑 + 编辑器 + 独立子项目）。
 - **视觉组件一律进 `app/pages/`**：主题化组件按主题树拆分（原初 → `legacy/`、忏悔 → `repentance/`，`default/` 存兜底份 = 原版视觉）；主题无关共享零件 → `utility/`。
 - **功能/数据**（store、renderer、编辑器弹窗、battle 引擎、reportRender）留在 `features/`，**禁止**在 features 里放主题化视图。
-- **主题解析唯一入口 `app/theme/resolve.ts`**：`loadUiVersion()` 只允许出现在 theme.ts 与 resolve.ts；组件缺失回退 default；组件/路由内**禁止**散落版本判断（如 `loadUiVersion() ? A : B`）。卡牌工艺同理：`loadCardFinish()` 只能由 theme/resolve 读写，平装/精装通过 `resolveCard()`、`resolveMiniCard()`、`resolveSecondaryCard()`、`resolveAnomalies()` 分流，禁止组件自行读取 `rtl.card-finish`。
+- **主题解析唯一入口 `app/theme/resolve.ts`**：`loadUiVersion()` 只允许出现在 theme.ts 与 resolve.ts；组件缺失回退 default；组件/路由内**禁止**散落版本判断（如 `loadUiVersion() ? A : B`）。卡牌工艺按实体解析：`BattleCard.finish` 只决定一级卡（`paperback` / `realistic` / `expressionist`，缺省表现主义）；`anomaly_entities.finish` 决定整个异常实体的规则母页、衍生二级卡与 EGO。二级卡不保存独立版本，必须跟随宿主。组件与预览统一经 `resolveCard(finish)`、`resolveMiniCard(finish)`、`resolveSecondaryCard(finish)`、`resolveAnomalies(finish)` 或对应 `*Component()` 缓存函数；禁止组件自行读取已退役的 `rtl.card-finish` 或另写全局版本判断。
 - 各层内部互不跨模块 import（跨模块复用放 `utility/` 或 `app/`）；lint/review 把跨 feature / 跨主题 import 视为违规。
 
 ### 5.2 资源命名规范

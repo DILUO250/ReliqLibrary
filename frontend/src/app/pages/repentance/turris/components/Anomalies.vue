@@ -17,10 +17,13 @@ import { useCarousel } from '@/app/pages/utility/turris/card/useCarousel'
 import Modal from '@/features/turris/editor/Modal.vue'
 import { useSurfaceLight } from '../useSurfaceLight'
 
-const props = defineProps<{ entities: AnomalyEntity[]; floorLabel: string }>()
-const emit = defineEmits<{ create: []; edit: [entity: AnomalyEntity] }>()
+const props = defineProps<{ entities: AnomalyEntity[]; floorLabel: string; selectedId?: number | null }>()
+const emit = defineEmits<{ create: []; edit: [entity: AnomalyEntity]; 'update:selectedId': [number | null] }>()
 const query = ref('')
-const selectedId = ref<number | null>(null)
+const selectedId = computed({
+  get: () => props.selectedId ?? props.entities[0]?.id ?? null,
+  set: (value: number | null) => emit('update:selectedId', value),
+})
 const { onLight } = useSurfaceLight()
 
 const filtered = computed(() => {
@@ -186,7 +189,7 @@ function glyphRadius(entity: AnomalyEntity): number {
           >
             <template #default="{ index }">
               <article class="ego-file">
-                <ResponsiveVisualCard v-if="egoCards[index]" :card="egoCards[index]!" :private-terms="privateTerms" />
+                <ResponsiveVisualCard v-if="egoCards[index]" :card="egoCards[index]!" :private-terms="privateTerms" :finish="current.finish" />
                 <footer v-if="egoCards[index]?.egoPassive && (egoCards[index]!.egoPassive!.name || egoCards[index]!.egoPassive!.effect)">
                   <span>EGO 被动</span>
                   <b><FieldText mode="name" :text="egoCards[index]!.egoPassive!.name" :stamp-scale="0.76" /></b>
@@ -207,7 +210,7 @@ function glyphRadius(entity: AnomalyEntity): number {
     <Teleport to="body">
       <Modal v-if="zoom" :title="`卡牌 · ${zoom.card.name || '未命名'}`" @close="zoom = null">
         <div class="zoom-card">
-          <ResponsiveVisualCard :card="zoom.card" :private-terms="privateTerms" />
+          <ResponsiveVisualCard :card="zoom.card" :private-terms="privateTerms" :finish="current?.finish" />
         </div>
         <p class="zoom-card__hint">所属书页：{{ zoom.pageName }}</p>
       </Modal>
@@ -220,6 +223,7 @@ function glyphRadius(entity: AnomalyEntity): number {
       :x="hover.x"
       :y="hover.y"
       :private-terms="privateTerms"
+      :finish="current?.finish"
     />
   </div>
 </template>

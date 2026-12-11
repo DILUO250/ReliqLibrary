@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { BattleCard } from '@rtl/shared'
-import { diceEffects, parseCardZones, splitFieldName } from '@rtl/shared'
+import { diceEffects, FLAVOR_BLOCK_MARK, parseCardZones, parseFlavorColor, splitFieldName } from '@rtl/shared'
 import RenderedText from '../../terms/RenderedText.vue'
 import SpecialZone from '@/app/pages/utility/turris/card/SpecialZone.vue'
 import CardArtwork from '../CardArtwork.vue'
@@ -16,7 +16,9 @@ import { pkmTypeColor } from '@rtl/shared'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
 import { useTermsStore } from '@/features/turris/store/terms'
 import { materialForPrefix } from './materials'
+import { expressionistMaterialForPrefix } from '@/app/pages/repentance/turris/card/expressionist/materials'
 import './hardcover.css'
+import '@/app/pages/repentance/turris/card/expressionist/expressionist.css'
 
 const props = withDefaults(defineProps<{
   card: BattleCard
@@ -25,7 +27,8 @@ const props = withDefaults(defineProps<{
   minHeight?: number
   renderTerms?: boolean
   privateTerms?: PrivateTerm[]
-}>(), { costLabel: '费用', width: 300, minHeight: 510, renderTerms: false })
+  variant?: 'realistic' | 'expressionist'
+}>(), { costLabel: '费用', width: 300, minHeight: 510, renderTerms: false, variant: 'realistic' })
 
 const root = ref<HTMLElement | null>(null)
 const frontBody = ref<HTMLElement | null>(null)
@@ -41,7 +44,16 @@ const { fieldNames, ensureFields, lookup } = useFieldRegistry()
 void ensureFields()
 
 const visual = computed(() => resolveCardVisual(props.card))
-const material = computed(() => materialForPrefix(props.card.prefix))
+const material = computed(() => props.variant === 'expressionist'
+  ? expressionistMaterialForPrefix(props.card.prefix)
+  : materialForPrefix(props.card.prefix))
+const colophon = ref('none')
+const colophonSpace = ref('0')
+const colophonMark = computed(() => props.card.prefix ? props.card.prefix.replace(/\.$/, '') : 'RTL')
+const colophonLine = computed(() => `RTL / TURRIS · ${(props.card.type || 'COMBAT').toUpperCase()} · ${props.card.prefix || 'CORE EDITION'}`)
+const versoOrnament = ref('none')
+const versoSpace = ref('0')
+const versoMark = computed(() => props.card.prefix ? props.card.prefix.replace(/\.$/, '') : '△')
 const zoneParse = computed(() => parseCardZones(props.card.effects ?? [], props.card.tags ?? []))
 const flavorSplit = computed(() => extractFlavorEffects(zoneParse.value.rest))
 const displayEffects = computed(() => flavorSplit.value.rules)
@@ -69,10 +81,14 @@ function flavorChars(line: string): number {
   const inner = text.startsWith("'''") ? text.slice(3, Math.max(3, text.lastIndexOf("'''"))) : text
   return [...inner.replace(/^\{#[0-9a-fA-F]{3,6}\}/, '')].length
 }
+function readingText(line: string): string {
+  const source = line.trim()
+  const body = source.slice(FLAVOR_BLOCK_MARK.open.length, source.lastIndexOf(FLAVOR_BLOCK_MARK.close)).trim()
+  return parseFlavorColor(body)?.rest ?? body
+}
 const flavorIsLong = computed(() => shortFlavors.value.reduce((total, line) => total + flavorChars(line), 0) > 60)
 
 const rootStyle = computed(() => {
-  const { recipe } = material.value
   const style: Record<string, string> = {
     width: `${props.width}px`,
     fontSize: `${(props.width / 300) * 12}px`,
@@ -84,10 +100,19 @@ const rootStyle = computed(() => {
     '--rt-flavor-cap-bg': 'transparent',
     '--field-color': fieldColor.value,
   }
-  for (const [slot, file] of Object.entries(recipe.textures)) {
-    style[`--mat-${slot}-image`] = `url("/art/turris/card-materials/${recipe.directory}/${file}")`
+  if (props.variant === 'expressionist') {
+    const { recipe } = expressionistMaterialForPrefix(props.card.prefix)
+    style['--mat-pattern-image'] = `url("/art/turris/card-materials/shared/${recipe.pattern}.svg")`
+    style['--mat-special-head'] = recipe.specialHead
+    style['--mat-special-head-ink'] = recipe.specialHeadInk
+    for (const [slot, color] of Object.entries(recipe.frame)) style[`--mat-frame-${slot}`] = color
+  } else {
+    const { recipe } = materialForPrefix(props.card.prefix)
+    for (const [slot, file] of Object.entries(recipe.textures)) {
+      style[`--mat-${slot}-image`] = `url("/art/turris/card-materials/${recipe.directory}/${file}")`
+    }
   }
-  for (const [name, value] of Object.entries(recipe.colors)) {
+  for (const [name, value] of Object.entries(material.value.recipe.colors) as Array<[string, string]>) {
     style[`--mat-${name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`] = value
   }
   return { ...style, ...refPalette(visual.value.light) }
@@ -183,9 +208,18 @@ function fitBack(): void {
   const el = root.value
   const body = backBody.value
   if (!el || !body) return
-  const over = () => body.scrollHeight - body.clientHeight
   el.style.removeProperty('--r5-back-scale')
   delete el.dataset.r5BackOverflow
+  delete el.dataset.r5BackScroll
+  const over = () => body.scrollHeight - body.clientHeight
+  if (props.variant === 'expressionist') {
+    const overflow = over()
+    if (overflow > 0.5) {
+      el.dataset.r5BackScroll = '1'
+      el.dataset.r5BackOverflow = String(Math.round(overflow))
+    }
+    return
+  }
   if (over() <= 0.5) return
   let scale = 1
   for (let index = 0; index < 3; index += 1) {
@@ -195,6 +229,66 @@ function fitBack(): void {
     if (scale <= 0.45 + 1e-6) break
   }
   if (over() > 0.5) el.dataset.r5BackOverflow = String(Math.round(over()))
+}
+
+function fitColophon(): void {
+  const body = frontBody.value
+  if (props.variant !== 'expressionist' || !body) {
+    colophon.value = 'none'
+    colophonSpace.value = '0'
+    return
+  }
+  const bodyRect = body.getBoundingClientRect()
+  const visible = (child: Element) => getComputedStyle(child).display !== 'none' && getComputedStyle(child).visibility !== 'hidden'
+  const flavor = [...body.children].find((child) => child instanceof HTMLElement && child.dataset.r5 === 'flavor' && visible(child))
+  const anchor = flavor?.getBoundingClientRect().top ?? bodyRect.bottom
+  body.dataset.hasFlavor = flavor ? '1' : '0'
+  const contentBottom = [...body.children]
+    .filter((child) => child !== flavor && visible(child))
+    .reduce((bottom, child) => Math.max(bottom, child.getBoundingClientRect().bottom), bodyRect.top)
+  const cardEm = Number.parseFloat(getComputedStyle(root.value ?? body).fontSize) || 12
+  const blankEm = Math.max(0, anchor - contentBottom) / cardEm
+  colophon.value = blankEm >= 8 ? 'full' : blankEm >= 4 ? 'brief' : 'none'
+  colophonSpace.value = blankEm.toFixed(2)
+  body.style.setProperty('--colophon-bottom', `${(bodyRect.bottom - anchor) / cardEm + 0.2}em`)
+}
+
+function fitVerso(): void {
+  const body = backBody.value
+  if (props.variant !== 'expressionist' || !body || !hasBack.value) {
+    versoOrnament.value = 'none'
+    versoSpace.value = '0'
+    return
+  }
+  const bodyRect = body.getBoundingClientRect()
+  const visible = (child: Element) => getComputedStyle(child).display !== 'none' && getComputedStyle(child).visibility !== 'hidden'
+  const contentBottom = [...body.children]
+    .filter(visible)
+    .reduce((bottom, child) => Math.max(bottom, child.getBoundingClientRect().bottom), bodyRect.top)
+  const cardEm = Number.parseFloat(getComputedStyle(root.value ?? body).fontSize) || 12
+  const blankEm = Math.max(0, bodyRect.bottom - contentBottom) / cardEm
+  versoSpace.value = blankEm.toFixed(2)
+  versoOrnament.value = root.value?.dataset.r5BackScroll === '1' || blankEm < 7 ? 'none' : 'full'
+}
+
+function alignFold(): void {
+  const el = root.value
+  const track = el?.querySelector('.r5-face--front .r5-track')
+  if (!(el instanceof HTMLElement) || !(track instanceof HTMLElement)) return
+  if (props.variant !== 'expressionist') {
+    track.style.removeProperty('right')
+    return
+  }
+  const fold = getComputedStyle(track, '::after')
+  if (fold.content === 'none' || fold.display === 'none') return
+  const cardRect = el.getBoundingClientRect()
+  const trackRect = track.getBoundingClientRect()
+  const foldLeft = trackRect.right - Number.parseFloat(fold.right) - Number.parseFloat(fold.width)
+  const outerRight = cardRect.right + Number.parseFloat(getComputedStyle(el).outlineWidth)
+  const error = foldLeft - outerRight
+  if (!Number.isFinite(error) || Math.abs(error) < 0.01) return
+  const currentRight = Number.parseFloat(getComputedStyle(track).right)
+  track.style.right = `${currentRight + error}px`
 }
 
 let fitting = false
@@ -212,6 +306,10 @@ async function fitAll(): Promise<void> {
   fitDiceColumns()
   fitFront()
   fitBack()
+  await nextTick()
+  fitVerso()
+  fitColophon()
+  alignFold()
   fitting = false
   if (queued) {
     queued = false
@@ -228,11 +326,15 @@ onMounted(() => {
   void document.fonts?.ready.then(scheduleFit)
 })
 watch(
-  () => [props.card, props.width, props.privateTerms, fieldNames.value, termsStore.loaded],
+  () => [props.card, props.width, props.privateTerms, props.variant, fieldNames.value, termsStore.loaded],
   scheduleFit,
   { deep: true, flush: 'post' },
 )
 watch(hasBack, (value) => { if (!value) isBack.value = false })
+function showBack(): void {
+  isBack.value = true
+  if (props.variant === 'expressionist') void nextTick(() => { if (backBody.value) backBody.value.scrollTop = 0 })
+}
 onBeforeUnmount(() => { fitting = false })
 </script>
 
@@ -240,9 +342,13 @@ onBeforeUnmount(() => { fitting = false })
   <article
     ref="root"
     class="visual-card r5 hardcover-card master-material"
-    :class="[visual.special || 'standard', visual.typeClass, { 'is-back': isBack }]"
+    :class="[visual.special || 'standard', visual.typeClass, { 'is-back': isBack, 'expressionist-card': variant === 'expressionist' }]"
     :style="rootStyle"
     :data-material="material.id"
+    :data-colophon="colophon"
+    :data-colophon-space="colophonSpace"
+    :data-verso-ornament="versoOrnament"
+    :data-verso-space="versoSpace"
     :data-r5-back="hasBack ? '1' : '0'"
     :data-r5-stage="stage"
   >
@@ -271,7 +377,7 @@ onBeforeUnmount(() => { fitting = false })
         </div>
       </div>
 
-      <div ref="frontBody" class="r5-body">
+      <div ref="frontBody" class="r5-body" :data-colophon-mark="colophonMark" :data-colophon-line="colophonLine">
         <div v-if="hasEffects" class="r5-block" data-r5="effects">
           <div class="vc-label">卡牌效果</div>
           <div class="vc-effects">
@@ -329,7 +435,7 @@ onBeforeUnmount(() => { fitting = false })
         </div>
       </div>
       <footer v-if="!shortFlavors.length || flavorBack" class="vc-foot r5-front-foot"><span>{{ visual.special ? card.prefix + ' · 特殊机制' : '常规分类' }}</span><span>{{ card.type || '未分类' }}</span></footer>
-      <button v-if="hasBack" class="r5-flip" type="button" aria-label="翻到卡背" title="翻到卡背" @click="isBack = true" />
+      <button v-if="hasBack" class="r5-flip" type="button" aria-label="翻到卡背" title="翻到卡背" @click="showBack" />
     </div>
 
     <div class="r5-face r5-face--back">
@@ -341,11 +447,16 @@ onBeforeUnmount(() => { fitting = false })
         :display-name="displayName"
         :name-style="nameStyle"
       />
-      <div ref="backBody" class="r5-body r5-back-body">
+      <div ref="backBody" class="r5-body r5-back-body" :data-verso-mark="versoMark">
         <div class="r5-block" data-r5="back-flavor">
           <div class="vc-label">风味</div>
           <div v-if="blockFlavors.length" class="r5-back-block">
-            <div class="vc-flavor"><div v-for="(line, index) in blockFlavors" :key="index" class="vc-flavor-line"><RenderedText v-if="renderTerms" :text="line" :private-terms="privateTerms" :on-light="visual.light" /><template v-else>{{ line }}</template></div></div>
+            <div v-if="variant === 'expressionist'" class="vc-flavor r5-reading">
+              <div v-for="(line, index) in blockFlavors" :key="index" class="vc-flavor-line r5-reading-block">
+                <RenderedText v-if="renderTerms" :text="line" :private-terms="privateTerms" :on-light="visual.light" /><template v-else>{{ readingText(line) }}</template>
+              </div>
+            </div>
+            <div v-else class="vc-flavor"><div v-for="(line, index) in blockFlavors" :key="index" class="vc-flavor-line"><RenderedText v-if="renderTerms" :text="line" :private-terms="privateTerms" :on-light="visual.light" /><template v-else>{{ line }}</template></div></div>
           </div>
           <div v-if="shortFlavors.length && flavorBack" class="r5-back-short">
             <div class="vc-flavor"><div v-for="(line, index) in shortFlavors" :key="index" class="vc-flavor-line"><RenderedText v-if="renderTerms" :text="line" :private-terms="privateTerms" :on-light="visual.light" /><template v-else>{{ line }}</template></div></div>

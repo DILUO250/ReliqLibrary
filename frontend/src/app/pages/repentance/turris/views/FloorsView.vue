@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { AnomalyEntity, BattleSystemId, Floor, Librarian } from '@rtl/shared'
 import { BATTLE_SYSTEMS, toRoman, parseSheet, parseFloorAttributes, elementAttributeDisplay, elementIconUrl } from '@rtl/shared'
@@ -12,9 +12,7 @@ import DeckPreviewModal from '../editor/PreviewModal.vue'
 import FloorManageModal from './FloorManageModal.vue'
 import LibrarianGrid from '../components/LibrarianGrid.vue'
 import Attachments from '../components/Attachments.vue'
-import { resolveAnomalies } from '@/app/theme/resolve'
-
-const Anomalies = defineAsyncComponent(resolveAnomalies())
+import AnomalyBrowserHost from '../components/AnomalyBrowserHost.vue'
 
 type FloorTab = 'librarians' | 'extras' | 'anomalies'
 const route = useRoute()
@@ -276,7 +274,7 @@ onMounted(load)
           <LibrarianGrid :librarians="currentRegular" :roman-map="romanMap" :reorder-mode="reorderMode" @edit="openLibEdit" @preview="openPreview" @remove="removeLibrarian" @reorder="reorderLibrarians" />
         </template>
         <Attachments v-else-if="activeTab === 'extras'" :regular="currentRegular" :extras="currentExtras" :roman-map="romanMap" :saving-host-id="savingHostId" @create="openLibCreate(currentFloor.id, 'RR')" @edit="openLibEdit" @preview="openPreview" @remove="removeLibrarian" @host-change="changeHost" />
-        <Anomalies v-else-if="currentFloor.battleSystem === 'lob'" :entities="currentEntities" :floor-label="currentFloorLabel" @create="openEntityCreate" @edit="openEntityEdit" />
+        <AnomalyBrowserHost v-else-if="currentFloor.battleSystem === 'lob'" :entities="currentEntities" :floor-label="currentFloorLabel" @create="openEntityCreate" @edit="openEntityEdit" />
         <div v-else class="system-placeholder"><span>Ⅱ</span><h3>该系统暂未配置异常实体档案</h3><p>异常实体页沿用 LOB 情感书页结构，其他战斗系统不在此预建数据。</p></div>
       </section>
     </main>

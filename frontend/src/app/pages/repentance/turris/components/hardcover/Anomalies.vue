@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { AnomalyEntity, BattleCard, Mechanism } from '@rtl/shared'
 import { parseAnomalySheet } from '@rtl/shared'
 import RenderedText from '../../terms/RenderedText.vue'
@@ -15,16 +15,20 @@ import CarouselNav from '@/app/pages/utility/turris/card/CarouselNav.vue'
 import { useCarousel } from '@/app/pages/utility/turris/card/useCarousel'
 import Modal from '@/features/turris/editor/Modal.vue'
 import { useSurfaceLight } from '../../useSurfaceLight'
-import { resolveMiniCard, resolveSecondaryCard } from '@/app/theme/resolve'
+import { miniCardComponent, secondaryCardComponent } from '@/app/theme/resolve'
+import '@/app/pages/repentance/turris/card/expressionist/expressionist.css'
 import EmotionSigil from './EmotionSigil.vue'
 import { entityColor, parseEmotionCost } from './emotion'
 
-const props = defineProps<{ entities: AnomalyEntity[]; floorLabel: string }>()
-const emit = defineEmits<{ create: []; edit: [entity: AnomalyEntity] }>()
-const MiniCard = defineAsyncComponent(resolveMiniCard())
-const SecondaryCard = defineAsyncComponent(resolveSecondaryCard())
+const props = withDefaults(defineProps<{ entities: AnomalyEntity[]; floorLabel: string; variant?: 'realistic' | 'expressionist'; selectedId?: number | null }>(), { variant: 'realistic', selectedId: null })
+const emit = defineEmits<{ create: []; edit: [entity: AnomalyEntity]; 'update:selectedId': [number | null] }>()
+const MiniCard = computed(() => miniCardComponent(props.variant))
+const SecondaryCard = computed(() => secondaryCardComponent(props.variant))
 const query = ref('')
-const selectedId = ref<number | null>(null)
+const selectedId = computed({
+  get: () => props.selectedId ?? props.entities[0]?.id ?? null,
+  set: (value: number | null) => emit('update:selectedId', value),
+})
 const workspace = ref<'pages' | 'ego'>('pages')
 const { onLight } = useSurfaceLight()
 const filtered = computed(() => {
@@ -113,7 +117,7 @@ function glyphRadius(entity: AnomalyEntity): number {
 </script>
 
 <template>
-  <div class="anomaly-browser">
+  <div class="anomaly-browser" :class="{ 'expressionist-anomaly': variant === 'expressionist' }">
     <aside class="anomaly-rail" aria-label="异常实体索引">
       <div class="anomaly-rail-head"><span>SCL / CONTAINMENT</span><b>异常编目 <i>{{ entities.length }}</i></b></div>
       <label class="anomaly-search"><span>⌕</span><input v-model="query" type="search" placeholder="检索编号或名称" /></label>
@@ -141,7 +145,7 @@ function glyphRadius(entity: AnomalyEntity): number {
       </div>
 
       <section v-if="workspace === 'pages'" class="emotion-workspace">
-        <article v-for="(page, index) in currentSheet?.pages ?? []" :key="`${current.id}-page-${index}`" class="emotion-page" :class="parseEmotionCost(page.cost).kind">
+        <article v-for="(page, index) in currentSheet?.pages ?? []" :key="`${current.id}-page-${index}`" class="emotion-page" :class="[parseEmotionCost(page.cost).kind, { 'expressionist-anomaly-page': variant === 'expressionist' }]">
           <div class="anomaly-contamination" aria-hidden="true" />
           <header class="emotion-archive-head"><span>{{ currentCode }} <i>· EMOTIONAL PAGE</i></span><b>书页 {{ String(index + 1).padStart(2, '0') }}</b></header>
           <div class="emotion-layout">
@@ -199,7 +203,7 @@ function glyphRadius(entity: AnomalyEntity): number {
         <CardCarousel v-if="egoCards.length" :index="egoNav.index.value" :count="egoCards.length" tabindex="0" @keydown.left.prevent="egoNav.prev" @keydown.right.prevent="egoNav.next">
           <template #default="{ index }">
             <article class="ego-file">
-              <div class="ego-card-frame" :style="{ width: `${egoWidth}px` }"><ResponsiveVisualCard v-if="egoCards[index]" :card="egoCards[index]!" :private-terms="privateTerms" /></div>
+              <div class="ego-card-frame" :style="{ width: `${egoWidth}px` }"><ResponsiveVisualCard v-if="egoCards[index]" :card="egoCards[index]!" :private-terms="privateTerms" :finish="variant" /></div>
               <footer v-if="egoCards[index]?.egoPassive && (egoCards[index]!.egoPassive!.name || egoCards[index]!.egoPassive!.effect)">
                 <span>EGO 被动</span><b><FieldText mode="name" :text="egoCards[index]!.egoPassive!.name" :stamp-scale="0.76" /></b>
                 <p><RenderedText :text="egoCards[index]!.egoPassive!.effect" :private-terms="privateTerms" :on-light="onLight" term-marker /></p>
@@ -218,7 +222,7 @@ function glyphRadius(entity: AnomalyEntity): number {
         <p class="zoom-card__hint">所属书页：{{ zoom.pageName }}</p>
       </Modal>
     </Teleport>
-    <CardHoverPreview v-if="hover" :card="hover.card" :x="hover.x" :y="hover.y" :private-terms="privateTerms" secondary :source="hover.source" />
+    <CardHoverPreview v-if="hover" :card="hover.card" :x="hover.x" :y="hover.y" :private-terms="privateTerms" :finish="variant" secondary :source="hover.source" />
   </div>
 </template>
 

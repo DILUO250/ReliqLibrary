@@ -14,7 +14,7 @@ import FloorEditorModal from './FloorEditorModal.vue'
 import AnomalyCodeLink from '@/app/pages/utility/shared/AnomalyCodeLink.vue'
 import LibrarianEditorModal from './LibrarianEditorModal.vue'
 import AnomalyEntityEditorModal from './AnomalyEntityEditorModal.vue'
-import { resolveCard, resolveMiniCard, resolvePreview, resolveTermsText } from '@/app/theme/resolve'
+import { cardComponent, miniCardComponent, resolvePreview, resolveTermsText } from '@/app/theme/resolve'
 import CardCarousel from '@/app/pages/utility/turris/card/CardCarousel.vue'
 import CarouselNav from '@/app/pages/utility/turris/card/CarouselNav.vue'
 
@@ -26,9 +26,7 @@ const error = ref<string | null>(null)
 
 const expandedId = ref<number | null>(null)
 
-// 卡牌/预览/词条样式叶子由解析器按当前主题注入。
-const CardComponent = defineAsyncComponent(resolveCard())
-const MiniCard = defineAsyncComponent(resolveMiniCard())
+// 预览/词条样式叶子由解析器按当前主题注入。
 const PreviewModal = defineAsyncComponent(resolvePreview())
 const RenderedText = defineAsyncComponent(resolveTermsText())
 
@@ -777,7 +775,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
                               <div v-if="p.cards?.length" class="epage-cards">
                                 <span class="epage-cards__label">关联卡牌</span>
                                 <div class="epage-cards__row">
-                                  <MiniCard v-for="(pc, pci) in p.cards" :key="pci" :card="pc" :source="`${e.name} / ${p.name}`" />
+                                  <component :is="miniCardComponent(e.finish)" v-for="(pc, pci) in p.cards" :key="pci" :card="pc" :source="`${e.name} / ${p.name}`" />
                                 </div>
                               </div>
                             </div>
@@ -803,7 +801,7 @@ const presetFloorId = Number.parseInt(String(route.query.floor ?? ''), 10)
                             >
                               <template #default="{ index }">
                                 <div v-if="anomalySheetOf(e)?.egoCards[index]" class="ego-wrap">
-                                  <component :is="CardComponent" :card="anomalySheetOf(e)!.egoCards[index]!" cost-label="光芒" :render-terms="true" :private-terms="privateTermsOf(e)" />
+                                  <component :is="cardComponent(e.finish)" :card="anomalySheetOf(e)!.egoCards[index]!" cost-label="光芒" :render-terms="true" :private-terms="privateTermsOf(e)" />
                                   <div v-if="anomalySheetOf(e)!.egoCards[index]!.egoPassive && (anomalySheetOf(e)!.egoCards[index]!.egoPassive!.name || anomalySheetOf(e)!.egoCards[index]!.egoPassive!.effect)" class="ego-passive">
                                     <span class="ego-passive__label">EGO被动</span>
                                     <span class="ego-passive__name">{{ anomalySheetOf(e)!.egoCards[index]!.egoPassive!.name }}</span>

@@ -8,6 +8,7 @@ import {
   emptyAnomalySheet,
   emptyPageCard,
   normalizeCard,
+  normalizeCardFinish,
   parseAnomalySheet,
   BATTLE_SYSTEMS,
 } from '@rtl/shared'
@@ -23,6 +24,7 @@ import { privateTermFromMind, privateTermsFromMechanisms } from '@/features/turr
 import { ensureTermIndex } from '@/features/turris/terms/renderer'
 import { useTermsStore } from '@/features/turris/store/terms'
 import FieldNameHint from '@/features/turris/fields/FieldNameHint.vue'
+import { supportsCardFinish } from '@/app/theme/resolve'
 
 const props = defineProps<{
   entity: AnomalyEntity | null
@@ -47,6 +49,7 @@ function resolveSheet(entity: AnomalyEntity | null): AnomalySheet {
 const form = reactive({
   code: props.entity?.code ?? '',
   name: props.entity?.name ?? '',
+  finish: normalizeCardFinish(props.entity?.finish),
   sheet: resolveSheet(props.entity),
 })
 
@@ -227,6 +230,7 @@ function submit(): void {
     floorId: props.floorId,
     code: form.code,
     name: form.name,
+    finish: form.finish,
     sheet: JSON.stringify(form.sheet),
   })
 }
@@ -245,6 +249,12 @@ function submit(): void {
       <input v-model="form.code" placeholder="如：SCL-88892（可留空）" />
       <label>异常实体名称</label>
       <input v-model="form.name" placeholder="如：欢乐泰迪" />
+      <label v-if="supportsCardFinish()">装订版本</label>
+      <select v-if="supportsCardFinish()" v-model="form.finish" title="整个实体的规则母页、衍生二级卡与 EGO 工作区共用">
+        <option value="expressionist">表现主义版</option>
+        <option value="realistic">现实主义版</option>
+        <option value="paperback">平装版</option>
+      </select>
     </div>
 
     <!-- 情感书页 -->
@@ -349,6 +359,7 @@ function submit(): void {
             <div v-if="isCardOpen(i, ci)" class="page-card-item__editor">
               <CardEditor
                 :card="c"
+                :show-finish="false"
                 cost-label="费用"
                 :render-terms="true"
                 :private-terms="editorPrivateTerms()"
@@ -377,7 +388,7 @@ function submit(): void {
         <div class="ego-block__head">
           <span class="ego-block__no">EGO {{ i + 1 }}</span>
         </div>
-        <CardEditor :card="c" cost-label="光芒" :render-terms="true" :private-terms="editorPrivateTerms()" :prefixes="BATTLE_SYSTEMS.lob.cardPrefixes" :can-move-up="i > 0" :can-move-down="i < form.sheet.egoCards.length - 1" @duplicate="duplicateEgo(i)" @remove="removeEgo(i)" @move-up="moveEgo(i, -1)" @move-down="moveEgo(i, 1)" />
+        <CardEditor :card="c" :show-finish="false" cost-label="光芒" :render-terms="true" :private-terms="editorPrivateTerms()" :prefixes="BATTLE_SYSTEMS.lob.cardPrefixes" :can-move-up="i > 0" :can-move-down="i < form.sheet.egoCards.length - 1" @duplicate="duplicateEgo(i)" @remove="removeEgo(i)" @move-up="moveEgo(i, -1)" @move-down="moveEgo(i, 1)" />
         <div class="passive-block">
           <div class="passive-grid">
             <label>EGO被动 · 名称</label>
@@ -423,6 +434,7 @@ function submit(): void {
   white-space: nowrap;
 }
 .head-grid input,
+.head-grid select,
 .page-grid input,
 .effect-field textarea,
 .passive-grid input {
@@ -437,6 +449,7 @@ function submit(): void {
   outline: none;
 }
 .head-grid input:focus,
+.head-grid select:focus,
 .page-grid input:focus,
 .effect-field textarea:focus,
 .passive-grid input:focus {

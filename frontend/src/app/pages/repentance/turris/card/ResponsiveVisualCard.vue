@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
-import type { BattleCard } from '@rtl/shared'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import type { BattleCard, CardFinishId } from '@rtl/shared'
 import type { PrivateTerm } from '@/features/turris/terms/renderer'
-import { resolveCard } from '@/app/theme/resolve'
+import { cardComponent } from '@/app/theme/resolve'
 
-const VisualCard = defineAsyncComponent(resolveCard())
-
-defineProps<{ card: BattleCard; privateTerms?: PrivateTerm[] }>()
+const props = defineProps<{ card: BattleCard; privateTerms?: PrivateTerm[]; finish?: CardFinishId }>()
+const VisualCard = computed(() => cardComponent(props.finish ?? props.card.finish))
 const host = ref<HTMLElement | null>(null)
 const width = ref(300)
 let observer: ResizeObserver | null = null
@@ -24,7 +23,8 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <div ref="host" class="responsive-visual-card">
-    <VisualCard
+    <component
+      :is="VisualCard"
       :card="card"
       :width="width"
       :min-height="Math.round(width * 1.7)"
@@ -37,4 +37,5 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <style scoped>
 .responsive-visual-card { width: 100%; min-width: 0; }
+.responsive-visual-card:has(.expressionist-card) { margin-right: 24px; }
 </style>
