@@ -12,9 +12,9 @@
  * `pointer-events: none`：面板永不抢鼠标事件，所以不会出现「盖住词条 → mouseleave → 闪」。
  */
 import { computed, nextTick, ref, watch } from 'vue'
-import type { TipAnchor } from '@/features/turris/terms/useTermTip'
-import type { TermTip } from '@/features/turris/terms/termTip'
-import { renderTermText, type PrivateTerm } from '@/features/turris/terms/renderer'
+import type { TipAnchor } from '@/features/turris/terms/tips/useTermTip'
+import type { TermTip } from '@/features/turris/terms/tips/termTip'
+import { renderTermText, type PrivateTerm } from '@/features/turris/terms/core/renderer'
 import { iconMarkStyle } from '@/features/turris/terms/termMarks'
 import TermSegs from './TermSegs.vue'
 import FieldText from '@/features/turris/fields/FieldText.vue'

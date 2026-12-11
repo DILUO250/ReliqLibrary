@@ -29,27 +29,27 @@ const TURRIS_CODE_REFS: CodeRefRule[] = [
   {
     match: (rel) => rel.startsWith('turris/deck_icons/'),
     reason: '馆员卡组图标（deck1~deckN）',
-    source: 'repentance/turris/components/LibrarianGrid.vue → DECK_ICONS',
+    source: 'repentance/turris/floor/components/LibrarianGrid.vue → DECK_ICONS',
   },
   {
     match: (rel) => rel.startsWith('turris/element/'),
     reason: '元素属性图标（按属性名拼文件名）',
-    source: 'shared/src/index.ts → elementIconUrl()',
+    source: 'shared/src/battleSystems.ts → elementIconUrl()',
   },
   {
     match: (rel) => rel.startsWith('turris/rarity/'),
     reason: '稀有度贴图（按稀有度键拼文件名）',
-    source: 'utility/turris/components/LibrarianStars.vue',
+    source: 'utility/turris/librarian/LibrarianStars.vue',
   },
   {
     match: (rel) => rel.startsWith('turris/stars/'),
     reason: '星级贴图（star1~6 与 stars/trim/ 花边）',
-    source: 'utility/turris/components/LibrarianStars.vue；shared/src/index.ts → LIBRARIAN_STAR_MAX',
+    source: 'utility/turris/librarian/LibrarianStars.vue；shared/src/records.ts → LIBRARIAN_STAR_MAX',
   },
   {
     match: (rel) => rel.startsWith('turris/card-materials/'),
     reason: '卡牌材质与表现主义纹理（卡框、内层、规则区、骰片、费用、共享纸纹、排线与网屏）',
-    source: 'repentance/turris/card/hardcover/materials.ts → CARD_MATERIALS；repentance/turris/card/expressionist/materials.ts → EXPRESSIONIST_MATERIALS',
+    source: 'repentance/turris/card/realistic/materials.ts → CARD_MATERIALS；repentance/turris/card/expressionist/materials.ts → EXPRESSIONIST_MATERIALS',
   },
   {
     match: (rel) => rel.startsWith('turris/icons/'),

@@ -11,7 +11,7 @@
 import type { TermFormat } from '@rtl/shared'
 import { TAG_STYLES } from './tagStyles'
 import { normalizeMark } from './termMarks'
-import type { PrivateTerm } from './renderer'
+import type { PrivateTerm } from './core/renderer'
 
 /** 机制条目的最小形态（`Mechanism` 结构子集，避免和 shared 类型强耦合）。 */
 export interface PrivateMechanismLike {

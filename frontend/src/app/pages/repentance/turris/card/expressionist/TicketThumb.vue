@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { BattleCard } from '@rtl/shared'
-import { formatToCss } from '@/features/turris/terms/format'
+import { formatToCss } from '@/features/turris/terms/core/format'
 import '@/app/pages/repentance/turris/card/expressionist/expressionist.css'
 
 const props = defineProps<{ card: BattleCard; source?: string; width?: number }>()

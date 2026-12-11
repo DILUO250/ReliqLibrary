@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { ensureTermIndex, termIndexReady, renderTermText, type PrivateTerm } from '@/features/turris/terms/renderer'
-import { useTermTip } from '@/features/turris/terms/useTermTip'
+import { ensureTermIndex, termIndexReady, renderTermText, type PrivateTerm } from '@/features/turris/terms/core/renderer'
+import { useTermTip } from '@/features/turris/terms/tips/useTermTip'
 import TermTipCard from '@/app/pages/utility/turris/terms/TermTipCard.vue'
 import TermSegs from '@/app/pages/utility/turris/terms/TermSegs.vue'
 import { useFieldRegistry } from '@/features/turris/fields/registry'

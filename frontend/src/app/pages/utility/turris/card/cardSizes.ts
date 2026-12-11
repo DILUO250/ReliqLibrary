@@ -1,7 +1,7 @@
 /**
  * 二级卡牌缩略图尺寸。
  *
- * 缩略图**不是**真卡面的等比缩小版（那套是 `turris/card/Card.vue` 的 width 驱动缩放，
+ * 缩略图**不是**真卡面的等比缩小版（那套是 `turris/card/paperback/Card.vue` 的 width 驱动缩放，
  * 比例固定 1.7、高度随内容变）。缩略图是独立设计的示意图：
  *   - 尺寸与卡牌内容完全无关，永远是 MINI_CARD_WIDTH × (MINI_CARD_WIDTH × MINI_CARD_ASPECT)
  *   - 内部只放「费用 / 卡名 / 类型标签 / 卡图」，效果与骰子用占位骨架表示省略

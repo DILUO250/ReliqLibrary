@@ -17,7 +17,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { BattleCard, CardFinishId } from '@rtl/shared'
 import { normalizeCardFinish } from '@rtl/shared'
 import { cardComponent, secondaryCardComponent } from '@/app/theme/resolve'
-import type { PrivateTerm } from '@/features/turris/terms/renderer'
+import type { PrivateTerm } from '@/features/turris/terms/core/renderer'
 
 const props = defineProps<{
   card: BattleCard

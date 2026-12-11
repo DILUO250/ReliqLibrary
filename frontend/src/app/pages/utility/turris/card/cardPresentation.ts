@@ -1,5 +1,5 @@
 import { FLAVOR_BLOCK_MARK, FLAVOR_MARK } from '@rtl/shared'
-import { matchFlavorAt, matchFlavorBlockAt } from '@/features/turris/terms/tokens'
+import { matchFlavorAt, matchFlavorBlockAt } from '@/features/turris/terms/core/tokens'
 
 export type EffectPresentation = {
     kind: 'standard' | 'threshold' | 'stack'

@@ -22,7 +22,7 @@
 /** 词条前缀标记。emoji = 文本字形；icon = 图片地址（预留，尚未有数据）。 */
 export type TermMark = { kind: 'emoji'; value: string } | { kind: 'icon'; value: string }
 
-import {PARAM_SUFFIX} from './termKeys'
+import {PARAM_SUFFIX} from './core/termKeys'
 
 /** 规则表里的简写：emoji 标记。
  *  要换成项目自制图标时，把该行的 `E('🔥')` 写成 `{ kind: 'icon', value: '/art/turris/icons/fire.webp' }`

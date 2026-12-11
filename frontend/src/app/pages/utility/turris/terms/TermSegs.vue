@@ -15,10 +15,10 @@
  * 字段印章（fieldStamp，忏悔主题打开）：正文里写了 `::` 的段（词条 / 未收录 / 引注 / 普通文字）
  * 先按上面的规则渲染成段，再在段的文字上画字段印章——见 FieldText(mode=inline)。
  */
-import type { Seg } from '@/features/turris/terms/renderer'
-import { formatToCss, readableColor } from '@/features/turris/terms/format'
+import type { Seg } from '@/features/turris/terms/core/renderer'
+import { formatToCss, readableColor } from '@/features/turris/terms/core/format'
 import { iconMarkStyle } from '@/features/turris/terms/termMarks'
-import type { TermTip } from '@/features/turris/terms/termTip'
+import type { TermTip } from '@/features/turris/terms/tips/termTip'
 import FieldText from '@/features/turris/fields/FieldText.vue'
 
 defineOptions({ name: 'TermSegs' })

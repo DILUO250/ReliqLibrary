@@ -14,7 +14,7 @@
 import { computed } from 'vue'
 import type { DiceSpecial } from '@rtl/shared'
 import { diceSpecialLabel } from '@rtl/shared'
-import { formatToCss } from '@/features/turris/terms/format'
+import { formatToCss } from '@/features/turris/terms/core/format'
 import { lookupSpecialDice, type SpecialDiceEntry } from '@/features/turris/terms/diceSpecials'
 
 const props = withDefaults(

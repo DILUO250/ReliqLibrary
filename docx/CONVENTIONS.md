@@ -41,7 +41,7 @@ Vue 视图 (features/*/views, features/*/components)
 ### 1.2 表与类型（应当）
 
 - 新增表：先在 `backend/src/db/schema.ts` 的 DDL 里建表，再 push 进 `TABLES` 常量数组 → generic CRUD 自动产出 `/api/<table>` 全套端点。
-- 对应的 TS 接口加在 `shared/src/index.ts`（前后端共用的单一领域模型源）。表列名与接口字段名保持一致（snake_case 表名，列名按需 camelCase 亦可，但同一张表内**必须**统一）。
+- 对应的 TS 接口加在 `shared/src/` 的对应领域文件（数据库记录通常放 `records.ts`；`index.ts` 统一导出）。表列名与接口字段名保持一致（snake_case 表名，列名按需 camelCase 亦可，但同一张表内**必须**统一）。
 - SQLite 关键字列名（如 `desc`、`order`、`key`）**应当**改用非保留词（`description`、`sortOrder`、`keyCode`），避免 generic CRUD 的 `${col}` 拼接踩坑。
 - 外键约束**应当**写 `REFERENCES ... ON DELETE CASCADE`（如 `term_entries.sectionId`）；若业务要"级联置空"而非删除，则不靠 DB 外键，改在路由 DELETE 钩子里处理（见 §3.3）。
 
@@ -67,7 +67,7 @@ Vue 视图 (features/*/views, features/*/components)
 
 - **禁止**为已覆盖的表再手写一套重复端点。需要特殊行为时，在循环内按表名分支加钩子，而非新开路由。
 - `columnsOf(table)` 内含 `TABLES.includes` 白名单断言——**必须**保持。任何把动态参数拼进 `${table}` 或 `${col}` 的做法都要先过白名单，**禁止**直接拼用户输入（SQL 注入）。
-- **feature 专属端点**放 `backend/src/features/<模块>/` 下各自的注册函数（如 `features/armarium/artRoutes.ts` 的 `/api/pvz/*`），由 `routes/index.ts` 统一挂载。**禁止**把某个 feature 的业务路由塞进通用层。
+- **feature 专属端点**放 `backend/src/features/<模块>/` 下各自的注册函数（如 `features/armarium/projects/pvz/artRoutes.ts` 的 `/api/pvz/*`），由 `routes/index.ts` 统一挂载。**禁止**把某个 feature 的业务路由塞进通用层。
 
 ### 2.2 批量排序端点（应当复用）
 
@@ -77,7 +77,7 @@ Vue 视图 (features/*/views, features/*/components)
 
 ### 2.3 数据备份与恢复脚本（必须）
 
-一次性数据迁移脚本放 `backend/src/scripts/`，通过根 `package.json` 暴露为 npm script。
+一次性数据迁移脚本放 `backend/src/scripts/migrations/`，通过根 `package.json` 暴露为 npm script。
 
 **数据流方向（2026-09 掉头，必须遵守）**：SQLite 是唯一权威源，一切"种子"都是库的**备份产物**，不是数据源。历史上术语数据从 Word 文档一次性硬编码进 TS 种子，导入者误把搬家当定型，种子长期过时、行丢失时复活错误值（月笼 幽灵→妖精 事故）。现行体系：
 
@@ -149,13 +149,13 @@ art/
 └─ _trash/                   # 通用回收站
 ```
 
-- 上传端点按 feature 归属：`POST /api/turris/upload?kind=portrait|preview|floor`（features/turris/artRoutes.ts）、`/api/pvz/*`（features/armarium/artRoutes.ts）。**禁止**新开往 art/ 顶层平铺的通道
+- 上传端点按 feature 归属：`POST /api/turris/upload?kind=portrait|preview|floor`（features/turris/artRoutes.ts）、`/api/pvz/*`（features/armarium/projects/pvz/artRoutes.ts）。**禁止**新开往 art/ 顶层平铺的通道
 - **文件在「保存」时才上传**（延迟上传）：选文件/裁剪只在本地暂存（File + objectURL），取消编辑即零服务器文件。服务端即时产出的通道（如 AI 生成）例外，其取消产生的孤儿由 `audit:art` 报告人工处置
 - 图片列登记在 `routes/index.ts` 的 `IMAGE_COLUMNS` 常量（单一来源，`auditArt.ts` 直接 import）：`{ floors: ['artwork'], librarians: ['portrait','portraitPreview'], armarium_projects: ['cover'] }`。**新表有图片列就往这里加，漏登记 = 孤儿资源回归。**
 - **词条自制图标（`art/turris/icons/`）的规格与管线（必须）**：成品**48×48、透明底、WebP**，源图放 `icons/src/`，用 `npm run icons:build` 裁边等比缩放生成（8KB/张上限，超标即报错）。理由：图标在界面上只占 1em（正文约 14px），塞 256px PNG 会让单张解码位图到 1MB、体积到 257KB，图标一多就是可见卡顿（实测一张 256.7KB PNG → 48px WebP 后 1.5KB，降 99%）。`icons/` 属**代码常量引用**目录（`termMarks.ts` 的 `I()` 规则表 + 词条 `emoji` 字段里的路径），已在 `backend/src/scripts/artAudit/turris.ts` 的 `TURRIS_CODE_REFS` 登记豁免；新增同类"代码拼路径"目录必须同样登记，否则审计必然误报孤儿。
-- **现实主义卡牌材质（`art/turris/card-materials/`）**：由 `npm run assets:card-materials` 从 `draft/16.5-一级卡牌材质母版/assets/` 生成，实际使用 PNG 转 WebP，候选与备份目录不带入产品；共享纸纹 SVG 放 `shared/`。配方唯一来源为 `repentance/turris/card/hardcover/materials.ts`，新增配方必须同步补素材并在 `TURRIS_CODE_REFS` 的该目录规则内引用，禁止把卡名、数值、规则正文或字段标志烘焙进材质。
+- **现实主义卡牌材质（`art/turris/card-materials/`）**：由 `npm run assets:card-materials` 从 `draft/16.5-一级卡牌材质母版/assets/` 生成，实际使用 PNG 转 WebP，候选与备份目录不带入产品；共享纸纹 SVG 放 `shared/`。配方唯一来源为 `repentance/turris/card/realistic/materials.ts`，新增配方必须同步补素材并在 `TURRIS_CODE_REFS` 的该目录规则内引用，禁止把卡名、数值、规则正文或字段标志烘焙进材质。
 - **表现主义共享纹理（`art/turris/card-materials/shared/`）**：`hatch.svg` 与 `dots.svg` 来自 17.3 草稿，由 `repentance/turris/card/expressionist/materials.ts` 引用，仅用于表现主义骰片与印刷纹理；现实主义的既有材质配方不变。新增“代码拼路径”目录必须登记，禁止把卡名、数值、规则正文或字段标志烘焙进材质。
-- PVZ 用户素材（立绘/卡图/背景）的替换与删除统一走 `features/armarium/artRoutes.ts` 的 `pvzTrash()` → `art/armarium/_trash/`
+- PVZ 用户素材（立绘/卡图/背景）的替换与删除统一走 `features/armarium/projects/pvz/artRoutes.ts` 的 `pvzTrash()` → `art/armarium/_trash/`
 - `trashArt()` 回收目标跟随素材所属模块（URL 含模块段 → `art/<模块>/_trash/`，否则全局 `art/_trash/`）；只改名不删除，失败时静默保留原文件（防丢）。`_trash/` 由人工定期清理
 - **DB 里的图片 URL 即最终显示路径**（`/art/...` 开头，`/art/` 之外的 URL 一律禁止入库）——2026-09 资产迁家后 PVZ 的 `/assets/...`、`/features/...` 历史前缀已全部改写，前端不存在任何路径翻译层
 
@@ -222,13 +222,13 @@ DELETE 钩子会在删父行前 `UPDATE <子表> SET <fk> = NULL WHERE <fk> = ?`
 
 ### 4.2 弹窗（必须沿用 Modal 组件）
 
-`frontend/src/features/turris/editor/Modal.vue` 是唯一的弹窗容器：`align-items: center` 居中、遮罩 `overflow-y: auto`、内容区内部滚动。**禁止**新写 `position: fixed; inset: 0` 的自制遮罩——会重蹈"视窗不居中"覆辙。需要宽弹窗传 `wide` prop。
+`frontend/src/app/pages/utility/shared/Modal.vue` 是唯一的弹窗容器：`align-items: center` 居中、遮罩 `overflow-y: auto`、内容区内部滚动。**禁止**新写 `position: fixed; inset: 0` 的自制遮罩——会重蹈"视窗不居中"覆辙。需要宽弹窗传 `wide` prop。
 
 ### 4.3 术语单一源（必须遵守）
 
 **SQLite 的 `term_sections` / `term_entries` 是术语的唯一权威源**（2026-09 术语源合并，前身项目的双轨制已废除；那次事故的直接原因正是破坏性重灌，见 §2.3 事故条款）：
 
-- **渲染器**（`terms/renderer.ts`）、**插入术语面板**（`editor/TermInserter.vue`）、**卡牌编辑器表单下拉**（`CardEditor.vue` 的类型/骰子/标签候选/前缀兜底）、**机制分类下拉**（`LibrarianSheetEditor.vue` / `AnomalyEntityEditorModal.vue`）全部从 `store/terms`（Pinia）读取同一份库数据；**禁止**再从前端任何静态 TS/JSON 文件 import 词条数据。
+- **渲染器**（`terms/core/renderer.ts`）、**插入术语面板**（`editor/TermInserter.vue`）、**卡牌编辑器表单下拉**（`CardEditor.vue` 的类型/骰子/标签候选/前缀兜底）、**机制分类下拉**（`LibrarianSheetEditor.vue` / `AnomalyEntityEditorModal.vue`）全部从 `store/terms`（Pinia）读取同一份库数据；**禁止**再从前端任何静态 TS/JSON 文件 import 词条数据。
 - `term_entries.hasParam` 列标记"带参数位"词条；插入面板据此插入 `“词条” X层`（普通词条插入 `“词条”`，自带引号，渲染器立即可识别）。
 - 修改术语内容/格式：词典页直接改库（PUT `term_entries`），**以库为准**；新增词条也在词典页直接建，`import:terms` 仅是新机引导/灾难恢复的合并恢复工具。
 - **备份自动跟随每次写操作**（§2.3）：`db-snapshot.json` 全表快照 + `termSeed.generated.ts` 生成种子（禁止手改），右上角"数据已备份"提示。
@@ -236,7 +236,7 @@ DELETE 钩子会在删父行前 `UPDATE <子表> SET <fk> = NULL WHERE <fk> = ?`
 
 ### 4.4 术语渲染器（异步索引，必须遵守）
 
-`frontend/src/features/turris/terms/renderer.ts` 的 `renderTermText` 依赖后端术语索引（经 `store/terms` 加载 `term_sections`/`term_entries`）。调用方（如 `features/turris/terms/RenderedText.vue`）**必须**：
+`frontend/src/features/turris/terms/core/renderer.ts` 的 `renderTermText` 依赖后端术语索引（经 `store/terms` 加载 `term_sections`/`term_entries`）。调用方（如 `app/pages/{default,legacy,repentance}/turris/terms/RenderedText.vue`）**必须**：
 
 1. `onMounted` 调 `ensureTermIndex()` 预热；
 2. 用 `termIndexReady()` 做"未就绪降级为纯文本、就绪后格式化"的双态渲染。
@@ -247,9 +247,9 @@ DELETE 钩子会在删父行前 `UPDATE <子表> SET <fk> = NULL WHERE <fk> = ?`
 
 **格式样式容错**：`terms/format.ts` 的 `formatToCss` / `readableColor` 遇到缺失或非法 `color` 必须降级（不写 `color`、交给 `.rt-term` 的 `var(--c-ink)`），**禁止**抛错——一次抛错会让整张卡面/整段被动渲染失败，表象就是"渲染器不生效"。
 
-**合成词（渲染拼接）**：未收录的引号词会尝试拆成「词缀 + 词根」，格式一律取**词根**（`基础状态` 分区）的 format。词缀有三个来源：`机制类状态`、`基础骰子`（这两类受 `terms/compound.ts` 的 `MECH_AXES`/`DICE_AXES` 轴清单约束，供插入面板「专项状态」弹窗使用），以及 **`基础数值` 隐藏区（`term_sections.id = 12`，`visible = 0`）**——隐藏区词缀**不受轴清单限制**，凡 `基础状态` 里的词根都能拼（例：“火元素伤害易损” = 受到的火元素伤害+X*10%）。隐藏区词条本身仍是显式词条（“火元素伤害”照常命中自己的 format = 属性色），组合解析只在显式查表落空时兜底。新增/改名分区时**必须**同步 `renderer.ts` 的 `HIDDEN_AFFIX_SECTION` 常量。
+**合成词（渲染拼接）**：未收录的引号词会尝试拆成「词缀 + 词根」，格式一律取**词根**（`基础状态` 分区）的 format。词缀有三个来源：`机制类状态`、`基础骰子`（这两类受 `terms/core/compound.ts` 的 `MECH_AXES`/`DICE_AXES` 轴清单约束，供插入面板「专项状态」弹窗使用），以及 **`基础数值` 隐藏区（`term_sections.id = 12`，`visible = 0`）**——隐藏区词缀**不受轴清单限制**，凡 `基础状态` 里的词根都能拼（例：“火元素伤害易损” = 受到的火元素伤害+X*10%）。隐藏区词条本身仍是显式词条（“火元素伤害”照常命中自己的 format = 属性色），组合解析只在显式查表落空时兜底。新增/改名分区时**必须**同步 `renderer.ts` 的 `HIDDEN_AFFIX_SECTION` 常量。
 
-**引注字形单一源（必须，2026-11）**：正文的 5 类引注字形只在 `shared/src/marks.ts` 定义一次——四类三重引注 `『『『』』』`/`「「「」」」`/`〈〈〈〉〉〉`/`【【【】】】`（`ZONE_REF_MARKS`）与风味文本 `'''…'''`（`FLAVOR_MARK`）。渲染器（`terms/tokens.ts`）与插入器（`editor/MarkInserter.vue`）都从这里取，**禁止**在别处写字面量。
+**引注字形单一源（必须，2026-11）**：正文的 5 类引注字形只在 `shared/src/marks.ts` 定义一次——四类三重引注 `『『『』』』`/`「「「」」」`/`〈〈〈〉〉〉`/`【【【】】】`（`ZONE_REF_MARKS`）与风味文本 `'''…'''`（`FLAVOR_MARK`）。渲染器（`terms/core/tokens.ts`）与插入器（`editor/controls/MarkInserter.vue`）都从这里取，**禁止**在别处写字面量。
 
 **风味文本两套语法（必须，2026-11 二次改版）**：旧的单层单引号 `‘…’` 引注**已退役**（与行内强调引号同形，正文出现一个 `’` 就误判），`‘’` 退回普通标点。现行语法按记号分流，**不靠字数或换行去猜**：
 
@@ -258,7 +258,7 @@ DELETE 钩子会在删父行前 `UPDATE <子表> SET <fk> = NULL WHERE <fk> = ?`
 | 短文本 | `'''…'''` | 行内，一行一句 | 必须**本行内**闭合；跨行即判为无效，退回普通文本 |
 | 长文本 | `/* … */` | 块级 | 可跨任意多行；内容 trim，内部换行原样保留 |
 
-- 字形单一源：`shared/src/marks.ts` 的 `FLAVOR_MARK` / `FLAVOR_BLOCK_MARK`；`terms/tokens.ts` 是纯切分器（不 import Pinia，可在 node 里跑全库回归），`renderer.ts` 只做 token→Seg 的查表与缓存。
+- 字形单一源：`shared/src/marks.ts` 的 `FLAVOR_MARK` / `FLAVOR_BLOCK_MARK`；`terms/core/tokens.ts` 是纯切分器（不 import Pinia，可在 node 里跑全库回归），`renderer.ts` 只做 token→Seg 的查表与缓存。
 - 渲染：短文本 = `inline` + 🗨️ + `.rt-ico` 的 2px 间距 + 斜体 + `--ref-quote`（与其它引注同一套间距规则，**禁止**另造固定宽度容器）；长文本 = 图标独占首行（`display:block`）+ 正文块（`display:block; white-space:pre-wrap`），两者同块同左缘，因此第 2 行起天然与首行对齐，**不需要 padding / text-indent / 测量**。
 - 未闭合记号一律退化为可见普通文本，绝不吞后文；插入入口是 `MarkInserter` 的「风味（短）」与「风味块（长）」两项。
 - 旧数据迁移：`npm run migrate:flavor`（`‘…’` → `'''…'''`，已执行）与 `npm run migrate:flavor-block`（`'''…'''` → `/* … */`，已执行）；两者都默认 dry-run，`--apply` 才写库并自动备份 + 出人工核验清单。
@@ -274,7 +274,7 @@ DELETE 钩子会在删父行前 `UPDATE <子表> SET <fk> = NULL WHERE <fk> = ?`
 
 战斗系统采用"**设定层代码常量 + 运营层 JSON 落库**"的双层结构：
 
-- **设定层（代码常量，改数据 = 改代码）**：`shared/src/index.ts` 的 `BATTLE_SYSTEMS`（`deckZones` 卡组区、`cardPrefixes`/`passivePrefixes` 前缀白名单、`statTables` 开局数值表、`metrics`/`pros`/`cons`/`speedPassives`）与 `shared/src/battleMechanics.ts`（`MECHANICS_TEXT` 机制说明长文本、`MECHANICS_IMAGES` 表格图片路径）。这些是策划设定，不随运营变化，**禁止**为它们建数据库表。
+- **设定层（代码常量，改数据 = 改代码）**：`shared/src/battleSystems.ts` 的 `BATTLE_SYSTEMS`（`deckZones` 卡组区、`cardPrefixes`/`passivePrefixes` 前缀白名单、`statTables` 开局数值表、`metrics`/`pros`/`cons`/`speedPassives`）与 `shared/src/battleMechanics.ts`（`MECHANICS_TEXT` 机制说明长文本、`MECHANICS_IMAGES` 表格图片路径）。这些是策划设定，不随运营变化，**禁止**为它们建数据库表。
 - **运营层（落库）**：馆员/楼层/异常实体的战斗数据是 `librarians.sheet` / `anomaly_entities.sheet` JSON 列（`battleSystem` + `systemData` 各系统专属字段），经 generic CRUD 读写。新增 `systemData` 字段**必须**可缺省（老数据零迁移）。
 - **编辑器 UI 由配置驱动**：卡牌区**禁止**手写 `v-if` 罗列——一律按 `system.deckZones` 循环渲染（`LibrarianSheetEditor.vue` / `DeckPreviewModal.vue` / `FloorDeck.vue`）；**楼层卡下的二级子菜单**一律按 `system.floorTabs` 渲染（`FloorDeck.vue`；librarians/extras 通用、abnormalEntities=LOB、未设计系统走 reserved 预留占位，未知 key 回退占位面板）；卡牌前缀下拉**必须**按 `system.cardPrefixes` 白名单过滤，**禁止**展示全量前缀。每个系统允许的前缀是设定决定，不是编辑器自由。
 - **机制说明表格图**：静态文件放 `frontend/public/art/turris/systems/`，文件名**必须**与 `MECHANICS_IMAGES`（`shared/src/battleMechanics.ts`）声明一致，替换图片直接换文件；此目录不经 `IMAGE_COLUMNS`/`trashArt()`（无 DB 图片列），`audit:art` 报告中的"孤儿"可能包含它们，处置前先对照 `MECHANICS_IMAGES`。
@@ -293,6 +293,7 @@ DELETE 钩子会在删父行前 `UPDATE <子表> SET <fk> = NULL WHERE <fk> = ?`
 - **视觉组件一律进 `app/pages/`**：主题化组件按主题树拆分（原初 → `legacy/`、忏悔 → `repentance/`，`default/` 存兜底份 = 原版视觉）；主题无关共享零件 → `utility/`。
 - **功能/数据**（store、renderer、编辑器弹窗、battle 引擎、reportRender）留在 `features/`，**禁止**在 features 里放主题化视图。
 - **主题解析唯一入口 `app/theme/resolve.ts`**：`loadUiVersion()` 只允许出现在 theme.ts 与 resolve.ts；组件缺失回退 default；组件/路由内**禁止**散落版本判断（如 `loadUiVersion() ? A : B`）。卡牌工艺按实体解析：`BattleCard.finish` 只决定一级卡（`paperback` / `realistic` / `expressionist`，缺省表现主义）；`anomaly_entities.finish` 决定整个异常实体的规则母页、衍生二级卡与 EGO。二级卡不保存独立版本，必须跟随宿主。组件与预览统一经 `resolveCard(finish)`、`resolveMiniCard(finish)`、`resolveSecondaryCard(finish)`、`resolveAnomalies(finish)` 或对应 `*Component()` 缓存函数；禁止组件自行读取已退役的 `rtl.card-finish` 或另写全局版本判断。
+- **目录分类规则（2026-12 重构）**：视觉层在主题树内按领域归档（`floor / librarian / anomaly / card / terms / systems / invitations`），装订变体位于对应领域末尾（`card/{paperback,realistic,expressionist}`，`anomaly/` 同理）；`default/legacy` 只镜像实际存在的路径，缺失仍回退 default。功能层编辑器按 `editor/{librarian,card,anomaly,floor,controls}` 分组，术语按 `terms/{core,editor,tips}` 分组。主题无关 Modal 位于 `app/pages/utility/shared/Modal.vue`。视觉专用 TS/CSS 跟随组件，不按扩展名机械分堆；数据库、API 和素材 URL 不随目录迁移改变。
 - 各层内部互不跨模块 import（跨模块复用放 `utility/` 或 `app/`）；lint/review 把跨 feature / 跨主题 import 视为违规。
 
 ### 5.2 资源命名规范
@@ -327,7 +328,7 @@ npm run audit:art            # 只读扫描 art/ 孤儿，生成报告（不删�
 
 ## 7. 已知的待办（不在本次规范范围）
 
-- 藏书阁五 Tab 中：总览（方案 D 双子铭章已落地，计数全来自 DB）/ 书库管理员（`librarians.department='armarium'`）的 **UI 待建**；寻书社全部页仍是占位。数据表均已建好（generic CRUD 就绪），按需填充。**异常实体库已完成**（2026-09-16）：报告单整体存 `anomalies.report` JSON 列（结构见 `shared/src/index.ts` 的 `AnomalyReport`），格式权威依据 = `草稿\1.2-藏书阁异常实体报告单\03-异常实体报告单-格式规范.md`（2026-09-16 二次决议：屏幕/打印/导出统一 §9.1 屏幕增强版式，双轨已合并；警告线为区间覆盖制 + 条目级锚点 anchor，见 shared/src/index.ts）；报告插图不登记 `IMAGE_COLUMNS`（存在 JSON 内部，由 `anomalyArtRoutes` 的替换/删除通道 + anomalies 删行钩子集中回收）。**超自然空间库已完成**（2026-09-20）：报告单存 `supernatural_spaces.report` JSON 列（结构 `SpaceReport`，与实体报告单同族——无「产出」区、新增入口与出口/现象分布/实体分布，格式权威依据 = `草稿\2.5-超自然空间报告单\01-空间报告单-格式规范.md`）；纸面皮肤用 `bg2.png` 档案纸（`.spc-paper`）；插图通道 `/api/armarium/space-image`（`art/armarium/spaces/<SCL-编号>/`），删行回收与 anomalies 共用 `collectReportJsonArt()` 钩子；列表缩略图复用 `/api/armarium/anomaly-thumb`（`/art/armarium/` 全模块守卫）。**纸面分页引擎在 `frontend/src/shared/paper/`**（2026-09-17 升舱）：`paginate.ts`/`PaperPages.vue`/`printPageStyle.ts`/`paper-base.css` 为跨模块通用件（SCL 报告单与空间报告单均已接入）；其它模块做"纸面文档/导出"时必须复用该层（禁止把分页机制复制进 feature 或升到后端——服务端 PDF 走无头浏览器加载纸面页面的路线，渲染逻辑零重复）。
+- 藏书阁五 Tab 中：总览（方案 D 双子铭章已落地，计数全来自 DB）/ 书库管理员（`librarians.department='armarium'`）的 **UI 待建**；寻书社全部页仍是占位。数据表均已建好（generic CRUD 就绪），按需填充。**异常实体库已完成**（2026-09-16）：报告单整体存 `anomalies.report` JSON 列（结构见 `shared/src/anomaly.ts` 的 `AnomalyReport`），格式权威依据 = `草稿\1.2-藏书阁异常实体报告单\03-异常实体报告单-格式规范.md`（2026-09-16 二次决议：屏幕/打印/导出统一 §9.1 屏幕增强版式，双轨已合并；警告线为区间覆盖制 + 条目级锚点 anchor，见 shared/src/anomaly.ts）；报告插图不登记 `IMAGE_COLUMNS`（存在 JSON 内部，由 `anomalyArtRoutes` 的替换/删除通道 + anomalies 删行钩子集中回收）。**超自然空间库已完成**（2026-09-20）：报告单存 `supernatural_spaces.report` JSON 列（结构 `SpaceReport` 定义于 `shared/src/space.ts`，与实体报告单同族——无「产出」区、新增入口与出口/现象分布/实体分布，格式权威依据 = `草稿\2.5-超自然空间报告单\01-空间报告单-格式规范.md`）；纸面皮肤用 `bg2.png` 档案纸（`.spc-paper`）；插图通道 `/api/armarium/space-image`（`art/armarium/spaces/<SCL-编号>/`），删行回收与 anomalies 共用 `collectReportJsonArt()` 钩子；列表缩略图复用 `/api/armarium/anomaly-thumb`（`/art/armarium/` 全模块守卫）。**纸面分页引擎在 `frontend/src/shared/paper/`**（2026-09-17 升舱）：`paginate.ts`/`PaperPages.vue`/`printPageStyle.ts`/`paper-base.css` 为跨模块通用件（SCL 报告单与空间报告单均已接入）；其它模块做"纸面文档/导出"时必须复用该层（禁止把分页机制复制进 feature 或升到后端——服务端 PDF 走无头浏览器加载纸面页面的路线，渲染逻辑零重复）。
 - `art/armarium/_trash/`（根级 `art/_trash/` 中的历史遗留文件）需要人工定期清理。
 - `term-backup-*.json` 由恢复脚本轮转（保留最近 3 份）并被 git 跟踪（备份策略待议）。
 

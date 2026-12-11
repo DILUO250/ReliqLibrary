@@ -96,27 +96,27 @@ const routes: RouteRecordRaw[] = [
       {
         path: '',
         name: 'turris',
-        component: themeLoader('turris/views/TurrisOverviewView.vue'),
+        component: themeLoader('turris/overview/TurrisOverviewView.vue'),
       },
       {
         path: 'floors',
         name: 'turris-floors',
-        component: themeLoader('turris/views/FloorsView.vue'),
+        component: themeLoader('turris/floor/FloorsView.vue'),
       },
       {
         path: 'dictionary',
         name: 'turris-dictionary',
-        component: themeLoader('turris/views/TermsView.vue'),
+        component: themeLoader('turris/terms/TermsView.vue'),
       },
       {
         path: 'systems',
         name: 'turris-systems',
-        component: themeLoader('turris/views/SystemsView.vue'),
+        component: themeLoader('turris/systems/SystemsView.vue'),
       },
       {
         path: 'invitations',
         name: 'turris-invitations',
-        component: themeLoader('turris/views/InvitationsView.vue'),
+        component: themeLoader('turris/invitations/InvitationsView.vue'),
       },
     ],
   },

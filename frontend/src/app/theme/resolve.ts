@@ -10,7 +10,7 @@ import { loadUiVersion } from './theme'
 
 type ThemeId = 'legacy' | 'repentance' | 'default'
 
-// 主题树内全部 .vue 组件（懒加载）。key 形如 '../pages/default/turris/views/FloorsView.vue'
+// 主题树内全部 .vue 组件（懒加载）。key 形如 '../pages/default/turris/floor/FloorsView.vue'
 const THEME_MODULES = import.meta.glob('../pages/**/*.vue')
 
 function currentTheme(): ThemeId {
@@ -20,7 +20,7 @@ function currentTheme(): ThemeId {
 export const supportsCardFinish = (): boolean => currentTheme() === 'repentance'
 
 /**
- * 给定主题树内相对路径（如 'turris/views/FloorsView.vue'），返回当前主题的懒加载器。
+ * 给定主题树内相对路径（如 'turris/floor/FloorsView.vue'），返回当前主题的懒加载器。
  * 当前主题缺失该组件时回退 default；default 也缺失则抛错（属于迁移遗漏）。
  */
 export function themeLoader(relPath: string): AsyncComponentLoader {
@@ -37,25 +37,25 @@ export function themeLoader(relPath: string): AsyncComponentLoader {
 // 原初主题忽略装订版本，始终使用原有视觉。
 export const resolveCard = (finish: CardFinishId = DEFAULT_CARD_FINISH): AsyncComponentLoader => {
   const id = normalizeCardFinish(finish)
-  if (currentTheme() !== 'repentance' || id === 'paperback') return themeLoader('turris/card/Card.vue')
-  return themeLoader(id === 'realistic' ? 'turris/card/hardcover/Card.vue' : 'turris/card/expressionist/Card.vue')
+  if (currentTheme() !== 'repentance' || id === 'paperback') return themeLoader('turris/card/paperback/Card.vue')
+  return themeLoader(id === 'realistic' ? 'turris/card/realistic/Card.vue' : 'turris/card/expressionist/Card.vue')
 }
 export const resolveMiniCard = (finish: CardFinishId = DEFAULT_CARD_FINISH): AsyncComponentLoader => {
   const id = normalizeCardFinish(finish)
   if (currentTheme() !== 'repentance' || id === 'paperback') {
     return (() => import('../pages/utility/turris/card/MiniCard.vue')) as AsyncComponentLoader
   }
-  return themeLoader(id === 'realistic' ? 'turris/card/hardcover/TicketThumb.vue' : 'turris/card/expressionist/TicketThumb.vue')
+  return themeLoader(id === 'realistic' ? 'turris/card/realistic/TicketThumb.vue' : 'turris/card/expressionist/TicketThumb.vue')
 }
 export const resolveSecondaryCard = (finish: CardFinishId = DEFAULT_CARD_FINISH): AsyncComponentLoader => {
   const id = normalizeCardFinish(finish)
   if (currentTheme() !== 'repentance' || id === 'paperback') return resolveCard(id)
-  return themeLoader(id === 'realistic' ? 'turris/card/hardcover/TicketCard.vue' : 'turris/card/expressionist/TicketCard.vue')
+  return themeLoader(id === 'realistic' ? 'turris/card/realistic/TicketCard.vue' : 'turris/card/expressionist/TicketCard.vue')
 }
 export const resolveAnomalies = (finish: CardFinishId = DEFAULT_CARD_FINISH): AsyncComponentLoader => {
   const id = normalizeCardFinish(finish)
-  if (currentTheme() !== 'repentance' || id === 'paperback') return themeLoader('turris/components/Anomalies.vue')
-  return themeLoader(id === 'realistic' ? 'turris/components/hardcover/Anomalies.vue' : 'turris/components/expressionist/Anomalies.vue')
+  if (currentTheme() !== 'repentance' || id === 'paperback') return themeLoader('turris/anomaly/paperback/Anomalies.vue')
+  return themeLoader(id === 'realistic' ? 'turris/anomaly/realistic/Anomalies.vue' : 'turris/anomaly/expressionist/Anomalies.vue')
 }
 
 const componentCache = new Map<string, ReturnType<typeof defineAsyncComponent>>()
@@ -75,16 +75,17 @@ export const secondaryCardComponent = (finish?: CardFinishId): ReturnType<typeof
   cached(`secondary:${normalizeCardFinish(finish)}`, () => resolveSecondaryCard(finish))
 export const anomaliesComponent = (finish?: CardFinishId): ReturnType<typeof defineAsyncComponent> =>
   cached(`anomalies:${normalizeCardFinish(finish)}`, () => resolveAnomalies(finish))
-export const resolvePreview = (): AsyncComponentLoader => themeLoader('turris/editor/PreviewModal.vue')
+export const resolvePreview = (): AsyncComponentLoader => themeLoader('turris/librarian/PreviewModal.vue')
 export const resolveTermsText = (): AsyncComponentLoader => themeLoader('turris/terms/RenderedText.vue')
 
 // —— 路由级解析：外壳与藏书阁 Tab（存在主题间结构差异，不能走统一 relPath） ——
 
-// 模块外壳：忏悔版按模块独立外壳（repentance/<module>/ModuleLayout.vue），
+// 模块外壳：忏悔版按模块独立外壳（turris 位于 layout/，其余模块暂居模块根目录），
 // 原初/默认共用 shared/ModuleLayout.vue；忏悔版缺失时回退 default 的 shared。
 export function resolveModuleLayout(module: 'turris' | 'armarium' | 'collegium'): AsyncComponentLoader {
   if (currentTheme() === 'repentance') {
-    const own = THEME_MODULES[`../pages/repentance/${module}/ModuleLayout.vue`]
+    const relPath = module === 'turris' ? 'turris/layout/ModuleLayout.vue' : `${module}/ModuleLayout.vue`
+    const own = THEME_MODULES[`../pages/repentance/${relPath}`]
     if (own) return own as unknown as AsyncComponentLoader
   }
   return themeLoader('shared/ModuleLayout.vue')

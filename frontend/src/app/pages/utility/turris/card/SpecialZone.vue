@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { wrapZoneRef, type ZoneModel, type ZoneRef } from '@rtl/shared'
-import type { PrivateTerm } from '@/features/turris/terms/renderer'
+import type { PrivateTerm } from '@/features/turris/terms/core/renderer'
 
 /**
  * 特殊区（V4 符文轨）。

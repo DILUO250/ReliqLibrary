@@ -109,19 +109,19 @@ backend\src\
 │                       #   增/删/改/查/排序 五套接口 + 写操作 token 门 + 图片回收钩子
 ├─ features\
 │  ├─ turris\artRoutes.ts    # 迎书楼专属接口：图片上传 + AI 立绘生成
-│  ├─ armarium\artRoutes.ts  # 藏书阁专属接口：PVZ 素材上传 + 云端同步
-│  ├─ armarium\anomalyArtRoutes.ts # 藏书阁专属接口：异常实体报告插图上传/删除 + 列表缩略图按需生成
-│  ├─ armarium\exportRoutes.ts     # 藏书阁专属接口：报告单服务端 PDF 导出（双段式）
-│  ├─ pdf\pdfPrinter.ts      # ★ 服务端 PDF 打印引擎（模块无关）：puppeteer-core 驱动
-│  │                         #   本机 Chrome/Edge 加载前端 /print 路由 → printToPDF；
-│  │                         #   各模块导出必须复用它，禁止在后端重复实现渲染
-│  └─ armarium\pvzSync.ts    # PVZ 云端同步逻辑
+│  ├─ armarium\
+│  │  ├─ entities\          # 异常实体插图上传/缩略图 + 报告 PDF 导出
+│  │  ├─ spaces\            # 空间插图上传 + 报告 PDF 导出
+│  │  ├─ projects\pvz\      # PVZ 素材上传 + 云端同步
+│  │  └─ overviewRoutes.ts  # 藏书阁总览计数
+│  └─ pdf\pdfPrinter.ts     # ★ 服务端 PDF 打印引擎（模块无关）：puppeteer-core 驱动
+│                           #   本机 Chrome/Edge 加载前端 /print 路由 → printToPDF；
+│                           #   各模块导出必须复用它，禁止在后端重复实现渲染
 ├─ scripts\
-│  ├─ exportSeed.ts      # 手动触发一次全表快照 + 术语种子重生成（npm run export:snapshot）
-│  ├─ seed.ts            # seed:reset = 清库后从自动快照无损恢复（无旗标运行会拒绝）
-│  ├─ importTerms.ts     # 术语恢复/新机引导（合并模式，npm run import:terms）
-│  └─ auditArt.ts        # 素材审计入口（npm run audit:art）；--module 分模块，
-│                        #   规则在 artAudit/{core,turris,armarium}.ts，报告落 backend/data/art-audit/
+│  ├─ data\             # 快照恢复、全表导出、术语恢复（seed/exportSeed/importTerms）
+│  ├─ migrations\       # 一次性数据迁移脚本
+│  ├─ artAudit\         # 素材审计内核与 turris/armarium 分模块规则
+│  └─ auditArt.ts       # 素材审计入口（npm run audit:art）
 └─ （无种子文件——备份即种子：db-snapshot.json 随每次写操作自动更新）
 ```
 
@@ -140,7 +140,7 @@ backend\src\
 | DELETE | `/api/floors/3` | 删除 id=3 的楼层 |
 | POST | `/api/librarians/reorder` | 批量拖拽排序 |
 
-所以**加一种新数据几乎不用写后端代码**：① 在 `db/schema.ts` 建表 → ② 把表名加进 `TABLES` 数组 → ③ 在 `shared/src/index.ts` 加对应的 TS 接口。完事，五套接口自动就有。
+所以**加一种新数据几乎不用写后端代码**：① 在 `db/schema.ts` 建表 → ② 把表名加进 `TABLES` 数组 → ③ 在 `shared/src/` 的对应领域文件中加 TS 接口（数据库记录通常放 `records.ts`，`index.ts` 已统一导出）。完事，五套接口自动就有。
 
 和战斗系统有关的表只有两个地方：
 - `floors.battleSystem` 列：这个楼层用哪个战斗系统（'base'/'lob'/'pkm'/'rhd'）；
@@ -181,7 +181,7 @@ frontend\
    │     ├─ default\          #   兜底主题（= 原版视觉；未主题化页面也归这里）
    │     ├─ legacy\           #   原初主题（完整树，内容当前与 default 一致但独立）
    │     ├─ repentance\       #   忏悔主题（缺的组件回退 default）
-   │     └─ utility\          #   主题无关共享零件（Toast/Modal/雷达/纸面引擎等）
+   │     └─ utility\          #   主题无关共享零件（shared 通用件 + turris 按领域共享零件）
    ├─ shared\paper\           # 分页引擎（暂随 SCL 报告单重设计待迁，见 5.4）
    └─ features\               # ★ 功能/数据层（纯逻辑 + 编辑器 + 独立子项目，互不 import）
       ├─ turris\              #   编辑器族 / 术语渲染器 / battle 引擎 / store
@@ -192,37 +192,55 @@ frontend\
 
 **铁律：功能层（`features/`）之间禁止互相 import；视觉层三棵主题树（`default/legacy/repentance`）之间也互不 import。** 功能逻辑放 `features/`，主题无关共享视觉零件放 `app/pages/utility/`，主题组件由 `app/theme/resolve.ts` 按 `loadUiVersion()` 解析（legacy/repentance，缺失回退 default）。
 
-**卡牌工艺（2026-12）**：忏悔主题下的一级卡逐卡保存 `BattleCard.finish`，可选 `paperback`（平装 v2）/ `realistic`（现实主义 v3）/ `expressionist`（表现主义 v3.1），缺省与新建均为表现主义。平装使用原 `VisualCard`，现实主义使用 `turris/card/hardcover/`，表现主义使用 `turris/card/expressionist/`；后两者共享 v3 的布局、正文压缩与卡背引擎，现实主义组件与配方保持独立。二级卡不保存 `finish`，随宿主异常实体的 `anomaly_entities.finish` 整体切换；规则母页、衍生票根与实体 EGO 使用同一版本，无宿主二级卡以表现主义兜底。异常实体选择状态由 `AnomalyBrowserHost` 保持。解析统一走 `resolveCard(finish)`、`resolveMiniCard(finish)`、`resolveSecondaryCard(finish)`、`resolveAnomalies(finish)` 及对应 `*Component()` 缓存函数；设置页不再有全局卡牌工艺选项，`rtl.card-finish` 已退役。表现主义纹理由 `repentance/turris/card/expressionist/materials.ts` 与 `expressionist.css` 定义，框体/外沿/亮切面/内陷暗面由逐配方 `frame` 独立定义，内容面 < 相框 < 骰轨的层级不得颠倒；折角由表现主义专用对齐逻辑按真实外沿校正。排线与网屏位于 `public/art/turris/card-materials/shared/`，该目录已登记为代码引用素材。
+**目录分类原则（2026-12 目录重构）**：模块 → 领域 → 职责 → 主题/变体。视觉层在主题树内按 `floor / librarian / anomaly / card / terms` 等领域归档；功能层的编辑器按 `librarian / card / anomaly / floor / controls` 归档。不再使用笼统的 `components/` 或把互不相关的编辑器平铺在一起。视觉专用 TS/CSS（如材质配方、布局样式、视觉 composable）跟随对应组件；数据库、API、素材 URL 不随源码目录变化。`shared/src/index.ts` 只做统一导出，具体实现位于 `primitives.ts`、`card.ts`、`librarian.ts`、`battleSystems.ts`、`anomaly.ts`、`space.ts` 等领域文件。
+
+**卡牌工艺（2026-12）**：忏悔主题下的一级卡逐卡保存 `BattleCard.finish`，可选 `paperback`（平装 v2）/ `realistic`（现实主义 v3）/ `expressionist`（表现主义 v3.1），缺省与新建均为表现主义。平装使用原 `VisualCard`，现实主义使用 `turris/card/realistic/`，表现主义使用 `turris/card/expressionist/`；后两者共享 v3 的布局、正文压缩与卡背引擎，现实主义组件与配方保持独立。二级卡不保存 `finish`，随宿主异常实体的 `anomaly_entities.finish` 整体切换；规则母页、衍生票根与实体 EGO 使用同一版本，无宿主二级卡以表现主义兜底。异常实体选择状态由 `AnomalyBrowserHost` 保持。解析统一走 `resolveCard(finish)`、`resolveMiniCard(finish)`、`resolveSecondaryCard(finish)`、`resolveAnomalies(finish)` 及对应 `*Component()` 缓存函数；设置页不再有全局卡牌工艺选项，`rtl.card-finish` 已退役。表现主义纹理由 `repentance/turris/card/expressionist/materials.ts` 与 `expressionist.css` 定义，框体/外沿/亮切面/内陷暗面由逐配方 `frame` 独立定义，内容面 < 相框 < 骰轨的层级不得颠倒；折角由表现主义专用对齐逻辑按真实外沿校正。排线与网屏位于 `public/art/turris/card-materials/shared/`，该目录已登记为代码引用素材。
 
 ### 5.2 迎书楼 turris 重点导览（战斗系统主场）
 
 ```
-frontend\src\features\turris\
-├─ views\
-│  ├─ FloorsView.vue      # 楼层页：楼层/馆员/异常实体的管理界面
-│  ├─ SystemsView.vue     # ★ 战斗系统页：雷达图→优劣势→开局数值→机制说明 四段式
-│  ├─ TermsView.vue       # 词典页：术语的查看与编辑
-│  └─ InvitationsView.vue # 邀请函页
-├─ editor\                # 馆员编辑器家族
-│  ├─ FloorDeck.vue           # 楼层/馆员管理主视图（含卡牌计数）
-│  ├─ FloorEditorModal.vue    # 新建/编辑楼层弹窗（含战斗系统下拉）
-│  ├─ LibrarianEditorModal.vue# 新建/编辑馆员弹窗（组装战斗数据）
-│  ├─ LibrarianSheetEditor.vue# ★★ 馆员书页编辑器：按系统切换模板的核心
-│  ├─ CardEditor.vue          # 单张卡牌的编辑器（前缀/标签/效果/骰子）
-│  ├─ StsCard.vue             # 卡牌的"卡面"渲染（就是玩家看到的卡）
-│  ├─ DeckPreviewModal.vue    # 馆员预览弹窗（编辑完看效果）
-│  ├─ AnomalyEntityEditorModal.vue # LOB 楼层专属：异常实体（情感书页+EGO）
-│  ├─ Modal.vue               # 全站唯一的弹窗容器（新弹窗必须复用它）
-│  └─ TermInserter.vue        # "插入术语"面板（往文本框里塞带颜色的词）
-├─ terms\                 # 术语渲染系统
-│  ├─ renderer.ts            # ★ 核心：把文案里的“词条”变成带颜色的文字
-│  ├─ RenderedText.vue       # 调 renderer 的组件
-│  └─ data\
-│     └─ termSeed.generated.ts # 自动生成的术语备份种子（禁止手改，随每次写库重生成）
-├─ store\terms.ts         # Pinia：从后端拉术语词典并缓存
-└─ components\
-   └─ SystemRadar.vue     # 六维属性雷达图（纯 SVG）
+frontend\src\
+├─ app\pages\repentance\turris\   # 忏悔主题视觉层：按领域分目录
+│  ├─ layout\                 # ModuleLayout、molten.css、useSurfaceLight
+│  ├─ overview\               # TurrisOverviewView：总览与导出终端
+│  ├─ floor\                  # FloorsView、FloorManageModal 与楼层卡片组件
+│  ├─ librarian\              # PreviewModal：馆员/卡组预览
+│  ├─ anomaly\                # AnomalyBrowserHost + paperback/realistic/expressionist
+│  ├─ card\                   # shared + paperback/realistic/expressionist
+│  ├─ terms\                  # TermsView + RenderedText 薄壳
+│  ├─ systems\                # SystemsView：雷达图→优劣势→开局数值→机制说明
+│  ├─ invitations\            # 邀请函页（当前由 default 兜底）
+│  └─ fields\                 # FieldsView
+├─ features\turris\            # 功能/数据层
+│  ├─ editor\
+│  │  ├─ librarian\           # 馆员弹窗、书页编辑器、特殊机制模板
+│  │  ├─ card\                # CardEditor、SpecialZoneEditor
+│  │  ├─ anomaly\             # 异常实体（情感书页+EGO）编辑器
+│  │  ├─ floor\               # FloorDeck、FloorEditorModal
+│  │  └─ controls\            # 引注/术语/格式/属性/裁剪等复用控件
+│  ├─ terms\
+│  │  ├─ core\                # renderer、tokens、termKeys、compound、format 等纯逻辑
+│  │  ├─ editor\              # 词条编辑、历史与管理面板
+│  │  ├─ tips\                # 悬浮提示状态与类型
+│  │  └─ data\termSeed.generated.ts # 自动生成备份，禁止手改
+│  ├─ export\                 # 文档模型、Markdown/HTML 渲染与下载
+│  ├─ fields\                 # 字段注册与印章组件
+│  ├─ battle\                 # 战斗入口状态
+│  └─ store\terms.ts          # Pinia：从后端拉术语词典并缓存
+├─ app\pages\utility\          # 跨主题共享零件
+│  ├─ shared\                 # Modal、Toast、BackupToast 等通用件
+│  └─ turris\                 # card / terms / librarian / battle / systems
+└─ shared\src\                 # 共享领域模型；index.ts 统一导出
+   ├─ primitives.ts            # 基础类型与抗性
+   ├─ card.ts                  # 卡牌、骰子与归一化
+   ├─ anomalyBattle.ts         # 情感书页与 EGO
+   ├─ librarian.ts             # 馆员书页、多形态与继承
+   ├─ battleSystems.ts         # 战斗系统配置、属性与元素常量
+   ├─ anomaly.ts / space.ts    # SCL 异常/空间报告
+   └─ records.ts               # SQLite 记录镜像与其他实体类型
 ```
+
+原初与兜底主题使用同样的领域路径，但只保存实际存在的组件；缺失时仍由 `themeLoader()` 回退 default。
 
 ### 5.3 数据是怎么流动的（新手必懂）
 
@@ -291,9 +309,9 @@ frontend\src\features\armarium\
 
 | 文件 | 装什么 |
 |---|---|
-| `shared\src\index.ts` | `BATTLE_SYSTEMS` 大表：每个系统的卡组区配置（`deckZones`）、前缀白名单（`cardPrefixes`/`passivePrefixes`）、开局数值表（`statTables`）、六维评分（`metrics`）、优劣势、速战速决模板（`speedPassives`） |
+| `shared\src\battleSystems.ts` | `BATTLE_SYSTEMS` 大表：每个系统的卡组区配置（`deckZones`）、前缀白名单（`cardPrefixes`/`passivePrefixes`）、开局数值表（`statTables`）、六维评分（`metrics`）、优劣势、速战速决模板（`speedPassives`） |
 | `shared\src\battleMechanics.ts` | 四个系统的"机制说明"长文本（`MECHANICS_TEXT`）+ 表格图片文件名（`MECHANICS_IMAGES`） |
-| `shared\src\index.ts` 里的常量 | `RHD_CLASSES`（10 职业 emoji 文案）、`PKM_TYPES`（19 个属性选项） |
+| `shared\src\battleSystems.ts` 里的常量 | `RHD_CLASSES`（10 职业 emoji 文案）、`PKM_TYPES`（19 个属性选项） |
 
 **注意：shared 里已经没有任何术语数据**（原 `shared\src\terms\` 已删除归档，术语全部在数据库，见 §6.4）。
 

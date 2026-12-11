@@ -7,11 +7,11 @@ import SpecialZone from '@/app/pages/utility/turris/card/SpecialZone.vue'
 import CardIcon from '@/app/pages/utility/turris/card/CardIcon.vue'
 import DiceSpecialTag from '@/app/pages/utility/turris/terms/DiceSpecialTag.vue'
 import { dieIcon, extractFlavorEffects, presentEffect, resolveCardVisual } from '@/app/pages/utility/turris/card/cardPresentation'
-import { formatToCss, readableColor } from '@/features/turris/terms/format'
+import { formatToCss, readableColor } from '@/features/turris/terms/core/format'
 import { useSpecialDiceMap } from '@/features/turris/terms/useSpecialDice'
 import { useFieldRegistry } from '@/features/turris/fields/registry'
 import { useTermsStore } from '@/features/turris/store/terms'
-import type { PrivateTerm } from '@/features/turris/terms/renderer'
+import type { PrivateTerm } from '@/features/turris/terms/core/renderer'
 import '@/app/pages/repentance/turris/card/expressionist/expressionist.css'
 
 const props = withDefaults(defineProps<{

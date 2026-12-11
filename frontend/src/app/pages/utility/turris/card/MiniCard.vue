@@ -16,7 +16,7 @@ import type { BattleCard } from '@rtl/shared'
 import CardIcon from './CardIcon.vue'
 import { resolveCardVisual } from './cardPresentation'
 import { MINI_CARD_WIDTH, miniCardHeight } from './cardSizes'
-import { formatToCss } from '@/features/turris/terms/format'
+import { formatToCss } from '@/features/turris/terms/core/format'
 
 const props = withDefaults(
   defineProps<{
@@ -32,7 +32,7 @@ const visual = computed(() => resolveCardVisual(props.card))
 /** 卡名染色：与详情图同源，走 formatToCss（内置 readableColor，暗底不会被吞）。 */
 const nameStyle = computed(() => formatToCss(props.card.nameFormat, visual.value.light))
 
-/** 类型 / 特殊前缀 → 强调色（与 turris/card/Card.vue 的调色板同源）。 */
+/** 类型 / 特殊前缀 → 强调色（与 turris/card/paperback/Card.vue 的调色板同源）。 */
 const ACCENTS: Record<string, string> = {
   melee: '#a84b3d',
   ranged: '#2f7583',

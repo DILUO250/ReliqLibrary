@@ -11,7 +11,7 @@
  * 与编辑器里的引注插入器、emoji 选择器同一套交互。
  */
 import { computed } from 'vue'
-import { useFloatingPanel } from '@/features/turris/editor/useFloatingPanel'
+import { useFloatingPanel } from '@/features/turris/editor/controls/useFloatingPanel'
 import type { ExportFormat } from './index'
 
 const props = defineProps<{
